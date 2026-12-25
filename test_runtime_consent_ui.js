@@ -1,6 +1,6 @@
 // Run with node test_runtime_consent_ui.js. No browser, account or hardware.
 const fs = require('node:fs'), vm = require('node:vm'), assert = require('node:assert/strict')
-const read = name => fs.readFileSync(__dirname+'/skills/quanyu-eeg/scripts/'+name,'utf8')
+const read = name => fs.readFileSync(__dirname+'/skills/omni-eeg/scripts/'+name,'utf8')
 function fixture(){
   const nodes = {}
   const element = () => ({

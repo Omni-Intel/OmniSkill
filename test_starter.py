@@ -45,7 +45,7 @@ def main():
         return r.stdout
     if not a.skill:
         run(ROOT/'install_global.py','--opencode' if os.name=='nt' else '--workbuddy')
-    skill=a.skill.resolve() if a.skill else home/('.config/opencode' if os.name=='nt' else '.workbuddy')/'skills/quanyu-eeg'
+    skill=a.skill.resolve() if a.skill else home/('.config/opencode' if os.name=='nt' else '.workbuddy')/'skills/omni-eeg'
     brain=skill/'scripts/brain'
     for flags in [[], ['--commercial']] + [['--use', use] for use in
             ('simulation','bands','bookmarks','classification','embeddings','agent','experiment')]:

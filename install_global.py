@@ -10,44 +10,73 @@ brain_hooks.py brain_context.py brain_panel.py brain_panel.html
 强制参考虚拟脑电.command 切换自动参考.command 切换强制参考.command 查看脑电参考模式.command 体验跨对话感知.command 停止跨对话感知.command 查看模拟实验步骤.command
  brain_events.py mcp_events.cjs mcp_demo.cjs 体验Codex事件提醒.command MCP-Events-LICENSES.txt background_monitor.py MonitorPanel MonitorPanel.m 开启全域后台提醒.command 停止全域后台提醒.command 查看全域后台状态.command brain_reference.py brain_insights.py MCP工具清单.json brain_lab.py 个人实验助手.md
 体验个人实验助手.command 开始纸笔实验.command brain_journal.py brain_agent.py rest_prompt.py 测试休息提醒.command Agent接入.md 暂停所有助手读取.command cli.py windows_gui.py omni_gui.py omni_launch.html signal_io.py models.py monitor.py environment.py env_plan.py openbci_bridge.py omni_device.py cloud_mock.py cloud_demo.py release_check.py app.html studio.html music_test.py dialogue.py label_session.py fit.html hardware.html collection.html services.html adult-acceptance.md heart.py heart.html labels_lite.html 打开本地标注.command label.html mock_review.py review.html personal_svm.py readiness.py 开发环境与云端演练.md'''.split()
-def manifest(root):
-    return {str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(root.rglob('*')) if p.is_file() and p!=root/'.quanyu-manifest.json' and '__pycache__' not in p.parts}
+MARKER='.omni-eeg-manifest.json'
+LEGACY_NAME='quanyu-eeg'
+LEGACY_MARKER='.quanyu-manifest.json'
+
+def manifest(root,marker=MARKER):
+    return {str(p.relative_to(root)):hashlib.sha256(p.read_bytes()).hexdigest() for p in sorted(root.rglob('*')) if p.is_file() and p!=root/marker and '__pycache__' not in p.parts}
 def install(target='.agents'):
     base=Path.home()/target/'skills'
-    dest=base/'quanyu-eeg'
+    dest=base/'omni-eeg'
     base.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=base.parent) as tmp:
-        stage=Path(tmp)/'quanyu-eeg'
+        stage=Path(tmp)/'omni-eeg'
         scripts=stage/'scripts'
         scripts.mkdir(parents=True)
-        shutil.copyfile(ROOT/'skills/quanyu-eeg/SKILL.md',stage/'SKILL.md')
+        shutil.copyfile(ROOT/'skills/omni-eeg/SKILL.md',stage/'SKILL.md')
         for f in FILES:
             (scripts/f).parent.mkdir(parents=True,exist_ok=True)
-            shutil.copy2(ROOT/'skills/quanyu-eeg/scripts'/f,scripts/f)
+            shutil.copy2(ROOT/'skills/omni-eeg/scripts'/f,scripts/f)
         (scripts/'.bundled').touch()
-        source=ROOT/'skills/quanyu-eeg'
+        source=ROOT/'skills/omni-eeg'
         for folder,pattern in [('agents','*.yaml'),('references','*.md')]:
             (stage/folder).mkdir()
             for path in (source/folder).glob(pattern):
                 if path.is_symlink():raise ValueError('不安装链接文件')
                 shutil.copy2(path,stage/folder/path.name)
-        marker='.quanyu-manifest.json'
         expected=manifest(stage)
-        (stage/marker).write_text(json.dumps(expected,sort_keys=True))
-        backup=None
-        if dest.is_symlink():raise ValueError('目标为链接，已保留原目录')
-        if dest.exists():
-            if not (dest/marker).is_file() or any(p.is_symlink() for p in dest.rglob('*')) or manifest(dest)!=json.loads((dest/marker).read_text()):
-                raise ValueError('同名目录来源未知或含本地改动，已保留')
-            if expected==manifest(dest):print('已是当前版本',dest);return
-            backup=base.parent/'quanyu-backups'/datetime.datetime.now().strftime('%Y%m%d-%H%M%S-%f')
-            backup.parent.mkdir(exist_ok=True)
-            dest.rename(backup)
-        try:stage.rename(dest)
+        (stage/MARKER).write_text(json.dumps(expected,sort_keys=True))
+        legacy=base/LEGACY_NAME
+        moves=[]
+        for current,marker in ((legacy,LEGACY_MARKER),(dest,MARKER)):
+            if current.is_symlink():
+                raise ValueError('目标为链接，已保留原目录')
+            if not current.exists():
+                continue
+            if (not (current/marker).is_file() or any(p.is_symlink() for p in current.rglob('*'))
+                    or manifest(current,marker)!=json.loads((current/marker).read_text())):
+                raise ValueError(f'{current} 来源未知或含本地改动，已保留。请先确认并移出旧版。')
+            if current==legacy and target=='.agents':
+                codex=Path(os.environ.get('CODEX_HOME',Path.home()/'.codex'))
+                for name in ('config.toml','hooks.json'):
+                    cfg=codex/name
+                    if cfg.is_file() and LEGACY_NAME in cfg.read_text(encoding='utf8'):
+                        raise ValueError(f'{cfg} 仍引用旧版。请先迁移 MCP 或 Hook 配置，原目录已保留。')
+            if current==dest and expected==manifest(dest):
+                continue
+            moves.append(current)
+        if not moves and dest.exists():
+            print('已是当前版本',dest)
+            return
+        moved=[]
+        try:
+            if moves:
+                backups=base.parent/'omni-eeg-backups'
+                backups.mkdir(exist_ok=True)
+                directory=Path(tempfile.mkdtemp(dir=backups,prefix=datetime.datetime.now().strftime('%Y%m%d-%H%M%S-')))
+                for current in moves:
+                    backup=directory/current.name
+                    current.rename(backup)
+                    moved.append((current,backup))
+            if not dest.exists():
+                stage.rename(dest)
         except BaseException:
-            if backup:backup.rename(dest)
+            for current,backup in reversed(moved):
+                backup.rename(current)
             raise
-        if backup:print('旧版备份',backup)
+        for _,backup in moved:
+            print('旧版备份',backup)
         if sys.argv[1:] in (['--skill-only'],['--workbuddy'],['--opencode']):
             print('已安装',dest,'。新开对话开始体验。')
             return
@@ -70,47 +99,47 @@ def register_codex():
         return subprocess.run([cli,'mcp',*args],capture_output=True,text=True,timeout=15,env={**os.environ,'CODEX_HOME':str(codex_home)})
     try:
         codex_home.mkdir(parents=True,exist_ok=True,mode=0o700)
-        sys.path.insert(0,str(ROOT/'skills/quanyu-eeg/scripts'))
+        sys.path.insert(0,str(ROOT/'skills/omni-eeg/scripts'))
         import brain_context
         try:
-            brain_context.register(codex_home,home/'.agents/skills/quanyu-eeg/scripts/brain')
+            brain_context.register(codex_home,home/'.agents/skills/omni-eeg/scripts/brain')
             print('已安装 5 项全域 Hook，默认不共享。请在 Codex CLI 输入 /hooks 逐项核对全域命令。')
         except (ValueError,OSError) as e:print('已保留原配置，Hook 未注册。',e)
         cfg=codex_home/'config.toml'
-        brain=home/'.agents/skills/quanyu-eeg/scripts/brain'
+        brain=home/'.agents/skills/omni-eeg/scripts/brain'
         def add_prompts():
             from brain_panel import RISK
             if cfg.is_symlink() or not cfg.is_file():return
             old=cfg.read_text()
-            if '[mcp_servers.quanyu-eeg]' not in old or 'mcp_servers.quanyu-eeg.tools' in old:return
-            extra=''.join('\n[mcp_servers.quanyu-eeg.tools.'+k+']\napproval_mode = "prompt"\n' for k in sorted(RISK))
+            if '[mcp_servers.omni-eeg]' not in old or 'mcp_servers.omni-eeg.tools' in old:return
+            extra=''.join('\n[mcp_servers.omni-eeg.tools.'+k+']\napproval_mode = "prompt"\n' for k in sorted(RISK))
             with tempfile.TemporaryDirectory(dir=codex_home) as tmp:
                 draft=Path(tmp)/'config.toml'
                 draft.write_text(old+extra)
                 draft.chmod(0o600)
-                check=subprocess.run([cli,'mcp','get','quanyu-eeg'],env=dict(os.environ,CODEX_HOME=tmp),
+                check=subprocess.run([cli,'mcp','get','omni-eeg'],env=dict(os.environ,CODEX_HOME=tmp),
                                      capture_output=True,timeout=15)
                 if check.returncode or cfg.read_text()!=old:
                     print('保留原配置，未写入按工具审批策略。')
                     return
                 os.replace(draft,cfg)
             print('已设置 %s 个敏感工具调用前询问。'%len(RISK))
-        existing=run('get','quanyu-eeg','--json')
+        existing=run('get','omni-eeg','--json')
         if existing.returncode==0:
             reg=json.loads(existing.stdout).get('transport',{})
             if (reg.get('type')=='stdio' and reg.get('args')==['-I','-B',str(brain),'agent','serve','--demo','unknown']
                 and str(reg.get('command','')).endswith('/python3')):
                 add_prompts()
-            print('保留已有的 quanyu-eeg MCP 连接。')
+            print('保留已有的 omni-eeg MCP 连接。')
             return
-        if cfg.exists() and 'mcp_servers.quanyu-eeg' in cfg.read_text():
-            print('检测到已有配置，请在 Codex 检查 quanyu-eeg。')
+        if cfg.exists() and 'mcp_servers.omni-eeg' in cfg.read_text():
+            print('检测到已有配置，请在 Codex 检查 omni-eeg。')
             return
-        brain=home/'.agents/skills/quanyu-eeg/scripts/brain'
-        added=run('add','quanyu-eeg','--',sys.executable,'-I','-B',str(brain),'agent','serve','--demo','unknown')
+        brain=home/'.agents/skills/omni-eeg/scripts/brain'
+        added=run('add','omni-eeg','--',sys.executable,'-I','-B',str(brain),'agent','serve','--demo','unknown')
         if added.returncode==0:
             add_prompts()
-            print('Codex 已注册 quanyu-eeg（虚拟设备）。新开会话生效，未自动开始监测。')
+            print('Codex 已注册 omni-eeg（虚拟设备）。新开会话生效，未自动开始监测。')
             return
     except (OSError,subprocess.TimeoutExpired):
         pass
@@ -127,7 +156,7 @@ if __name__=='__main__':
         if sys.argv[1:]: raise SystemExit(0)
         register_codex()
         if (ROOT/'OmniBCI-macOS-arm64.zip').exists():
-            sys.path.insert(0,str(ROOT/'skills/quanyu-eeg/scripts'))
+            sys.path.insert(0,str(ROOT/'skills/omni-eeg/scripts'))
             import omni_gui
             try:print(omni_gui.install(ROOT))
             except Exception as e:

@@ -5,7 +5,7 @@ from unittest.mock import patch
 from http.server import ThreadingHTTPServer
 from types import SimpleNamespace
 
-sys.path.insert(0,str(Path(__file__).resolve().parent/'skills/quanyu-eeg/scripts'))
+sys.path.insert(0,str(Path(__file__).resolve().parent/'skills/omni-eeg/scripts'))
 from runtime_client import _identity,_discover,project_id
 from runtime_view import Page
 from runtime_links import Links

@@ -6,7 +6,7 @@ from urllib.parse import urlsplit
 class Reopen(unittest.TestCase):
     @unittest.skipIf(os.name=='nt','POSIX test browser shim')
     def test_start_then_reopen(self):
-        brain=Path(__file__).resolve().parent/'skills/quanyu-eeg/scripts/brain'
+        brain=Path(__file__).resolve().parent/'skills/omni-eeg/scripts/brain'
         with tempfile.TemporaryDirectory() as tmp:
             root=Path(tmp)
             b=root/'browser'

@@ -4,7 +4,7 @@ import sys
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0,str(Path(__file__).parent.resolve()/'skills/quanyu-eeg/scripts'))
+sys.path.insert(0,str(Path(__file__).parent.resolve()/'skills/omni-eeg/scripts'))
 from runtime_gui import GuiRuntime, status
 
 

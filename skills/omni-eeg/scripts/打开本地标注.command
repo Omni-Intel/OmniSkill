@@ -1,6 +1,6 @@
 #!/bin/zsh
 set -eu
-brain="$HOME/.agents/skills/quanyu-eeg/scripts/brain"
+brain="$HOME/.agents/skills/omni-eeg/scripts/brain"
 if [[ ! -f "$brain" ]]; then
   echo '请先双击同一文件夹里的「安装全域脑电.command」。'
   exit 1

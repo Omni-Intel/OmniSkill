@@ -9,7 +9,7 @@ import threading
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parent/'skills/quanyu-eeg/scripts'))
+sys.path.insert(0, str(Path(__file__).resolve().parent/'skills/omni-eeg/scripts'))
 import omni_runtime as rt
 import runtime_sources as src
 from neural_state import Stream

@@ -8,7 +8,7 @@ mkdir "%CASE%" || exit /b 1
 set "LOCALAPPDATA=%CASE%"
 set "USERPROFILE=%CASE%"
 set "HOME=%CASE%"
-set "BOOT=skills\quanyu-eeg\scripts\python-windows.cmd"
+set "BOOT=skills\omni-eeg\scripts\python-windows.cmd"
 call "%BOOT%" check
 if not "%errorlevel%"=="3" goto fail
 if exist "%CASE%\OmniSkill" goto fail
@@ -18,8 +18,8 @@ call "%BOOT%" install-confirmed || goto fail
 call "%BOOT%" check > "%CASE%\path.txt" || goto fail
 set /p "PY="<"%CASE%\path.txt"
 "%PY%" -V || goto fail
-"%PY%" -IB -X utf8 skills\quanyu-eeg\scripts\brain env plan --need demo || goto fail
-"%PY%" -IB -X utf8 skills\quanyu-eeg\scripts\brain runtime test --out "%CASE%\demo" || goto fail
+"%PY%" -IB -X utf8 skills\omni-eeg\scripts\brain env plan --need demo || goto fail
+"%PY%" -IB -X utf8 skills\omni-eeg\scripts\brain runtime test --out "%CASE%\demo" || goto fail
 "%PY%" -IB -X utf8 test_cold.py --out "%CASE%\cold" || goto fail
 echo PASS Python bootstrap, reuse, virtual data and cold start in "%CASE%"
 popd

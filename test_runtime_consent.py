@@ -8,7 +8,7 @@ import time
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0,str(Path(__file__).resolve().parent/'skills/quanyu-eeg/scripts'))
+sys.path.insert(0,str(Path(__file__).resolve().parent/'skills/omni-eeg/scripts'))
 from runtime_links import Links
 from runtime_view import Sources
 

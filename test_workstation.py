@@ -4,7 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
-ROOT = Path(__file__).parent / 'skills/quanyu-eeg'
+ROOT = Path(__file__).parent / 'skills/omni-eeg'
 sys.path.insert(0,str(ROOT/'scripts'))
 import signal_io
 

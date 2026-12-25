@@ -251,7 +251,7 @@ def dispatch(session, req):
         session.forms=isinstance(caps,dict) and ('form' in caps or not caps)
         session.requests={}
         result = dict(protocolVersion=v if v in ('2024-11-05','2025-03-26','2025-06-18','2025-11-25') else '2025-06-18',
-                      capabilities={'tools':{},'resources':{},'prompts':{},'completions':{}},instructions=panel.GUIDE,serverInfo=dict(name='quanyu-eeg',version='1.6'))
+                      capabilities={'tools':{},'resources':{},'prompts':{},'completions':{}},instructions=panel.GUIDE,serverInfo=dict(name='omni-eeg',version='1.6'))
     elif method=='resources/list':
         result=dict(resources=([dict(uri=panel.URI,name='全域 · 信号与自评',mimeType=panel.MIME)] if catalog['panel'] else [])+[
             dict(uri='brain://me/'+k,name=v,mimeType='application/json') for k,v in catalog["resources"].items()])
@@ -379,7 +379,7 @@ def main():
     os.environ['QY_MCP_PROFILE']=a.profile
     if a.mode == 'config':
         args = ['-I','-B',str(Path(__file__).resolve().with_name('brain')),'agent','serve',*sys.argv[3:]]
-        print(json.dumps({'mcpServers':{'quanyu-eeg':dict(command=sys.executable,args=args)}},ensure_ascii=False,indent=2))
+        print(json.dumps({'mcpServers':{'omni-eeg':dict(command=sys.executable,args=args)}},ensure_ascii=False,indent=2))
         return
     import brain_events, itertools, threading
     first=[] if a.events_worker else [brain_events.preface()]

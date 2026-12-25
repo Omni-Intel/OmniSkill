@@ -64,8 +64,8 @@ def open_settings(source=None,app=None,embedded=False):
     if reopen_settings(source,app,embedded):
         return 'reused'
     candidates=[HERE/'runtime'/'runtime_direct.py',HERE/'runtime_direct.py',
-                Path.home()/'.workbuddy/skills/quanyu-eeg/scripts/runtime_direct.py',
-                Path.home()/'.agents/skills/quanyu-eeg/scripts/runtime_direct.py']
+                Path.home()/'.workbuddy/skills/omni-eeg/scripts/runtime_direct.py',
+                Path.home()/'.agents/skills/omni-eeg/scripts/runtime_direct.py']
     script=next((p for p in candidates if p.is_file()),None)
     if not script:
         raise ValueError('缺少 Runtime，请使用包含运行组件的完整应用包。')

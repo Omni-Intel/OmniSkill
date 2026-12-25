@@ -25,19 +25,19 @@ def verify(archive=None):
             run(ROOT/'install_global.py','--skill-only')
         for target,folder in [('--workbuddy','.workbuddy'),('--opencode','.config/opencode')]:
             run(ROOT/'install_global.py',target)
-            installed=home/folder/'skills/quanyu-eeg/scripts/brain'
+            installed=home/folder/'skills/omni-eeg/scripts/brain'
             missing=json.loads(run(installed,'runtime','model','check'))
             assert not missing['ready'] and not (home/'.quanyu-eeg/models').exists()
             run(installed,'runtime','model','install',success=False)
             assert not (home/'.quanyu-eeg/models').exists()
         assert not (home/'.codex').exists()
-        skill = home/'.agents/skills/quanyu-eeg'
+        skill = home/'.agents/skills/omni-eeg'
         assert list(skill.rglob('SKILL.md')) == [skill/'SKILL.md']
         refs = set((skill/'references').glob('*.md'))
         links = re.findall(r'\]\((references/[^)]+)\)',(skill/'SKILL.md').read_text(encoding='utf8'))
         assert refs and refs == {skill/path for path in links}
-        source = ROOT/'skills/quanyu-eeg'
-        manifest = json.loads((skill/'.quanyu-manifest.json').read_text())
+        source = ROOT/'skills/omni-eeg'
+        manifest = json.loads((skill/'.omni-eeg-manifest.json').read_text())
         assert {Path(k).as_posix() for k in manifest} == {p.relative_to(source).as_posix() for p in source.rglob('*')
                                  if p.is_file() and '__pycache__' not in p.parts and p.name != '.DS_Store'}
         for name in manifest:

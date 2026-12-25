@@ -17,7 +17,7 @@ def require(ok, detail):
 
 def main():
     p=argparse.ArgumentParser()
-    p.add_argument('--skill',type=Path,default=Path(__file__).resolve().parent/'skills/quanyu-eeg')
+    p.add_argument('--skill',type=Path,default=Path(__file__).resolve().parent/'skills/omni-eeg')
     p.add_argument('--out',type=Path,required=True)
     p.add_argument('--omnieeg',action='store_true')
     args=p.parse_args()

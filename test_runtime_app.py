@@ -2,7 +2,7 @@ import sys,unittest
 from pathlib import Path
 from unittest.mock import patch
 import json
-sys.path.insert(0,str(Path(__file__).resolve().parent/'skills/quanyu-eeg/scripts'))
+sys.path.insert(0,str(Path(__file__).resolve().parent/'skills/omni-eeg/scripts'))
 import runtime_app
 
 

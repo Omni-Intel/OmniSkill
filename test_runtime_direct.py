@@ -6,7 +6,7 @@ from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import patch
 
-sys.path.insert(0,str(Path(__file__).resolve().parent/'skills/quanyu-eeg/scripts'))
+sys.path.insert(0,str(Path(__file__).resolve().parent/'skills/omni-eeg/scripts'))
 from runtime_core import Runtime
 import runtime_sources as src
 

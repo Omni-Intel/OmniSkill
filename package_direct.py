@@ -4,7 +4,7 @@ import shutil
 import sys
 
 ROOT=Path(__file__).resolve().parent
-src=ROOT/'skills/quanyu-eeg/scripts'
+src=ROOT/'skills/omni-eeg/scripts'
 files="""runtime_direct.py runtime_view.py runtime_links.py runtime_view.html omni-ble-address vendor/corebluetooth-address-LICENSE.txt runtime_panel.py runtime_live.html runtime_core.py
 runtime_transport.py runtime_sources.py runtime_policy.py runtime_decoder.py
 brain_reference.py signal_io.py omni_device.py neural_state.py neural_memory.py starter.py

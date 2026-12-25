@@ -41,7 +41,7 @@ def register(home,brain):
         if path.read_bytes()!=old:
             Path(f.name).unlink()
             raise ValueError('配置有变化，已跳过。')
-        with tempfile.NamedTemporaryFile(dir=home,prefix='hooks-before-quanyu-',delete=False) as b:b.write(old)
+        with tempfile.NamedTemporaryFile(dir=home,prefix='hooks-before-omni-eeg-',delete=False) as b:b.write(old)
     os.replace(f.name,path)
 
 def live_hint(grant,now):

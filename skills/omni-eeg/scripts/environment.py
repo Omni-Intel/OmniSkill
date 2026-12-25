@@ -39,7 +39,7 @@ def python_path(explicit,offline=False):
     raise ValueError('需要 CPython 3.11+。安装后指定 --python 路径')
 
 def api_assets(repo):
-    req=urllib.request.Request('https://api.github.com/repos/'+repo+'/releases/latest',headers={'User-Agent':'quanyu-cli'})
+    req=urllib.request.Request('https://api.github.com/repos/'+repo+'/releases/latest',headers={'User-Agent':'omni-eeg'})
     with urllib.request.urlopen(req,timeout=15) as r:return json.load(r)['assets']
 
 def download(asset,repo,directory):

@@ -3,7 +3,7 @@ import tempfile, unittest
 from pathlib import Path
 from unittest.mock import patch
 import sys,threading,time
-sys.path.insert(0,str(Path(__file__).parent.resolve()/'skills/quanyu-eeg/scripts'))
+sys.path.insert(0,str(Path(__file__).parent.resolve()/'skills/omni-eeg/scripts'))
 from runtime_links import Links
 from runtime_client import _identity,_discover
 from runtime_view import open_view

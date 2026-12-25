@@ -4,7 +4,7 @@ from contextlib import contextmanager
 import fcntl
 import brain_reference as ref
 
-MATCH=r'^mcp__quanyu[-_]eeg__[a-z_]+$'
+MATCH=r'^mcp__(?:omni|quanyu)[-_]eeg__[a-z_]+$'
 EVENTS=('UserPromptSubmit','SessionStart','PreToolUse','PostToolUse','Stop')
 SAFE={'cancel_brain_training','stop_brain_monitor','unsubscribe_brain_event','revoke_authorization'}
 NODES={'set_brain_goal':'设置目标','start_brain_training':'提交训练','cancel_brain_training':'取消训练','get_signal_quality':'信号检查','get_brain_state':'状态读取','show_brain_panel':'自评卡片',

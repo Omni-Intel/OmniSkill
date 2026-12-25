@@ -17,7 +17,7 @@ def main():
     win=os.name=='nt'
     root=home/'.quanyu-eeg/runtime'
     owner=root/'session.json'
-    skill=home/('.config/opencode' if win else '.workbuddy')/'skills/quanyu-eeg'
+    skill=home/('.config/opencode' if win else '.workbuddy')/'skills/omni-eeg'
     brain=skill/'scripts/brain'
     env=dict(os.environ,HOME=str(home),USERPROFILE=str(home),CODEX_HOME=str(home/'.codex'))
     env.pop('OMNI_CLIENT_FILE',None)

@@ -1,13 +1,13 @@
 # 脑电应用三层测试用例
 
-依据 [模型与交付要求](skills/quanyu-eeg/references/models.md) 和 [成人从零验收](skills/quanyu-eeg/scripts/adult-acceptance.md)。从零用户观察、桌面操作与脚本回归分别记录，脚本结果只代表合成数据和本地模拟服务。三层共用一个创意，用户希望一首曲子跟随脑电节律变化，再试自己的模型并交给另一台设备调用。
+依据 [模型与交付要求](skills/omni-eeg/references/models.md) 和 [成人从零验收](skills/omni-eeg/scripts/adult-acceptance.md)。从零用户观察、桌面操作与脚本回归分别记录，脚本结果只代表合成数据和本地模拟服务。三层共用一个创意，用户希望一首曲子跟随脑电节律变化，再试自己的模型并交给另一台设备调用。
 
 ## 两端共用的固定回归
 
-Mac 从项目目录用下方第一条测试已安装的 WorkBuddy 技能。Windows 用第二条测试解压后的同版源码。每次更换输出目录。需先按 [说明](skills/quanyu-eeg/references/memory.md) 准备官方权重，省略 --omnieeg 时 X1 记为跳过。输出为 results.json 和相关页面。测试使用隔离的实验资料，不更改个人评分，不连接真机，不上传。
+Mac 从项目目录用下方第一条测试已安装的 WorkBuddy 技能。Windows 用第二条测试解压后的同版源码。每次更换输出目录。需先按 [说明](skills/omni-eeg/references/memory.md) 准备官方权重，省略 --omnieeg 时 X1 记为跳过。输出为 results.json 和相关页面。测试使用隔离的实验资料，不更改个人评分，不连接真机，不上传。
 
 ```sh
-python3 -IB -X utf8 test_app_levels.py --skill "$HOME/.workbuddy/skills/quanyu-eeg" --out trial-mac --omnieeg
+python3 -IB -X utf8 test_app_levels.py --skill "$HOME/.workbuddy/skills/omni-eeg" --out trial-mac --omnieeg
 py -3.12 -IB -X utf8 test_app_levels.py --out trial-windows --omnieeg
 ```
 

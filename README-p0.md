@@ -2,7 +2,7 @@
 
 ## 第一次体验
 
-在 WorkBuddy 中上传 OmniSkill-五层架构-WorkBuddy.zip，开启新任务后直接说：
+在 WorkBuddy 中上传 omni-eeg.zip，开启新任务后直接说：
 
 > 我没有脑电设备，帮我用虚拟设备验收三个客户端是否一致，模拟接触不良、丢样、断线、过期和恢复。给我能打开的回放和报告。
 
@@ -15,7 +15,7 @@ Windows 解压验收包，双击 verify-windows.cmd。请使用 Python 3.9 或�
 ~~~sh
 python3 -IB -X utf8 test_runtime.py
 python3 -IB -X utf8 verify_skill.py
-python3 -IB -X utf8 skills/quanyu-eeg/scripts/brain runtime test --out trial-01
+python3 -IB -X utf8 skills/omni-eeg/scripts/brain runtime test --out trial-01
 ~~~
 
 ## 同一设备供多个应用读取
@@ -23,19 +23,19 @@ python3 -IB -X utf8 skills/quanyu-eeg/scripts/brain runtime test --out trial-01
 用同一操作系统用户启动以下命令。各客户端不必使用相同的工作目录。也可直接指定已安装的 scripts/brain 绝对路径。
 
 ~~~sh
-python3 -IB -X utf8 skills/quanyu-eeg/scripts/brain runtime start --device omni-8ch --seconds 300
-python3 -IB -X utf8 skills/quanyu-eeg/scripts/brain runtime state
-python3 -IB -X utf8 skills/quanyu-eeg/scripts/brain runtime watch --seconds 60
+python3 -IB -X utf8 skills/omni-eeg/scripts/brain runtime start --device omni-8ch --seconds 300
+python3 -IB -X utf8 skills/omni-eeg/scripts/brain runtime state
+python3 -IB -X utf8 skills/omni-eeg/scripts/brain runtime watch --seconds 60
 ~~~
 
 另一个终端可依次执行以下命令。每个模拟控制会立即注入一个窗口。后台约每两秒更新一次。初始校准需 10 个连续有效窗口，重连或过期后重新计数。
 
 ~~~sh
-python3 -IB -X utf8 skills/quanyu-eeg/scripts/brain runtime simulate alpha
-python3 -IB -X utf8 skills/quanyu-eeg/scripts/brain runtime simulate poor
-python3 -IB -X utf8 skills/quanyu-eeg/scripts/brain runtime simulate disconnect
-python3 -IB -X utf8 skills/quanyu-eeg/scripts/brain runtime simulate reconnect
-python3 -IB -X utf8 skills/quanyu-eeg/scripts/brain runtime stop
+python3 -IB -X utf8 skills/omni-eeg/scripts/brain runtime simulate alpha
+python3 -IB -X utf8 skills/omni-eeg/scripts/brain runtime simulate poor
+python3 -IB -X utf8 skills/omni-eeg/scripts/brain runtime simulate disconnect
+python3 -IB -X utf8 skills/omni-eeg/scripts/brain runtime simulate reconnect
+python3 -IB -X utf8 skills/omni-eeg/scripts/brain runtime stop
 ~~~
 
 MCP 宿主使用 Python 可执行文件、参数 -IB、-X、utf8、brain 绝对路径、runtime、mcp。也支持 agent serve --runtime。此入口按权限提供 get_neural_snapshot 和 recall_neural_bookmarks，连接不会开启采集。旧版 agent serve --demo 是独立的演练环境，不会自动接入共享会话。

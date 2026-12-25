@@ -23,7 +23,7 @@ def main():
     out.mkdir(parents=True,exist_ok=False)
     home=Path.home()
     folder={'opencode':'.config/opencode','workbuddy':'.workbuddy','agents':'.agents'}[args.target]
-    brain=home/folder/'skills/quanyu-eeg/scripts/brain'
+    brain=home/folder/'skills/omni-eeg/scripts/brain'
     evidence=dict(platform=platform.platform(),python=platform.python_version(),
                   skill_present_before=brain.is_file(),target=args.target,passed=False)
     def save():

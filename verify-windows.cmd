@@ -1,7 +1,7 @@
 @echo off
 setlocal
 pushd "%~dp0" || exit /b 1
-set "BOOT=skills\quanyu-eeg\scripts\python-windows.cmd"
+set "BOOT=skills\omni-eeg\scripts\python-windows.cmd"
 set "RESULT=%TEMP%\omni-check-%RANDOM%-%RANDOM%.txt"
 call "%BOOT%" check > "%RESULT%"
 if "%errorlevel%"=="3" goto offer
@@ -21,7 +21,7 @@ del "%RESULT%"
 "%PY%" -IB -X utf8 test_runtime.py || goto fail
 "%PY%" -IB -X utf8 verify_skill.py || goto fail
 set "OUTPUT=Omni-P0-%RANDOM%-%RANDOM%"
-"%PY%" -IB -X utf8 skills\quanyu-eeg\scripts\brain runtime test %1 --out "%OUTPUT%" || goto fail
+"%PY%" -IB -X utf8 skills\omni-eeg\scripts\brain runtime test %1 --out "%OUTPUT%" || goto fail
 echo PASS - virtual session only. Open %OUTPUT%\index.html and %OUTPUT%\report.json
 popd
 pause

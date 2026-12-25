@@ -7,7 +7,7 @@ import subprocess
 import sys
 import tempfile
 
-root = Path(__file__).resolve().parent / 'skills' / 'quanyu-eeg' / 'scripts'
+root = Path(__file__).resolve().parent / 'skills' / 'omni-eeg' / 'scripts'
 sys.path.insert(0, str(root))
 import windows_gui as gui
 
