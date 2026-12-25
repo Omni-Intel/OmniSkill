@@ -1,0 +1,1800 @@
+{
+  "tools": [
+    {
+      "name": "preview_service_consent",
+      "description": "用户主动要求时预览本机网页授权流程，仅演练，不改变权限。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_authorizations",
+      "description": "查看本工具进程已获的会话读取权限和剩余秒数。不读取脑电。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "revoke_authorization",
+      "description": "按本人要求停用当前工具进程，清除其会话权限。其他助手不受影响。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "save_brain_observation",
+      "description": "仅本人要求时保存刚读到的合格状态摘要和建议类别，最多保留最近 30 条。不会采集。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "advice": {
+            "type": "string",
+            "enum": [
+              "break",
+              "brief",
+              "quiet",
+              "continue"
+            ]
+          }
+        },
+        "required": [
+          "advice"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_feedback_history",
+      "description": "查找或更正评价时使用。只返回最近 30 条的编号、时间、建议和反馈，不返回频段数值。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_brain_history",
+      "description": "本人要求时查本机最近 5 条历史摘要。不是实时状态。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "submit_feedback",
+      "description": "仅记录本人对指定建议的明确评价，可更正。禁止代猜。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{24}$"
+          },
+          "rating": {
+            "type": "string",
+            "enum": [
+              "helpful",
+              "unhelpful",
+              "unsure"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "rating"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_brain_profile",
+      "description": "按建议统计本人反馈次数，不返回具体脑电。不能用于推断个人状态或疗效。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "forget_brain_observation",
+      "description": "按本人要求删除指定的一条本地观察和反馈。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{24}$"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "set_brain_goal",
+      "description": "给已有个人实验设置本地目标。仅保存计划，不自动采集、训练或发起付费调用。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{12}$"
+          },
+          "objective": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+          }
+        },
+        "required": [
+          "id",
+          "objective"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "resume_brain_project",
+      "description": "恢复本机项目。省略编号列出候选。读取待评分轮次、任务及下一步，不恢复授权。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{12}$"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "start_brain_training",
+      "description": "经本人同意后在后台训练本地模拟实验的评分模型。可取消。至少 8 轮。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{12}$"
+          },
+          "review": {
+            "type": "boolean"
+          },
+          "task_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{36}$"
+          },
+          "decision": {
+            "type": "string",
+            "enum": [
+              "continue",
+              "cancel"
+            ]
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_brain_training",
+      "description": "查询本地训练的进度和结果，断开后可继续查询。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{36}$"
+          }
+        },
+        "required": [
+          "task_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "cancel_brain_training",
+      "description": "取消指定训练。保留已采轮次及已有模型。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "task_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{36}$"
+          }
+        },
+        "required": [
+          "task_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "list_brain_skills",
+      "description": "发现内置的开发技能，指定名称读取指引。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "name": {
+            "type": "string",
+            "enum": [
+              "qy-experiment",
+              "qy-training",
+              "qy-voice"
+            ]
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "create_personal_experiment",
+      "description": "创建本机等时交叉实验。先约定相同难度和完成量单位。学习默认关闭。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "a": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+          },
+          "b": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+          },
+          "unit": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 32,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+          },
+          "seconds": {
+            "type": "integer",
+            "enum": [
+              6,
+              20,
+              60
+            ]
+          }
+        },
+        "required": [
+          "a",
+          "b",
+          "unit",
+          "seconds"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "start_experiment_round",
+      "description": "本人准备好后开始下一轮，自动监听信号异常与结束。用 read_brain_events 检查进度。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{12}$"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "record_experiment_feedback",
+      "description": "仅记录本人对指定轮次的顺手评分 1–5 和达标完成量。开启学习后逐轮更新。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{12}$"
+          },
+          "round": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 40
+          },
+          "rating": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "count": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 10000
+          }
+        },
+        "required": [
+          "id",
+          "round",
+          "rating",
+          "count"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "compare_conditions",
+      "description": "查看计划、配对差异及模型验证情况。不是因果或健康判断。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{12}$"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "train_personal_model",
+      "description": "获本人许可后启用个人评分模型，用已有轮次拟合并持续更新。关闭即清除模型。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{12}$"
+          },
+          "enabled": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "id",
+          "enabled"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "undo_experiment_round",
+      "description": "撤回指定的最后一轮并按剩余记录重建模型。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{12}$"
+          },
+          "round": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 40
+          }
+        },
+        "required": [
+          "id",
+          "round"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "delete_personal_experiment",
+      "description": "删除指定的本机实验及其模型，无法还原。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{12}$"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "subscribe_brain_event",
+      "description": "订阅有时限的本机脑电事件。rest_check=true 时最多发一次休息询问，不能诊断疲劳。支持 Events 的宿主订阅 brain.rest.check，兼容宿主轮询 read_brain_events。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "seconds": {
+            "type": "integer",
+            "enum": [
+              6,
+              20,
+              60
+            ]
+          },
+          "rest_check": {
+            "type": "boolean",
+            "description": "本人希望被提醒时启用。模拟 tired 用真实时钟，真机只根据持续频段变化询问。"
+          }
+        },
+        "required": [
+          "seconds"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "read_brain_events",
+      "description": "领取本进程的事件，读完移出队列。无需重新采集。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "unsubscribe_brain_event",
+      "description": "停止本进程的订阅或未完成的采集，不删除已完成的记录。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "show_brain_panel",
+      "description": "采集两秒，展示信号质量和自评卡。无内嵌界面时请用文字转述并等本人选择。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "demo",
+              "sdk"
+            ]
+          },
+          "quality": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "check"
+            ]
+          },
+          "demo": {
+            "type": "boolean"
+          },
+          "measured_at_unix": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      },
+      "_meta": {
+        "ui": {
+          "resourceUri": "ui://quanyu/brain-check.html"
+        },
+        "ui/resourceUri": "ui://quanyu/brain-check.html"
+      }
+    },
+    {
+      "name": "label_brain_window",
+      "description": "无参数采集两秒并询问心情。已有片段时传 window_id 和 mood、intensity 或 skip=true。仅按本人选择操作。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "mood": {
+            "type": "string",
+            "title": "刚才的感受",
+            "enum": [
+              "开心",
+              "平静",
+              "难过",
+              "紧张"
+            ]
+          },
+          "intensity": {
+            "type": "integer",
+            "title": "强度（1 最弱，5 最强）",
+            "minimum": 1,
+            "maximum": 5
+          },
+          "window_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{24}$"
+          },
+          "skip": {
+            "type": "boolean"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "demo",
+              "sdk"
+            ]
+          },
+          "quality": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "check"
+            ]
+          },
+          "demo": {
+            "type": "boolean"
+          },
+          "measured_at_unix": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "start_brain_monitor",
+      "description": "本人明确要求后启动独立 Mac 菜单栏提醒。与对话分离，不保留波形。模拟 tired 为预设场景；真机需本机确认。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "duration_seconds": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 86400
+          },
+          "scenario": {
+            "type": "string",
+            "enum": [
+              "tired",
+              "focus",
+              "unknown",
+              "poor"
+            ],
+            "description": "仅虚拟设备，tired 用于模拟提醒"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "stop_brain_monitor",
+      "description": "停止本机账号的全域后台提醒，关闭菜单栏和提示。不会停止其他独立实验。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_monitor_status",
+      "description": "查询本机后台提醒、信号初筛、延后截止时间及桌面显示回执，不返回脑电值。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "set_reminder_policy",
+      "description": "调整本机常驻提醒的持续阈值、冷却和延后时长（秒）。保留至下次，真机和模拟分开。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "trigger_seconds": {
+            "type": "integer",
+            "minimum": 6,
+            "maximum": 3600
+          },
+          "cooldown_seconds": {
+            "type": "integer",
+            "minimum": 10,
+            "maximum": 86400
+          },
+          "snooze_seconds": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 7200
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "snooze_reminder",
+      "description": "延后当前后台提醒，信号恢复且条件仍成立才会再次提醒。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "seconds": {
+            "type": "integer",
+            "minimum": 5,
+            "maximum": 7200
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_brain_timeline",
+      "description": "按采样时间查已保存摘要。默认观察日志，可选 experiment_id 查实验。起止为 Unix 秒，左闭右开。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "start_unix": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 253402300799
+          },
+          "end_unix": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 253402300799
+          },
+          "experiment_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{12}$"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "record_activity",
+      "description": "为本人指定的一条已保存观察添加或更正活动标签。clear 移除标签。不会采集。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{24}$"
+          },
+          "activity": {
+            "type": "string",
+            "enum": [
+              "drawing",
+              "reading",
+              "studying",
+              "working",
+              "resting",
+              "exercise",
+              "other",
+              "clear"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "activity"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_personal_pattern",
+      "description": "按活动和建议汇总个人反馈，少于三个不同日期只报次数。可选时间范围。不推断心理状态。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "start_unix": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 253402300799
+          },
+          "end_unix": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 253402300799
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "generate_brain_report",
+      "description": "生成本地中文报告。默认按时间范围汇总日志，可单独传 experiment_id 汇总完整实验。不会写入文件。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "start_unix": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 253402300799
+          },
+          "end_unix": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 253402300799
+          },
+          "experiment_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{12}$"
+          }
+        },
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_data_provenance",
+      "description": "按 24 位观察或 12 位实验编号查看来源、特征方法与模型依据。不含端点或波形。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^(?:[a-f0-9]{12}|[a-f0-9]{24})$"
+          }
+        },
+        "required": [
+          "id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "deploy_personal_model",
+      "description": "仅本机模拟 MaaS。保存实验的固定版本，替换本实验旧部署。没有上传或公网地址。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{12}$"
+          },
+          "target": {
+            "type": "string",
+            "enum": [
+              "local_mock"
+            ]
+          }
+        },
+        "required": [
+          "id",
+          "target"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "invoke_personal_model",
+      "description": "用本机模拟部署预测指定实验已评分的一轮，明确标记训练内回放。不会重新采集。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{12}$"
+          },
+          "deployment_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{16}$"
+          },
+          "round": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 40
+          }
+        },
+        "required": [
+          "id",
+          "deployment_id",
+          "round"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "undeploy_personal_model",
+      "description": "按实验与部署编号下线本地模拟版本，保留训练记录与当前模型。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{12}$"
+          },
+          "deployment_id": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{16}$"
+          }
+        },
+        "required": [
+          "id",
+          "deployment_id"
+        ],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": true,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "compare_brain_reference",
+      "description": "用户主动要求时，与本机一次 20 秒睁眼参考比较。每次真机比较单独确认，只返回差值。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_signal_quality",
+      "description": "检查最近两秒信号的平线与异常波动，不能代替阻抗检测。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "demo",
+              "sdk"
+            ]
+          },
+          "quality": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "check"
+            ]
+          },
+          "demo": {
+            "type": "boolean"
+          },
+          "measured_at_unix": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "get_brain_state",
+      "description": "读取两秒频段占比与事件建议。模拟结果不可用于本人，不能推断情绪、注意力或睡眠。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "demo",
+              "sdk"
+            ]
+          },
+          "quality": {
+            "type": "string",
+            "enum": [
+              "pass",
+              "check"
+            ]
+          },
+          "demo": {
+            "type": "boolean"
+          },
+          "measured_at_unix": {
+            "type": "integer"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": true,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    },
+    {
+      "name": "export_raw_eeg",
+      "description": "仅当用户要求时，逐次确认将刚才的两秒原始数据保存到本机。不会返回波形。",
+      "inputSchema": {
+        "type": "object",
+        "properties": {},
+        "required": [],
+        "additionalProperties": false
+      },
+      "outputSchema": {
+        "type": "object",
+        "properties": {
+          "error": {
+            "type": "string"
+          },
+          "quanyu_ok": {
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "quanyu_ok"
+        ],
+        "additionalProperties": true
+      },
+      "annotations": {
+        "readOnlyHint": false,
+        "destructiveHint": false,
+        "openWorldHint": false
+      }
+    }
+  ]
+}

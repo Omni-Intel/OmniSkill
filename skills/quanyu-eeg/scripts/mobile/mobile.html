@@ -1,0 +1,9 @@
+<!doctype html><html lang="zh"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'">
+<title>@NAME@</title><style>body{background:#101926;color:#eef5fa;font:16px/1.6 system-ui;padding:16px}button{background:#82e4cc;color:#102832;padding:12px 18px;border:0;border-radius:12px;float:right;font-size:16px}section{padding:24px;background:#163144;border-radius:20px}b{font-size:28px}</style></head>
+<body><button id="settings">设置</button><h2>@NAME@</h2><section><b id="value"></b><p id="hint"></p></section>
+<script>
+window.onOmniSamples=frame=>{
+ document.getElementById('value').textContent=frame?frame.cursor+' 个样本':'未采集'
+ document.getElementById('hint').textContent=frame?(frame.source==='sdk'?'蓝牙设备':'虚拟设备')+' · '+frame.hz+' Hz':'请在设置中选择设备。'
+}
+</script></body></html>

@@ -1,0 +1,37 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>打开全域工作站</title>
+<style>
+body{margin:0;background:#f0f5f1;color:#173f37;font:17px/1.7 system-ui,sans-serif}
+main{max-width:500px;margin:10vh auto;padding:28px}article{padding:30px;background:white;border-radius:25px;box-shadow:0 20px 60px #14352b0a}
+h1{font-size:26px;line-height:1.35}button{font:inherit;border:none;border-radius:30px;padding:12px 20px;background:#146451;color:white;cursor:pointer}small{display:block;color:#47675f;margin:16px 0}b{letter-spacing:.08em}details{margin-top:22px}summary{cursor:pointer}
+</style><main><b>全域智能　/　OmniBCI</b>
+<article><h1 id="state" aria-live="polite">正在唤起全域工作站…</h1>
+<p id="hint">请稍候。</p><button id="launch">打开工作站</button>
+<small>此入口只打开软件，不会连接设备、采集数据或开始检测。</small>
+<details><summary>已经连上了，怎样看电极接触？</summary>
+<p>全域八导请先保存并停止录制、停止脑电采集。等设备配置读回后，在工作站的“设备”菜单里选“阻抗检测…”。确认要检测时再点“开始检测”。</p>
+<p>检测期间波形暂停。看完点“停止检测”。要回到自己的应用时，先断开工作站里的设备连接。</p></details>
+</article><small>链接失效时，回到对话说“打开全域工作站”。</small></main>
+<script>
+const state=document.getElementById('state'),hint=document.getElementById('hint'),button=document.getElementById('launch')
+const key=location.hash.slice(1)
+async function launch(){
+ if(button.disabled)return
+ button.disabled=true
+ try{
+  if(!/^[a-f0-9]{48}$/.test(key))throw Error()
+  const response=await fetch('/open',{method:'POST',headers:{'X-Omni':key}})
+  if(!response.ok)throw Error()
+  state.textContent='请看全域工作站窗口'
+  hint.textContent='第一次使用，先点“连接设备…”。如果窗口在后面，可以点下面的按钮。'
+  button.textContent='将工作站带到前面'
+ }catch{
+  state.textContent='工作站暂时没打开'
+  hint.textContent='请回到对话说“帮我检查全域工作站”，我会核对安装位置。'
+  button.textContent='重试'
+ }finally{button.disabled=false}
+}
+button.onclick=launch
+if(document.visibilityState==='visible'&&!document.prerendering)launch()
+else document.addEventListener('visibilitychange',()=>{if(!document.hidden)launch()},{once:true})
+</script></html>

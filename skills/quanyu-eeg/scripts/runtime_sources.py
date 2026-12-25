@@ -1,0 +1,78 @@
+"""Reproducible synthetic signals, never human state estimates."""
+import math
+import random
+import signal_io
+from starter import TAGS
+
+SCENES = ('normal', 'alpha', 'beta', 'poor', 'dropout', 'disconnect', 'reconnect') + tuple(TAGS)
+PRESETS = {'omni-8ch': (8, 250), 'headband': (2, 256), 'cyton': (8, 250)}
+
+
+def window(preset, scene, seed):
+    n, hz = PRESETS[preset]
+    rng = random.Random(seed)
+    a, b = {'alpha': (17, 4), 'beta': (4, 17)}.get(scene, (10, 10))
+    rows = []
+    for i in range(2*hz + int(scene == 'dropout')):
+        t = i / hz
+        if scene == 'dropout' and i == hz:
+            continue
+        values = [a*math.sin(20*math.pi*t+k) + b*math.sin(40*math.pi*t+k)
+                  + rng.gauss(0, 2) for k in range(n)]
+        if scene == 'poor':
+            values[0] = 0
+        rows.append([t, *values, '', ''])
+    return signal_io.session(preset, '模拟', hz, [f'CH{k+1}' for k in range(n)], rows)
+
+
+def live_windows(port, seconds, active=None, monitor=None):
+    from omni_device import source
+    with source(port, seconds, **({} if active is None else {"active":active})) as (hz, channels, samples):
+        rows = []
+        for t, values in samples:
+            if monitor is not None:
+                monitor.push(hz,channels,values)
+                if seconds is None:
+                    continue
+            rows.append([t, *values, '', ''])
+            if len(rows) == hz*2:
+                yield signal_io.session('OmniBCI-8CH', 'sdk', hz, channels, rows)
+                rows = []
+
+
+def brainflow_windows(device, port, seconds):
+    """Optional third-party adapter. Read complete time-stamped blocks in order."""
+    import time
+    from brainflow.board_shim import BoardShim, BrainFlowInputParams
+    board_id = {'cyton':0, 'ganglion':1, 'daisy':2}[device]
+    params = BrainFlowInputParams()
+    params.serial_port = port
+    board = BoardShim(board_id,params)
+    hz = BoardShim.get_sampling_rate(board_id)
+    indices = BoardShim.get_eeg_channels(board_id)
+    stamp = BoardShim.get_timestamp_channel(board_id)
+    channels = ['CH%d'%(i+1) for i in range(len(indices))]
+    board.prepare_session()
+    try:
+        board.start_stream()
+        try:
+            end = time.monotonic()+seconds
+            last = None
+            while time.monotonic()<end:
+                count = board.get_board_data_count()
+                if count < 2*hz:
+                    time.sleep(.05)
+                    continue
+                if count >= 4*hz:
+                    raise ValueError('Backlogged device stream')
+                data = board.get_board_data(2*hz)
+                rows = [[float(data[stamp][i]),*[float(data[j][i]) for j in indices],'','']
+                        for i in range(2*hz)]
+                if last is not None and not 0<rows[0][0]-last<1.5/hz:
+                    raise ValueError('Non-contiguous board stream')
+                last = rows[-1][0]
+                yield signal_io.session(device,'brainflow',hz,channels,rows)
+        finally:
+            board.stop_stream()
+    finally:
+        board.release_session()

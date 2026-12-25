@@ -1,0 +1,38 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f1;color:#143e36;font:16px/1.65 system-ui,sans-serif}main{width:min(1000px,92%);margin:24px auto 60px}nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding:32px 0 20px}h1{font-size:clamp(30px,5vw,46px);letter-spacing:-.04em;margin:0}h2{font-size:21px;margin:0 0 8px}p{margin:7px 0}small{display:block;color:#526961}a{color:#086253;text-underline-offset:4px}nav a{font-size:14px}section,article{border-radius:18px;padding:22px;background:white;border:1px solid #dae5dc;margin:12px 0}section.tint{background:#e2efe5;border:0}button,.cta{display:inline-block;background:#146451;color:white;cursor:pointer;text-decoration:none;padding:11px 18px;border:0;border-radius:25px;font:inherit}input,select{font:inherit;border:1px solid #b9cac1;border-radius:10px;padding:10px;background:white;color:#193e35;width:100%;margin-top:6px}input[type=checkbox]{width:auto;accent-color:#146451}label{cursor:pointer}label:has(input[type=checkbox]){padding:6px 0;display:block;color:#146451}.fields,#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}article{display:flex;flex-direction:column;margin:0}article:has(:checked){border-color:#146451;background:#f3fffa}article label{margin-top:auto}strong{color:#106152}table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{text-align:left;padding:12px 6px;vertical-align:top;border-bottom:1px solid #d6e5d9;overflow-wrap:anywhere}th:first-child{width:20%}#brief{white-space:pre-line;overflow-wrap:anywhere}footer{margin-top:24px}details{margin-top:14px}summary{cursor:pointer}button:disabled{opacity:.55} @media(max-width:550px){section,article{padding:16px}table{font-size:14px}header{padding:22px 0 6px}}
+</style><main><nav><b>全域智能　/　脑电开发</b><a href="services.html">全部开发工具 ↗</a></nav><title>全域 · 脑电硬件大全</title>
+<header><small>本地选型版　·　收录 6 种配置，非完整在售目录</small><h1>脑电硬件大全</h1><p>先看要采哪里，再比较手头设备。勾选两款，就能并排看差别。</p></header>
+<div class="fields"><label>想做什么<select id="goal"><option value="all">浏览所有方向</option><option value="valence">心花 · 探索情绪变化</option><option value="alpha">海浪或音乐 · 节律联动</option><option value="motor">左右手 · 运动想象</option></select></label><label>查型号或品牌<input type="search" id="search" placeholder="例如 8 导、全域、Cyton"></label></div>
+<section class="tint"><p id="hint"></p><a id="fit" href="fit.html">查看头皮位置与佩戴图 →</a></section>
+<div class="row"><p id="count" aria-live="polite"></p><a href="#compare" id="jump">查看对比 ↓</a></div>
+<div id="list"></div><section id="compare"><h2>并排对比</h2><div id="result" aria-live="polite"></div></section>
+<footer><small>通道数不能说明电极实际戴在哪里。选择前确认是否支持导出、时间标记和本机系统。第三方板卡按本项目配置列出，未逐台实测。</small>
+<p><a href="https://github.com/Omni-Intel/omnibci-python">全域 SDK</a>　<a href="https://brainflow.readthedocs.io/en/stable/SupportedBoards.html">查看更多第三方板卡</a></p></footer></main>
+<script>
+const $=s=>document.getElementById(s)
+const tasks={all:'已有设备可以先测连接、数据导出和画面互动，不必急着换。',valence:'优先核对左右额区 F3、F4。已有全域八导可配合对应电极帽试用，另需本人同步自评和独立验证。',alpha:'先找能接触后脑 O1、O2 的帽或头带，对比睁眼与闭眼。只在前额也能先试节拍互动。',motor:'优先覆盖头顶两侧 C3、C4，核对左右提示的时间标记。固定前额头带可先测提示流程。'}
+const rows=[
+['全域 OmniBCI','8 导','公司 SDK / 工作站','同步看图标注与个人实验','核对帽型、通道位置、接触及固件','适合先检查现有八导','配枕区电极试睁闭眼','配中央区电极及提示标记'],
+['全域 OmniBCI','32 导','工作站支持入口','多位置采集评估','当前 CLI 真机链路尚未接通','需另适配八导训练器','先确认是否需要更多位置','可评估中央区多点布局'],
+['固定前额头带','2 路示例','取决于具体型号','尝试接入和标注对时','确认能否导出逐路原始数据','仅 Fp1/Fp2 不直接替代 F3/F4','不能当作枕区信号','可先测交互，不覆盖中央区'],
+['OpenBCI Ganglion','4 导','BrainFlow','少量位置的原型验证','核实连接配件及系统支持'],
+['OpenBCI Cyton','8 导','BrainFlow','多位置记录和文件回放','不能按导数直接套用全域训练器'],
+['OpenBCI Cyton + Daisy','16 导','BrainFlow','需要更多位置的实验','核对扩展板和目标采样率']]
+const selected=new Set()
+function draw(){
+ const g=$('goal').value,query=$('search').value.toLowerCase().replace(/\s/g,'')
+ $('hint').textContent=tasks[g];$('fit').href='fit.html'+(g==='all'?'':'#'+g)
+ const ids=rows.map((_,i)=>i).filter(i=>rows[i].slice(0,3).join('').toLowerCase().replace(/\s/g,'').includes(query))
+ const labels=['设备','通道','接入','适用','注意','当前任务']
+ function info(i){const r=rows[i];return [...r.slice(0,5),r[{valence:5,alpha:6,motor:7}[g]]||(g==='all'?r[3]:'核对电极位置与数据格式后试用')]}
+ $('list').innerHTML=ids.map(i=>{const r=info(i);return '<article><small>'+r[2]+'</small><h2>'+r[0]+' · '+r[1]+'</h2><p>'+r[5]+'</p><small>'+r[4]+'</small><label><input type="checkbox" value="'+i+'" '+(selected.has(i)?'checked':selected.size>=2?'disabled':'')+'> '+(selected.has(i)?'移出对比':'加入对比')+'</label></article>'}).join('')
+ $('count').textContent=(ids.length?'找到 '+ids.length+' 种配置':'未找到，试试缩短型号')+'　已选 '+selected.size+'/2'
+ $('result').innerHTML=selected.size?'<table>'+labels.map((k,j)=>'<tr><th>'+k+'</th>'+[...selected].map(i=>'<td>'+info(i)[j]+(j===0?' <button data-remove="'+i+'" aria-label="移除">×</button>':'')+'</td>').join('')+'</tr>').join('')+'</table>':'还没有选择设备。已有设备也可以先用来测试。'
+}
+$('list').onchange=e=>{const i=Number(e.target.value);e.target.checked?selected.add(i):selected.delete(i);draw()}
+$('result').onclick=e=>{if(e.target.hasAttribute('data-remove')){selected.delete(Number(e.target.dataset.remove));draw()}}
+$('search').oninput=$('goal').onchange=draw
+if(Object.prototype.hasOwnProperty.call(tasks,location.hash.slice(1)))$('goal').value=location.hash.slice(1)
+draw()
+</script></html>

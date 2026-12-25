@@ -1,0 +1,96 @@
+#!/usr/bin/env python3
+import os,sys
+# Codex invokes this on every prompt. Idle sessions do not load the CLI or read stdin.
+if sys.argv[1:4]==['agent','context','hook'] and not os.path.isfile(os.path.expanduser('~/.quanyu-eeg/agent/context.json')):
+    if len(sys.argv)==4:sys.exit(0)
+    if sys.argv[4]!='PreToolUse':
+        print('{}')
+        sys.exit(0)
+if sys.argv[1:4]==['agent','context','hook']:
+    sys.path.insert(0,os.path.dirname(os.path.realpath(__file__)))
+    import brain_context
+    brain_context.main(sys.argv[3:])
+    sys.exit(0)
+from pathlib import Path
+ROOT=Path(__file__).resolve().parent
+PROJECT=Path.cwd() if (ROOT/".bundled").exists() else ROOT
+sys.path.insert(0,str(ROOT))
+cmd=sys.argv[1:2]
+if sys.argv[1:]==['agent','serve','--runtime']:
+    import omni_runtime
+    omni_runtime.mcp()
+    sys.exit(0)
+if cmd==['recording']:
+    import workstation
+    sys.argv.pop(1)
+    workstation.main()
+    sys.exit(0)
+if cmd==['runtime']:
+    if sys.argv[2:3] in (['live'],['view']) and not os.environ.get('OMNI_CLIENT_FILE'):
+        exe=PROJECT/'.eeg-env'/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
+        if exe.is_file() and Path(sys.prefix).resolve() != exe.parent.parent.resolve():
+            os.execv(str(exe),[str(exe),'-IB','-X','utf8',str(ROOT/'brain'),*sys.argv[1:]])
+    import omni_runtime
+    omni_runtime.main(sys.argv[2:])
+    sys.exit(0)
+if os.name=='nt' and sys.argv[1:3]==['work','open']:
+    sys.exit('Windows 请用 brain work new、base、map、collect 等命令，工作实验室界面暂不可用。')
+if os.name=='nt' and cmd and cmd[0] in {'agent','lab','study','journey','explore','templates','start','read'}:
+    sys.exit('此扩展依赖 Unix 文件锁或 Mac 工作站，Windows 暂不可用。未启动服务。')
+if (cmd==['label'] and '--device' in sys.argv) or cmd in (['gui'],['devices']) or (cmd in (['run'],['monitor']) and '--live' in sys.argv) or not cmd:
+    prefer_legacy=cmd==['gui'] and not any((PROJECT/'.eeg-env/lib').glob('python*/site-packages/brainflow'))
+    for key in (['.gui-env','.eeg-env'] if prefer_legacy else ['.eeg-env']):
+        exe=PROJECT/key/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
+        if exe.is_file():
+            if Path(sys.prefix)!=PROJECT/key:
+                os.execv(str(exe),[str(exe),"-I","-B",str(ROOT/'brain'),*sys.argv[1:]])
+            break
+if sys.argv[1:3]==['start','work']:
+    import brain_work
+    brain_work.main(['open',*sys.argv[3:]])
+    sys.exit(0)
+if cmd==['work']:
+    import brain_work
+    brain_work.main(sys.argv[2:])
+    sys.exit(0)
+if cmd==['study']:
+    import brain_study
+    brain_study.main(sys.argv[2:])
+    sys.exit(0)
+if cmd and cmd[0] in ('explore','templates','start','read'):
+    import brain_access as access,brain_agent as agent,json
+    try:
+        if cmd==['read']:
+            import argparse
+            parser=argparse.ArgumentParser()
+            parser.add_argument('uri')
+            parser.add_argument('--profile',choices=list(access.ROLES),default='developer')
+            args=parser.parse_args(sys.argv[2:])
+            s=agent.Session()
+            s.role=args.profile
+            print(access.read(s,args.uri)['text'])
+        elif cmd==['start'] and sys.argv[2:3]==['study']:
+            import brain_study
+            brain_study.main(['open'])
+        elif cmd==['start'] and len(sys.argv)>2:
+            print(access.prompt('developer',{'name':sys.argv[2]})['messages'][0]['content']['text'])
+        else:
+            for key,(title,_) in access.STARTERS.items():print(key,title)
+            print('work 我的最佳工作状态（虚拟设备，两周模拟）')
+            print('输入 brain start work 打开我的最佳工作状态，brain start study 打开七天学习助手。其他主题用 brain start 名称 获取对话开场。')
+    except ValueError as e:sys.exit(str(e))
+    sys.exit(0)
+if cmd==['journey']:
+    import journey_cli
+    journey_cli.main(sys.argv[2:])
+    sys.exit(0)
+if cmd==["lab"]:
+    import brain_lab
+    brain_lab.main(sys.argv[2:])
+    sys.exit(0)
+if cmd==["agent"]:
+    import brain_agent
+    brain_agent.main()
+    sys.exit(0)
+from cli import main
+main()

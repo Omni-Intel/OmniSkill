@@ -1,0 +1,69 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>全域 CLI · 信号工作台</title>
+<style>
+*{box-sizing:border-box}body{background:#f3f6f5;color:#183431;margin:0;font:14px/1.6 system-ui}header{background:#0b302f;color:white}header>div,main{width:min(1180px,94%);margin:auto}header>div,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header>div{height:70px}b{font-weight:650}header b{font-size:19px}header span{color:#94ddca;letter-spacing:2px}main{padding:24px 0}h1{font-size:29px;margin:0}h2{font-size:17px;margin:0 0 12px}p,small{color:#56726f}nav{justify-content:flex-start;border-bottom:1px solid #d5e1dd;margin:20px 0;gap:22px}button,a,select,input,textarea{font:inherit;color:inherit;padding:8px 14px;border-radius:8px;border:1px solid #d3e2dd;background:white;text-decoration:none;cursor:pointer}nav button{background:none;border:0;padding:12px 0;border-radius:0;color:#627a75}nav .active{color:#007963;border-bottom:3px solid;font-weight:700}.cta{background:#087563;color:white;border:0}.grid{display:grid;grid-template-columns:minmax(0,2.3fr) minmax(260px,1fr);gap:16px}article{padding:20px;background:white;border:1px solid #dfe9e4;border-radius:15px;min-width:0;margin-bottom:16px;overflow:auto}.dark{background:#0b292d;color:#def8ef;border:none}.dark small{color:#9fc1bf}.dark button{background:#17464b;border:0}.pill{background:#def5ea;color:#09735b;padding:5px 12px;border-radius:18px}.dark input{flex:1;min-width:90px}canvas{display:block;width:100%;margin:12px 0}input{accent-color:#28c69e}table{border-collapse:collapse;width:100%;white-space:nowrap;text-align:left;font-variant-numeric:tabular-nums}td,th{padding:10px;border-bottom:1px solid #ebefed}th{color:#68817a;font-size:13px}meter{width:100%;height:15px;accent-color:#0d9477}label{display:block;margin:14px 0}form input,textarea{width:100%;display:block;margin-top:6px;cursor:text}form{max-width:630px}#status{font:13px monospace;color:#67837b}.stat{font-size:24px;margin:8px 0}section[hidden]{display:none}#bands{margin:15px 0}#bands div{display:grid;grid-template-columns:44px auto 48px;gap:10px;align-items:center;margin:10px 0}#bands b{text-align:right}footer{color:#627a75;font-size:12px;padding:10px 0} @media(max-width:780px){.grid{display:block}nav{gap:13px}article{padding:13px}header span{display:none}}
+</style>
+<header><div><b>∿　全域 CLI　<span>OMNI STUDIO</span></b><a href="app.html">打开应用 ↗</a></div></header>
+<main><div class="row"><h1 id="title"></h1><span id="status"></span></div>
+<nav><button class="active">信号监测</button><button>数据详情</button><button>模型对比</button><button>采集合作</button></nav>
+<section><div class="grid"><article class="dark"><div class="row"><b>通道波形　<small>μV</small></b><select id="mode" style="color:#17464b"><option>处理后</option><option>原始数据</option></select><button id="pause">暂停回放</button></div>
+<canvas id="wave"></canvas><div class="row"><small id="clock"></small><input id="seek" type="range" min="0" value="0"><small id="duration"></small></div></article>
+<article><div class="row"><h2>采集状态</h2><span class="pill" id="source"></span></div><div class="stat" id="device"></div><p id="meta"></p><div id="quality"></div><p id="extra"></p><small>显示录制时的信号。波形显示范围 ±47 μV。幅度检查无法替代电极阻抗检测。</small></article></div>
+<div class="grid"><article><div class="row"><h2>平均功率谱 · FFT</h2><small>1–45 Hz　/　处理后 · 相对强度</small></div><canvas id="spec"></canvas></article><article><h2>频带功率占比</h2><div id="bands"></div><small id="result"></small></article></div></section>
+<section hidden><article><div class="row"><h2>样本明细 · μV</h2><a href="raw.csv" download>原始 CSV</a><a href="processed.csv" download>处理后 CSV</a><button id="mark">标记当前样本</button><button id="export">导出标记</button></div><p>跟随回放位置，切换到此页会暂停。新增标记保留在本页，关闭前请导出。</p><div id="detail"></div></article></section>
+<section hidden><article><div class="row"><h2>设备 × 模型</h2><a href="predictions.csv" download>下载逐窗预测</a></div><p>每窗 2 秒。cloud 为 ratio 的云端占位副本。内置算法计分类中位数。py: 适配器计含进程启动的每窗平均耗时，两者不可直接比较。模拟信号仅验证程序行为，不能据此判断设备优劣或情绪识别效果。</p><div id="bench"></div></article></section>
+<section hidden><article><h2>申请数据采集合作</h2><p>填写实验需求，下载本地草稿。请勿填写参与者身份信息。当前不会向云端发送。</p><form id="form">
+<label>项目名称<input required name="project"></label><label>要验证什么？<textarea required rows="3" name="task" placeholder="例如，比较两段音乐下的脑电变化，并记录自评"></textarea></label>
+<label>参与人数<input type="number" min="1" required name="people"></label><label>设备、时长、标注方法和授权范围<textarea required rows="4" name="requirements"></textarea></label><button class="cta">保存需求单 ↓</button></form></article></section>
+<footer>OMNI　/　仅在此设备上回放　·　数据与标注随页面保存，请谨慎分享。</footer></main>
+<script>
+const D=/*SESSION*/null;
+const $=id=>document.getElementById(id),txt=(id,x)=>$(id).textContent=x,S=D.session,H=S.hz,N=S.t.length;
+let pos=0,running=true,marks=S.marks.slice();
+txt('title',D.title);txt('source',S.source+' · 采集结束 / 回放');txt('device',S.name);
+txt('meta',S.channels.length+' 通道　·　'+H+' Hz　·　'+N+' 点 / 通道');
+txt('status',D.plan+'　/　'+D.where);txt('extra','估计缺样 '+S.gaps+' 点　'+(Object.keys(S.extra).length?JSON.stringify(S.extra):''));
+txt('duration',(N/H).toFixed(1)+' s');$('seek').max=N-1;
+function table(id,head,rows){
+ let t=document.createElement('table');
+ for(let row of [head,...rows]){
+ let tr=t.insertRow();for(let x of row){let c=document.createElement(row===head?'th':'td');c.textContent=x;tr.append(c)}}
+ $(id).replaceChildren(t)
+}
+table('bench',['数据源','模型','窗口','有标签','准确率','分类 μs'],D.results.map(r=>[r.device,r.model,r.n,r.labeled,r.reason||r.score+'%',r.us]));
+function canvas(id,h){
+ let c=$(id),w=c.clientWidth||700;c.width=2*w;c.height=2*h;c.style.height=h+'px';let g=c.getContext('2d');g.scale(2,2);g.font='12px monospace';return [g,w]
+}
+function draw(){
+ const data=$('mode').selectedIndex?D.raw:S.data;
+ const start=Math.max(0,Math.min(pos-H,N-2*H)),h=Math.max(285,32*data.length);
+ let [g,w]=canvas('wave',h),step=h/data.length;
+ g.fillStyle='#23484a';for(let i=0;i<=8;i++)g.fillRect(65+i*(w-66)/8,0,1,h);
+ data.forEach((x,k)=>{
+ let y=step*(k+.5);g.fillStyle='#a5c9c4';g.fillText(S.channels[k].slice(0,8),0,y+4);
+ g.strokeStyle=k%2?'#92c6ff':'#6cebc9';g.beginPath();
+ for(let j=0;j<2*H;j++)g.lineTo(65+j*(w-66)/(2*H),y-Math.max(-.47,Math.min(.47,x[start+j]/100))*step);g.stroke()});
+ g.fillStyle='#ffda88';g.fillRect(65+(pos-start)*(w-66)/(2*H),0,1,h);
+ txt('clock',S.t[pos].toFixed(2)+' s');$('seek').value=pos;
+ let idx=Math.min(D.blocks.length-1,Math.floor(pos/(2*H))),b=D.blocks[idx];
+ let [c,v]=canvas('spec',170),max=Math.max(...b.spectrum,1e-12);
+ b.spectrum.forEach((x,i)=>{c.fillStyle=i>=8&&i<13?'#08ab88':'#83afba';c.fillRect(i*v/46,144,v/58,-134*x/max);if(i%5===0){c.fillStyle='#668987';c.fillText(i,i*v/46-2,165)}});
+ $('bands').innerHTML=b.bands.map((x,i)=>'<div>'+['δ','θ','α','β','γ'][i]+'<meter max="1" value="'+x+'"></meter><b>'+(100*x).toFixed(1)+'%</b></div>').join('');
+ txt('result',D.model+'　·　'+D.pred[idx]);
+}
+function detail(){table('detail',['秒','标记','标签',...S.channels],S.t.slice(pos,pos+20).map((t,j)=>[t.toFixed(4),marks[pos+j],S.labels[pos+j],...S.data.map(x=>x[pos+j].toFixed(2))]))}
+function pause(){running=false;txt('pause','继续回放')}
+$('pause').onclick=()=>{if(running)pause();else{running=true;txt('pause','暂停回放')}};
+$('seek').oninput=e=>{pause();pos=+e.target.value;draw()};$('mode').onchange=draw;
+document.querySelectorAll('nav button').forEach((b,i)=>b.onclick=()=>{
+ document.querySelectorAll('section').forEach((s,k)=>s.hidden=k!==i);
+ document.querySelectorAll('nav button').forEach((s,k)=>s.classList.toggle('active',k===i));
+ if(i)pause();if(i===1)detail();if(!i)draw()
+});
+$('mark').onclick=()=>{let m=prompt('输入事件名称');if(m){marks[pos]=m;detail()}};
+function download(obj,name){let a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify(obj,null,2)],{type:'application/json'}));a.download=name;a.click();setTimeout(()=>URL.revokeObjectURL(a.href),5000)}
+$('export').onclick=()=>download(marks.flatMap((m,i)=>m?[{time:S.t[i],marker:m}]:[]),'markers.json');
+$('form').onsubmit=e=>{e.preventDefault();download(Object.fromEntries(new FormData(e.target)),'collection.json')};
+table('quality',['通道','RMS μV','幅度'],D.raw.map((x,i)=>{let rms=Math.sqrt(x.reduce((s,y)=>s+y*y,0)/N);return [S.channels[i],rms.toFixed(1),rms<.1?'过低':rms>100?'偏高':'常规']}));
+draw();window.onresize=draw;setInterval(()=>{if(running){pos=(pos+Math.round(H/10))%N;draw()}},100);
+</script></html>

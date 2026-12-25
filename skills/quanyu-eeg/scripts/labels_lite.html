@@ -1,0 +1,156 @@
+<!doctype html><html lang="zh-CN"><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1"><title>全域脑电 · 本地标注</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f0;color:#193e35;font:15px/1.6 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif}main{max-width:1090px;width:93%;margin:0 auto 40px}
+header,.row,li{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:10px}header{padding:22px 0;border-bottom:1px solid #d9dfd6}header b{font-size:19px;letter-spacing:.5px}header i{font-size:25px;vertical-align:middle;margin-right:8px}small,footer,summary{font-size:13px;color:#547068}.tag{border:1px solid #cfddd3;background:#ebf1e6;padding:5px 12px;border-radius:30px}
+h1{font-size:clamp(24px,3vw,32px);margin:0;letter-spacing:-.6px}h2{font-size:20px;margin:0}p{margin:4px 0 0}.intro{margin:24px 0 20px}.intro p{color:#52675e}
+button,input{font:inherit;color:inherit}button{border:1px solid #ccd7cf;border-radius:11px;padding:9px 15px;background:#fff;cursor:pointer;font-weight:500}button.primary{background:#195f4c;color:white;border-color:#195f4c}button:hover:enabled{box-shadow:0 0 0 2px #699889}button:focus-visible{outline:3px solid #41796b;outline-offset:3px}button:disabled{opacity:.45;cursor:default}
+article{display:grid;grid-template-columns:1.52fr 1fr;gap:20px}section{background:#fff;border:1px solid #dce2d8;border-radius:20px;padding:22px;min-width:0}
+#viewer{height:clamp(270px,37vh,415px);background:#eff3eb;display:grid;place-items:center;overflow:hidden;border-radius:12px;position:relative}#viewer img,#viewer svg{width:100%;height:100%;position:absolute;inset:0;object-fit:contain}
+#viewer span{background:#ffffffeb;border-radius:12px;padding:9px 18px;z-index:1;max-width:90%;text-align:center}#viewer.drag{outline:3px dashed #23795d}#caption{padding-top:15px}#name{overflow-wrap:anywhere;flex:1;min-width:0}#count{font-variant-numeric:tabular-nums}
+#options{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}#options button{display:grid;justify-items:center;gap:3px;border:0;padding:14px 4px;font-size:17px;background:#e2f0d8;position:relative}#options button:nth-child(2){background:#f9efd6}#options button:nth-child(3){background:#e3ecf6}#options button:nth-child(4){background:#efeaf5}kbd{position:absolute;top:6px;right:10px;font:12px system-ui;opacity:.68}
+#options button[aria-pressed=true]{box-shadow:0 0 0 2px #1c6652}#msg{color:#125a48;overflow-wrap:anywhere;min-height:28px;margin-top:12px}#msg.error{color:#9a361f}#history{margin-top:20px}ol{max-height:285px;overflow:auto;margin:12px 0 0;padding:0}li{padding:12px 3px;border-top:1px solid #e4ebe5}li span{flex:1;min-width:100px;overflow-wrap:anywhere}li button{font-size:13px;padding:5px 12px}
+#manual{display:flex;gap:7px;margin-top:14px}input{padding:9px;border:1px solid #aac3b9;border-radius:9px;flex:1;min-width:0}
+footer{margin-top:15px;overflow-wrap:anywhere}summary{cursor:pointer}#path{user-select:all}#aside{display:flex;flex-direction:column;justify-content:center}#track{background:#edf1e8;height:4px;border-radius:3px;margin-top:14px}#bar{height:100%;background:#51967a;width:0}#empty{font-size:14px;color:#61796d}#reselect{margin-top:12px}
+[hidden]{display:none!important}@media(max-width:740px){article{grid-template-columns:1fr;gap:12px}header{padding:12px 0}section{padding:15px}.intro{margin:16px 0}#viewer{height:28vh;min-height:175px}#options{gap:7px;margin:12px 0}#options button{padding:9px 2px;font-size:16px}#options svg{height:30px}.row{gap:7px}button{padding:8px 11px}#history{margin-top:12px}.tag{font-size:12px}header b{font-size:17px}}
+</style>
+<main><header><b><i>✿</i>全域脑电　/　轻量标注</b><small class="tag">●　仅本机 · 无需设备</small></header>
+<div class="row intro"><div><h1>图片感受标注</h1><p>选一组图片，按你的真实感受标记。每次选择都会自动保存。</p></div>
+<div class="row"><button id="note">补记感受</button><button class="primary" id="pick">＋ 选择本机图片</button><input hidden id="files" type="file" accept="image/png,image/jpeg,image/webp" multiple></div></div>
+<article>
+<section>
+<div id="viewer">
+<svg id="scene" viewBox="0 0 600 360" preserveAspectRatio="xMidYMid slice" role="img" aria-label="湖畔山色示意图">
+<defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#b1d3cd"/><stop offset=".64" stop-color="#fae7bb"/><stop offset="1" stop-color="#ffcd98"/></linearGradient><linearGradient id="lake" x2="0" y2="1"><stop stop-color="#c6e1ca"/><stop offset="1" stop-color="#68a6a1"/></linearGradient></defs>
+<path fill="url(#sky)" d="M0 0H600V360H0Z"/><circle cx="400" cy="124" r="51" fill="#fff4cd"/>
+<path fill="#90b9ae" d="M0 150L95 102 134 121 207 68 302 147 345 112 462 173 520 119 600 169V260H0Z"/>
+<path fill="#579389" d="M0 124Q130 150 200 201L380 161Q489 127 600 74V254H0Z"/><path fill="#306f67" d="M0 112Q121 141 258 220Q435 192 600 131V260H0Z"/>
+<path fill="url(#lake)" d="M0 218H600V360H0Z"/><path stroke="#fef3ca" stroke-width="3" stroke-linecap="round" fill="none" d="M317 224h137m-90 8h40m-17 9h84m-162 7h64m13 13h45m-50 12h95m-145 9h58m12 11h42"/>
+<path fill="#19564c" d="M0 212Q134 244 296 360H0ZM600 235Q580 245 431 360H600Z"/>
+<g fill="#f4d480"><circle cx="68" cy="277" r="7"/><circle cx="108" cy="297" r="9"/><circle cx="32" cy="325" r="11"/><circle cx="535" cy="322" r="8"/><circle cx="212" cy="340" r="6"/></g>
+<g fill="none" stroke="#28534a" stroke-width="2.5" stroke-linecap="round"><path d="M283 58q9-2 14 6q5-8 13-9M320 78q7-2 10 4q3-6 9-7"/></g></svg>
+<img id="picture" alt="当前标注图片" hidden><span id="cover">把图片拖到这里，或点击「选择本机图片」</span>
+</div>
+<div class="row" id="caption"><b id="name">支持 JPG、PNG、WebP</b><small id="count">可多选</small></div><div id="track"><div id="bar"></div></div>
+<div id="manual" hidden><input id="alias" aria-label="图片编号" maxlength="255" placeholder="输入图片编号或名称"></div>
+<button id="reselect" hidden>重新查看跳过的图片</button>
+</section>
+<section id="aside"><h2>这一刻，你的感受是？</h2><small>根据自己的感受选择，不用判断图片的主题。</small>
+<div id="options"></div>
+<div class="row"><button id="skip" disabled>跳过这张</button><small>可用键盘 1 – 4</small></div>
+<p id="msg" role="status"></p><small>看不准就选「说不清」。可在下方修改。</small></section>
+</article>
+<section id="history"><div class="row"><h2>本地记录 <small id="total"></small></h2><div class="row"><button id="csv">导出 CSV</button><button id="json">导出 JSON</button></div></div>
+<p id="empty">还没有记录。下次打开同一目录可继续标注。</p><ol id="items"></ol></section>
+<footer>不会上传或复制原图。保存图片名、内容指纹和感受。没有同步脑电的标注不进入脑电训练集。<details><summary>查看保存目录</summary><p id="path"></p></details></footer>
+</main>
+<script>
+const $=id=>document.getElementById(id),key='__LOCAL_KEY__';
+const titles=['愉快','中性','不愉快','说不清'],codes=['positive','neutral','negative','unsure'];
+let rows=[],queue=[],index=0,skipped=[],url='',current=null,mode='empty',busy=true,editing=null,ready=false;
+function say(s,err=false){$('msg').textContent=s;$('msg').className=err?'error':''}
+async function api(op,payload={}){
+ const res=await fetch('/'+op,{method:'POST',headers:{'Content-Type':'application/json','X-Session':key},body:JSON.stringify(payload)});
+ const data=await res.json();if(!res.ok)throw Error(data.error||'本机服务不可用');return data
+}
+titles.forEach((title,i)=>{
+ const b=document.createElement('button'),mouth=['M11 21Q18 30 25 21','M12 23H24','M11 26Q18 17 25 26','M14 22Q14 18 19 18Q25 18 20 24L19 25M19 29h.1'][i];
+ b.innerHTML='<kbd>'+(i+1)+'</kbd><svg width="39" height="39" viewBox="0 0 36 36" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="18" cy="18" r="16"/><path d="M12 13v1M24 13v1 '+mouth+'"/></svg>'+title;
+ b.onclick=()=>save(i);$('options').append(b)
+});
+function controls(){
+ $('pick').disabled=$('note').disabled=busy||!ready||!!editing;
+ $('alias').disabled=busy;$('skip').disabled=busy||!['picture','manual','broken','edit'].includes(mode);
+ $('skip').textContent=editing?'取消修改':mode==='manual'?'退出补记':'跳过这张';
+ [...$('options').children].forEach((b,i)=>{
+  b.disabled=busy||!ready||!['picture','manual','edit'].includes(mode);
+  b.setAttribute('aria-pressed',current?.label===codes[i]);
+ });
+ $('csv').disabled=$('json').disabled=!rows.length||busy;
+ document.querySelectorAll('#items button').forEach(b=>b.disabled=busy||!!editing)
+}
+function historyList(){
+ $('items').replaceChildren();$('total').textContent=rows.length+' 条';$('empty').hidden=!!rows.length;
+ for(const row of rows.slice().reverse()){
+  const li=document.createElement('li'),n=document.createElement('span'),l=document.createElement('b'),b=document.createElement('button');
+  n.textContent=row.image+(row.self_report?' · '+row.self_report:'');l.textContent=titles[codes.indexOf(row.label)];b.textContent='修改';
+  b.onclick=()=>{editing=row;show();scrollTo(0,0)};li.append(n,l,b);$('items').append(li)
+ }
+}
+function clearPhoto(){
+ if(url)URL.revokeObjectURL(url);url='';$('picture').hidden=true;$('picture').removeAttribute('src');$('scene').style.display='';
+ $('cover').hidden=false;$('manual').hidden=true;$('reselect').hidden=true
+}
+async function show(){
+ clearPhoto();current=null;
+ $('bar').style.width=(queue.length?100*index/queue.length:0)+'%';
+ $('count').textContent=queue.length?Math.min(index+1,queue.length)+' / '+queue.length:'可多选';
+ if(editing){
+  mode='edit';current=editing;$('cover').textContent='修改已有标注 · '+editing.image;$('name').textContent='原标记为「'+titles[codes.indexOf(editing.label)]+'」';$('count').textContent='请选择新感受';controls();return
+ }
+ if(index>=queue.length){
+  mode='empty';$('reselect').hidden=!skipped.length;
+  $('cover').textContent=queue.length?'本组已看完 · 跳过 '+skipped.length+' 张':'把图片拖到这里，或点击「选择本机图片」';
+  $('name').textContent=queue.length?'已保存的标注可在下方修改':'支持 JPG、PNG、WebP';controls();return
+ }
+ mode='loading';busy=true;controls();
+ const f=queue[index];$('name').textContent=f.name;$('cover').textContent='正在读取…';
+ try{
+  if(f.size>50*1024*1024)throw Error('图片超过 50 MB');
+  url=URL.createObjectURL(f);$('picture').src=url;await $('picture').decode();
+  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',await f.arrayBuffer())),x=>x.toString(16).padStart(2,'0')).join('');
+  const prior=rows.find(r=>r.image_sha256===hash);
+  current=prior||{image:f.name,image_sha256:hash};
+  $('picture').hidden=false;$('scene').style.display='none';$('cover').hidden=true;mode='picture';
+  if(prior)say('已标记为「'+titles[codes.indexOf(prior.label)]+'」。可改选或跳过，不会重复新增。')
+ }catch(e){mode='broken';$('cover').textContent='无法显示此图片，请跳过或换一张。';say(e.message,true)}
+ finally{busy=false;controls()}
+}
+function load(files){
+ if(busy||!ready||editing)return;
+ const valid=[...files].filter(f=>['image/jpeg','image/png','image/webp'].includes(f.type));
+ if(!valid.length){say('请选择 JPG、PNG 或 WebP 图片。',true);return}
+ queue=valid;index=0;skipped=[];say('');show()
+}
+$('pick').onclick=()=>$('files').click();
+$('files').onchange=()=>{load($('files').files);$('files').value=''};
+for(const ev of ['dragover','dragleave','drop'])$('viewer').addEventListener(ev,e=>{
+ e.preventDefault();$('viewer').classList.toggle('drag',ev==='dragover');if(ev==='drop')load(e.dataTransfer.files)
+});
+$('reselect').onclick=()=>load(skipped);
+$('note').onclick=()=>{
+ clearPhoto();mode='manual';current=null;$('manual').hidden=false;$('alias').value='图片 '+(rows.length+1);
+ $('cover').textContent='补记已经看过的图片';$('name').textContent='确认编号，再选感受';$('count').textContent='仅补记';say('');controls();$('alias').select()
+};
+$('skip').onclick=()=>{
+ if(!editing&&mode!=='manual'){skipped.push(queue[index]);index++}
+ editing=null;say('');show()
+};
+async function save(i){
+ if($('options').children[i].disabled)return;
+ const image=mode==='manual'?$('alias').value.trim():current.image;
+ if(!image){say('请先填写图片编号。',true);return}
+ busy=true;controls();
+ try{
+  const row=await api('note',{image,label:codes[i],note:current?.note,revision:current?.revision??0,image_sha256:current?.image_sha256});
+  rows=rows.filter(r=>r.note!==row.note);rows.push(row);historyList();
+  say('已保存「'+titles[i]+'」 · '+row.image);
+  if(mode==='picture')index++;
+  editing=null;busy=false;await show()
+ }catch(e){busy=false;say('未保存。'+e.message,true);controls()}
+}
+document.onkeydown=e=>{
+ if(!e.repeat&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&e.target.tagName!=='INPUT'&&/^[1-4]$/.test(e.key))save(+e.key-1)
+};
+function download(ext){
+ let text=JSON.stringify(rows,null,2);
+ if(ext==='csv'){
+  const cell=x=>{let s=String(x??'');if(/^\s*[=+@-]/.test(s))s="'"+s;return '"'+s.replaceAll('"','""')+'"'};
+  text='\ufeff'+['note,image,label,source,image_sha256,recorded_at,training_eligible',...rows.map(r=>[r.note,r.image,r.label,r.source,r.image_sha256,r.recorded_at,false].map(cell).join(','))].join('\r\n')
+ }
+ const a=document.createElement('a');a.download='全域本地标注.'+ext;a.href=URL.createObjectURL(new Blob([text],{type:ext==='csv'?'text/csv;charset=utf-8':'application/json'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),2000)
+}
+$('csv').onclick=()=>download('csv');$('json').onclick=()=>download('json');
+api('notes').then(d=>{rows=d.rows;$('path').textContent=d.root;ready=true;historyList()}).catch(()=>say('连接本机标注服务失败，请重新打开。',true)).finally(()=>{busy=false;show()});
+controls()
+</script></html>

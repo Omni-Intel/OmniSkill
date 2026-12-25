@@ -1,0 +1,87 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>潮汐 · OmniSkill 虚拟设备回放</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#edf3f2;color:#103e42;font:16px/1.6 system-ui,sans-serif}
+main{max-width:930px;margin:4vh auto;padding:20px}header,footer,.stats{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{letter-spacing:.1em;font-size:13px;font-weight:650}b{letter-spacing:0}small,footer{font-size:13px;color:#456b70}
+h1{margin:18px 0 4px;font-size:clamp(26px,4vw,38px)}p{margin:0 0 20px}
+section{position:relative;background:linear-gradient(#113749,#226970);color:white;border-radius:22px;overflow:hidden;padding:28px;height:286px}
+svg{position:absolute;bottom:0;left:0;width:100%;height:136px}
+strong{display:block;font-size:36px}section span{color:#bfe4df}
+.stats{padding:18px 0}.stats div{min-width:100px;flex:1}.stats b{display:block}
+nav{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0 20px}button{font:inherit;cursor:pointer;padding:8px 15px;border:1px solid #b9d1d0;border-radius:22px;background:white;color:#114d50}
+button[aria-pressed=true]{background:#0d6764;color:white}footer{padding-top:12px;border-top:1px solid #bfd2d1}
+.memory{margin:24px 0;background:#fff;border:1px solid #cbded9;border-radius:20px;padding:22px}
+.memory h2{margin:0 0 4px;font-size:22px}.memory p{margin:4px 0 10px}.memory button{margin:4px 6px 8px 0}
+.match{display:flex;align-items:center;justify-content:space-between;gap:14px;border-bottom:1px solid #edf3f2;padding:10px 0}
+.match b{font-variant-numeric:tabular-nums}.memory small{display:block;margin-top:12px}
+</style>
+<main><header>OMNI / SIGNAL LAB <b>八导虚拟设备 · 离线加速回放</b></header>
+<h1>让海浪跟着信号起伏</h1><p>选择一段测试记录。α 占比越高，浪越高。信号不可用时，海面归于平静。</p>
+<section aria-live="polite"><span id="label"></span><strong id="value"></strong><div id="note"></div>
+<svg viewBox="0 0 800 130" preserveAspectRatio="none" aria-hidden="true"></svg></section>
+<div class="stats"><div><small>应用 · HTTP</small><b id="app"></b></div><div><small>助手 · MCP</small><b id="agent"></b></div><div><small>事件 · WebSocket</small><b id="ws"></b></div><div><small>基线进度</small><b id="base"></b></div><div><small>信号窗口</small><b id="seq"></b></div></div>
+<p id="model" hidden></p><nav></nav>
+<article class="memory" id="memory" hidden>
+<header>OMNI / MEMORY <b>虚拟数据 · 两次独立校准</b></header>
+<h2>哪一段和现在更像？</h2>
+<p>回放两条已标记的模拟片段。切换查询窗口，查看官方模型如何排序。</p>
+<div id="choices"></div><div id="matches" aria-live="polite"></div>
+<small>余弦相似度越高，两个窗口的编码越接近。分数不能说明你有多专注。验收已清空临时记忆库。</small>
+</article><footer>仅展示模拟频段变化，不判断注意力或情绪。<span id="sid"></span></footer></main>
+<script>
+const trace=/*TRACE*/null;
+const names=['建立参考','正常','α 增强','β 增强','接触不良','丢样','断开','重连','恢复','数据过期','重新校准','再次恢复','已停止'];
+const el=k=>document.getElementById(k);
+function show(i){
+ const f=trace.frames[i], blocked=f.abstain, a=blocked?0:f.bands[0];
+ if(trace.encoder){
+   const m=f.foundation, box=el('model');
+   box.hidden=false;
+   box.textContent='OmniEEG-0.1 官方权重 · 虚拟输入 · '+(m?
+     m.dimensions+' 维 · '+m.inference_ms+' ms · 与本段首个有效窗 #'+m.reference_sequence+' 的余弦相似度 '+m.cosine_to_reference+'（无状态分类）':
+     '暂停编码，参考向量已清除');
+ }
+ el('label').textContent=names[i]+' · '+(blocked?'暂停联动':'α 频段占比');
+ el('value').textContent=blocked?'—':(a*100).toFixed(1)+'%';
+ el('note').textContent=blocked?(f.reason==='calibrating'?'等待连续 10 个有效窗口':'已清除上次读数'):'相对个人模拟基线 '+(f.alpha_delta_pp>0?'+':'')+f.alpha_delta_pp.toFixed(1)+' 个百分点';
+ el('app').textContent=blocked?'停止判断':'可用';
+ el('agent').textContent=f.reason==='stopped'?'服务已关闭':el('app').textContent;
+ el('ws').textContent=f.reason==='stopped'?'订阅已撤销':(blocked?'暂停':'可用');
+ if(f.diagnostics){
+   const d=f.diagnostics;
+   el('note').textContent+=' · '+d.usable_channels+'/8 导合格 · 工频占比最高 '+(100*d.max_mains_ratio).toFixed(2)+'%';
+ }
+ el('base').textContent=f.baseline_windows+' / 10'; el('seq').textContent='# '+f.sequence;
+ el('sid').textContent='会话 '+f.session_id.slice(0,8);
+ document.querySelectorAll('nav button').forEach((b,n)=>b.setAttribute('aria-pressed',n===i));
+ document.querySelector('svg').innerHTML=[0,1,2].map(k=>{
+ const points=Array.from({length:401},(_,x)=>2*x+','+(66+12*k+(blocked?0:(6+a*50)*Math.sin(x/34+k*1.7)))).join(' ');
+ return '<polygon fill="#89e0cc" opacity="'+(.19+k*.12)+'" points="0,130 '+points+' 800,130"/>'}).join('');
+}
+names.forEach((s,i)=>{const b=document.createElement('button');b.textContent=s;b.onclick=()=>show(i);document.querySelector('nav').append(b)});show(2);
+if(trace.memory){
+ const memory=trace.memory;
+ el('memory').hidden=false;
+ const render=index=>{
+   const result=[memory.first_session,memory.second_session][index];
+   el('choices').querySelectorAll('button').forEach((b,i)=>b.setAttribute('aria-pressed',i===index));
+   el('matches').replaceChildren();
+   if(!result){
+     el('matches').textContent='本次测试删除了 '+memory.deleted+' 条记忆，剩余 '+memory.remaining+' 条。';
+     return;
+   }
+   result.items.forEach((item,i)=>{
+     const row=document.createElement('div'),score=document.createElement('b');
+     row.className='match';
+     row.textContent=(i+1)+'　'+item.label;
+     score.textContent=item.cosine.toFixed(5);
+     row.append(score);el('matches').append(row);
+   });
+ };
+ ['α 增强窗','重开后的普通窗','删除结果'].forEach((s,i)=>{
+   const b=document.createElement('button');b.textContent=s;b.onclick=()=>render(i);el('choices').append(b);
+ });
+ render(0);
+}
+</script></html>

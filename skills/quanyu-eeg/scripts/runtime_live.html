@@ -1,0 +1,45 @@
+<!doctype html><html lang="zh"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>夜里有人在 · 实时频段</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#253450,transparent 64%),#0a1221;color:#f7eee0;font:16px/1.7 system-ui}main{max-width:840px;margin:auto;padding:8vh 5vw;min-height:100vh}header,section{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}small,p{color:#b0bfd5}h1{font:500 clamp(30px,6vw,50px) serif;letter-spacing:.1em}b{font-size:clamp(24px,5vw,39px);display:block;font-weight:450;font-variant-numeric:tabular-nums}article{padding:5%;background:#121f34bc;border:1px solid #ffffff20;border-radius:24px}#source,#alpha{color:#ffcf91}#beta{color:#85ded2}svg{width:100%;margin:28px 0 6px;background:repeating-linear-gradient(#ffffff14 0 1px,transparent 1px 25%)}footer{margin-top:26px;color:#a9b9d1;font-size:14px}
+</style>
+<main><header><small>OMNI　 /　实时频段</small><span id="source">等待 Runtime</span></header>
+<h1>夜里有人在</h1><p id="status" role="status">正在接入 Runtime…</p>
+<article><section><div>α 占比<b id="alpha">—</b></div><div>β 占比<b id="beta">—</b></div><div>α 相对基线<b id="delta">—</b></div></section>
+<svg viewBox="0 0 600 160" aria-label="最近一分钟的 α 与 β 占比，纵轴从零到百分之百"><g fill="none" stroke-width="3"><polyline id="a" stroke="#ffcf91"/><polyline id="b" stroke="#85ded2"/></g></svg>
+<section><small>过去 60 秒</small><small id="count">每 2 秒一个窗口</small></section></article>
+<footer>频段变化不能直接说明情绪或睡意。信号异常时暂停显示。<br>关闭页面不会停止采集。<span id="stop">在启动终端按 Ctrl+C 停止 Runtime。</span></footer></main>
+<script>
+const el=id=>document.getElementById(id), text=(id,s)=>el(id).textContent=s
+const token=location.hash.slice(1)
+let rows=[],last=-1
+function clearData(msg){
+ rows=[];last=-1;text('status',msg)
+ for(const id of ['alpha','beta','delta','count'])text(id,'—')
+ for(const id of ['a','b'])el(id).removeAttribute('points')
+}
+async function tick(){
+ try{
+ const res=await fetch('/state',{headers:{Authorization:'Bearer '+token},signal:AbortSignal.timeout(1500)})
+ if(!res.ok)throw Error()
+ const s=await res.json()
+ text('source',({'gui-virtual':'工作站 · 模拟','gui-live':'工作站 · 真机',sdk:'SDK 直连 · 真机',brainflow:'BrainFlow · 真机',virtual:'Runtime · 模拟'})[s.source] || '未知来源')
+ if(s.source.startsWith('gui-'))text('stop','终端按 Ctrl+C 结束共享，再在工作站停止采集并关闭转发。')
+ if(s.abstain || Date.now()>=s.expires_at*1000){
+ clearData(({calibrating:'正在建立基线　'+s.baseline_windows+' / 10 个合格窗口',reconnecting:'连接中断，正在重连原设备',connecting:'等待第一个完整窗口',gap:'样本不连续，重新建立基线',poor_signal:'信号质量不足，请检查接触和动作'})[s.reason]||'暂无有效数据')
+ text('count','窗口 '+s.sequence)
+ }else if(last!==s.sequence){
+ last=s.sequence; rows.push(s);rows=rows.filter(r=>s.measured_at-r.measured_at<60)
+ text('status','实时更新中　'+s.layout[1].length+' 通道 · '+s.layout[0]+' Hz')
+ text('count','窗口 '+last+' · '+new Date(s.measured_at*1000).toLocaleTimeString())
+ text('delta',(s.alpha_delta_pp>0?'+':'')+s.alpha_delta_pp.toFixed(1)+' 点')
+ ;['alpha','beta'].forEach((id,i)=>{
+ text(id,(s.bands[i]*100).toFixed(1)+'%')
+ el(i?'b':'a').setAttribute('points',rows.map(r=>(600-(s.measured_at-r.measured_at)*10)+','+(160-160*r.bands[i])).join(' '))
+ })
+ }
+ }catch{clearData('实时连接已断开，请检查设备与 Runtime 后重新启动。');text('source','已离线')}
+ setTimeout(tick,500)
+}
+tick()
+</script></html>

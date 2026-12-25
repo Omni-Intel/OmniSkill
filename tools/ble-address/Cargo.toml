@@ -1,0 +1,7 @@
+[package]
+name = "omni-ble-address"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+corebluetooth-address = "=0.1.0"

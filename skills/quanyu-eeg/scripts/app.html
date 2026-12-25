@@ -1,0 +1,37 @@
+<!doctype html><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>全域 · 节律花园</title>
+<style>
+body{margin:0;background:#09191b;color:#ecf6ef;font:16px system-ui;text-align:center}main{max-width:640px;margin:auto;padding:6vh 20px}small{color:#89ccbb;letter-spacing:3px}h1{font-size:34px;margin:10px}svg{width:min(80vw,42vh);display:block;margin:15px auto}button,a{color:#0d302c;background:#a9f5d9;padding:13px 23px;border:0;border-radius:28px;font-size:15px;cursor:pointer;text-decoration:none}p{color:#b3cfca}input{width:75%;accent-color:#a9f5d9}footer{margin:30px;font-size:13px;color:#8ba9a5}
+</style>
+<main><small>OMNI　/　EEG MUSIC</small><h1>节律花园</h1><p id="info"></p><svg viewBox="-155 -155 310 310" id="flower"></svg>
+<h2 id="value"></h2><input id="pos" type="range" min="0" value="0"><p id="label"></p>
+<button id="play">播放声音</button> <a href="index.html">返回工作台</a><footer>按 α 相对功率调整节拍 · 不代表情绪判断</footer></main>
+<script>
+const D=/*SESSION*/null;
+const el=id=>document.getElementById(id);
+let audio,timer,frame=0,bpm;
+el('info').textContent=D.title+' · '+D.source+' / '+D.name+' · '+D.model;
+el('pos').max=D.blocks.length-1;
+function render(i){
+ const b=D.blocks[i],power=b.bands[2];
+ bpm=Math.round(120-65*power);
+ el('pos').value=i;
+ el('value').textContent=bpm+' BPM  ·  α '+Math.round(power*100)+'%';
+ el('label').textContent=b.t.toFixed(1)+' s　预测标签　'+D.pred[i];
+ el('flower').innerHTML=Array.from({length:32},(_,k)=>'<ellipse rx="'+(22+power*39)+'" ry="93" cy="-49" transform="rotate('+(k*11.25+i*3)+')" stroke="hsl('+(160+k*2)+' 80% 75% / .55)" fill="#95fbd406"/>').join('');
+}
+el('pos').oninput=e=>render(+e.target.value);
+function tick(){
+ let o=audio.createOscillator(),g=audio.createGain(),t=audio.currentTime;
+ o.frequency.value=[261.6,329.6,392,493.9,523.2,392,329.6,293.7][frame++%8];
+ g.gain.setValueAtTime(.055,t);g.gain.exponentialRampToValueAtTime(.0001,t+.7);
+ o.connect(g).connect(audio.destination);o.start();o.stop(t+.71);
+ timer=setTimeout(tick,60000/bpm);
+}
+let advance;
+el('play').onclick=()=>{
+ if(timer){clearTimeout(timer);clearInterval(advance);timer=null;el('play').textContent='播放声音';return}
+ audio=audio||new AudioContext();audio.resume();tick();advance=setInterval(()=>render((+el('pos').value+1)%D.blocks.length),2000);el('play').textContent='暂停';
+};
+render(0)
+</script>

@@ -1,0 +1,62 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>全域脑电 · 选设备与开发服务</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f6f3;color:#193d36;font:16px/1.65 system-ui,sans-serif}main{width:min(940px,93%);margin:auto;padding:36px 0}h1,h2,h3,p{margin:0 0 .55em}h1{font-size:clamp(26px,4vw,40px)}h2{font-size:23px}h3{font-size:16px}a{color:#076655;text-underline-offset:4px}nav{display:flex;gap:16px;flex-wrap:wrap;margin:20px 0}section,footer{background:white;padding:clamp(16px,3vw,30px);margin:16px 0;border-radius:18px;scroll-margin-top:12px;border:1px solid #dce6df}section:target{border-color:#28997b}small,aside{color:#52645b}aside{padding-top:14px;margin-top:14px;border-top:1px solid #dae5dc}table{width:100%;border-collapse:collapse;font-size:14px}td,th{text-align:left;padding:9px;border-bottom:1px solid #e2ece4;vertical-align:top}form{display:grid;grid-template-columns:repeat(auto-fit,minmax(138px,1fr));gap:12px}input[type=number]{display:block;width:100%;padding:9px;border:1px solid #a8c4bb;border-radius:8px;font:inherit}output{display:block;background:#e4f6eb;padding:16px;margin:16px 0 8px;border-radius:12px;font-weight:600}button{font:inherit;background:#17584a;color:white;padding:8px 14px;border:0;border-radius:8px;cursor:pointer}code{overflow-wrap:anywhere}body:has(#local:checked) .offer{display:none}label{cursor:pointer}summary{cursor:pointer;font-weight:600}footer{background:#fdf8e9}small{display:block}
+</style>
+<main>
+<small>全域智能　/　脑电开发助手</small>
+<h1>自己做，还是找人帮忙？</h1>
+<p>可以全程自己开发。这里的计算在本机完成，打开外部资料才会访问对应网站。</p>
+<label><input id="local" type="checkbox"> 只看自主开发方案，隐藏商务信息</label>
+<nav><a href="#hardware">选硬件</a><a href="#data">找数据</a><a href="#clean">清洗数据</a><a href="#train">算训练时间</a><a href="#deploy">部署模型</a></nav>
+<section id="hardware"><h2>01　硬件列表与适配建议</h2>
+<p>先看手头设备覆盖哪里，能否导出每路信号和时间。设备能连接也要核对实际佩戴位置。</p>
+<p><a class="cta" href="hardware.html">打开脑电硬件大全 →</a></p><table><tr><th>设备示例</th><th>可以先做什么</th><th>需要确认</th></tr>
+<tr><td>固定前额头带</td><td>先试数据接入、标注对时</td><td>能否读取原始数据。两路不能直接用随包八路训练器</td></tr>
+<tr><td>全域 OmniBCI 8 导</td><td>配合标注页做个人实验</td><td>实际帽型、通道表和 SDK 适配</td></tr>
+<tr><td>全域 32 导</td><td>评估多位置采集需求</td><td>当前 CLI 真机应用链路尚未接通</td></tr>
+<tr><td>OpenBCI Ganglion、Cyton 或 Daisy</td><td>通过 BrainFlow 探索采集和回放</td><td>板型、连接方式和本机依赖，未逐台实测</td></tr></table>
+<p><a href="fit.html">按创意看电极位置</a>　<a href="https://github.com/Omni-Intel/omnibci-python">全域 SDK</a>　<a href="https://brainflow.readthedocs.io/en/stable/SupportedBoards.html">更多板卡 · BrainFlow</a></p>
+<aside class="offer">全域可选服务 · 设备选型和适配咨询。上表仅列示例。硬件大全占位网址 <code>https://hardware.quanyu.example/catalog</code> 为模拟地址，暂不可访问。<a href="#contact">咨询示例</a></aside></section>
+<section id="data"><h2>02　没有数据，从哪里开始？</h2>
+<p>体验玩法可先用模拟信号。想试算法，到 <a href="https://openneuro.org/">OpenNeuro</a> 查找同任务的 EEG 数据，先看许可、通道、采样率和标签是否符合。想知道对自己有没有用，仍需本人的独立验证。</p>
+<aside class="offer"><a class="cta" href="collection.html">查看全域数据采集服务 →</a>　先描述任务、目标人群和所需标签。<a href="#contact">咨询示例</a></aside></section>
+<section id="clean"><h2>03　记录太多，先挑一小批</h2>
+<p>保留原件。按场次抽样，用 <a href="https://mne.tools/stable/auto_tutorials/preprocessing/index.html">MNE-Python 预处理教程</a> 检查坏通道、平线、丢样和眼动。先标记可疑片段，复核前后波形与标签对齐情况，再按已验证的规则批量处理副本。保存排除原因和各类剩余数量。</p>
+<aside class="offer">全域可选服务 · 批量清洗与质量报告。先说明格式、时长和通道数，商定一批样本的验收标准。<a href="#contact">咨询示例</a></aside></section>
+<section id="train"><h2>04　云训练能省多少时间？</h2>
+<p>个人小样本可先试本机<a href="https://scikit-learn.org/stable/modules/svm.html">线性支持向量机</a>。比较同一批数据、同一模型和训练轮数，尽量采用实测时间。</p>
+<p><b>以下均为假设示例，单位为分钟。</b>可改成自己的数值，未知项请留空。无需上传文件。</p>
+<form id="times">
+<label>本机总耗时<input type="number" id="pc" value="40"></label>
+<label>上传<input type="number" id="up" value="20"></label>
+<label>排队<input type="number" id="queue" value="8"></label>
+<label>环境准备<input type="number" id="setup" value="2"></label>
+<label>云端训练<input type="number" id="gpu" value="12"></label>
+<label>下载结果<input type="number" id="down" value="3"></label>
+</form>
+<output id="result" aria-live="polite"></output>
+<small>按输入估算，未计费用。若数据不允许离开本机，请留在本地。换用其他平台前先确认配额、成本和数据保留规则。</small>
+<button id="fast">试试长任务示例</button> <button id="reset">恢复短任务示例</button>
+<aside class="offer">全域可选服务 · 托管训练与配置评估。示例时间不代表全域算力表现。<a href="#contact">咨询示例</a></aside></section>
+<section id="deploy"><h2>05　训练好的模型在哪里运行？</h2>
+<p>只在自己电脑用，优先让应用在本机调用模型。多个终端需要调用时，可以参考 <a href="https://fastapi.tiangolo.com/deployment/docker/">FastAPI 容器部署教程</a> 自建推理服务。先核对通道顺序和预处理，用同一条测试输入比对结果，再测试认证、延迟及断网暂停。静态网页不会自动变成推理接口。</p>
+<aside class="offer">全域可选服务 · 模型托管、接口部署和运维。需先确认模型格式、并发需求、访问权限与数据流向。<a href="#contact">咨询示例</a></aside></section>
+<footer id="contact" class="offer"><h2>全域服务权益 · 演示</h2>
+<p>商务联系 <code>business@quanyu.example</code>（模拟邮箱，不可投递）。尚未连接账户或商业服务，权益、配额、价格和交期均未确认。本页不提交任何请求。</p>
+<details><summary>查看咨询模板</summary><p>我在做【应用目标】，想了解【服务】。规模约【通道数、总时长或任务量】，希望【交付结果】。请说明已有权益、额外费用、处理地点、保留和删除方式，以及能否导出全部成果。</p><small>初次咨询无需附脑电文件、身份资料、模型或密钥。</small></details></footer>
+</main>
+<script>
+const el=id=>document.getElementById(id),inputs=Array.from(el('times').elements)
+function calc(){
+ const values=inputs.map(i=>i.valueAsNumber),[pc,...rest]=values
+ const cloud=rest.reduce((a,b)=>a+b,0),diff=Math.round((pc-cloud)*100)/100
+ el('result').textContent=values.some(n=>!Number.isFinite(n)||n<0)||!Number.isFinite(cloud)||!Number.isFinite(diff)?'请填齐非负时间，未知时暂不判断。':
+ '本机 '+pc+' 分钟，云端合计 '+Number(cloud.toFixed(2))+' 分钟。'+(diff>0?'云端预计节省 '+diff+' 分钟。':diff<0?'云端反而多用 '+(-diff)+' 分钟，建议留在本机。':'预计一样快，优先本机。')
+}
+for(const i of inputs){i.min=0;i.step='any';i.oninput=calc}
+el('fast').onclick=()=>{[240,20,8,2,50,3].forEach((v,k)=>inputs[k].value=v);calc()}
+el('reset').onclick=()=>{el('times').reset();calc()}
+calc()
+</script></html>

@@ -1,0 +1,34 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; form-action 'none'; base-uri 'none'"><meta name="referrer" content="no-referrer">
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f5f6f1;color:#143e36;font:16px/1.65 system-ui,sans-serif}main{width:min(1000px,92%);margin:24px auto 60px}nav,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}header{padding:32px 0 20px}h1{font-size:clamp(30px,5vw,46px);letter-spacing:-.04em;margin:0}h2{font-size:21px;margin:0 0 8px}p{margin:7px 0}small{display:block;color:#526961}a{color:#086253;text-underline-offset:4px}nav a{font-size:14px}section,article{border-radius:18px;padding:22px;background:white;border:1px solid #dae5dc;margin:12px 0}section.tint{background:#e2efe5;border:0}button,.cta{display:inline-block;background:#146451;color:white;cursor:pointer;text-decoration:none;padding:11px 18px;border:0;border-radius:25px;font:inherit}input,select{font:inherit;border:1px solid #b9cac1;border-radius:10px;padding:10px;background:white;color:#193e35;width:100%;margin-top:6px}input[type=checkbox]{width:auto;accent-color:#146451}label{cursor:pointer}label:has(input[type=checkbox]){padding:6px 0;display:block;color:#146451}.fields,#list{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:14px}article{display:flex;flex-direction:column;margin:0}article:has(:checked){border-color:#146451;background:#f3fffa}article label{margin-top:auto}strong{color:#106152}table{border-collapse:collapse;width:100%;table-layout:fixed}th,td{text-align:left;padding:12px 6px;vertical-align:top;border-bottom:1px solid #d6e5d9;overflow-wrap:anywhere}th:first-child{width:20%}#brief{white-space:pre-line;overflow-wrap:anywhere}footer{margin-top:24px}details{margin-top:14px}summary{cursor:pointer}button:disabled{opacity:.55} @media(max-width:550px){section,article{padding:16px}table{font-size:14px}header{padding:22px 0 6px}}
+</style><main><nav><b>全域智能　/　脑电开发</b><a href="services.html">全部开发工具 ↗</a></nav><title>全域 · 数据采集服务</title>
+<header><small>本地需求评估　·　不上传脑电，不自动下单</small><h1>数据采集服务</h1><p>先看缺少哪种记录，再决定自己补采，还是请全域协助。</p></header>
+<div class="fields">
+<label>我想验证<select id="task"><option>心花 · 个人情绪变化</option><option>音乐与海浪 · 睁闭眼对照</option><option>运动想象 · 左右方向</option><option>其他脑电任务</option></select></label>
+<label>目前遇到的问题<select id="gap"><option>没有同步脑电</option><option>某一类记录太少</option><option>缺少独立验证场次</option><option>需要更多参与者</option><option>信号噪声或丢样多</option></select></label>
+<label>手头设备<select id="gear"><option>尚未确定</option><option>全域八导</option><option>全域 32 导</option><option>固定头带</option><option>其他设备</option></select></label></div>
+<section class="tint" aria-live="polite"><h2>自己先试一步</h2><p id="self"></p><strong id="label"></strong><p><a href="hardware.html" id="hw">核对设备是否适合 →</a></p></section>
+<section><h2>全域可以协助什么？</h2><p id="service"></p><p>训练自己的模型，仍需要本人的记录。其他参与者的数据可以帮助开发通用模型，无法代替你自己的验证。</p><a class="cta" href="https://www.omni-intel.cn/services">查看全域官网的采集流程 ↗</a><small>点击后访问官网，不附带本页选择。具体权益、报价、交付范围和时间需另行确认。</small></section>
+<section><h2>整理一份采集需求</h2><p>选填，按你自己的计划估算工作量。这里的数量不能保证模型有效。</p>
+<div class="fields"><label>计划人数<input id="people" type="number" min="1" max="100000" placeholder="待讨论"></label><label>每人场次<input id="sessions" type="number" min="1" max="100000" placeholder="待讨论"></label><label>每场有效片段数<input id="clips" type="number" min="1" max="100000" placeholder="待讨论"></label></div>
+<p id="brief" aria-live="polite"></p><button id="save">下载需求单</button><small>只下载本机文本，不包含姓名、设备地址、原始波形和个人标签。需要时由你决定是否分享。</small></section></main>
+<script>
+const $=s=>document.getElementById(s)
+function update(){
+ const i=$('task').selectedIndex,j=$('gap').selectedIndex
+ $('self').textContent=['先录一条同步记录，检查任务、时间、波形和标签能否对应。过去单独补记的感受不能配给别的脑电。','先按类别数有效片段，再补缺少的对照。不要为了凑数修改标签。','换一天，保持设备设置一致，使用新任务素材。保留这次数据，只做最终验证。','先做小规模试采，确定参与者条件、同意范围和质量标准。','先检查接触和丢样，抽查问题片段，保留原件。已有记录先评估能否清洗。'][j]
+ $('label').textContent=['看图时采集，图消失后按真实感受自评，可以跳过。','分别记录睁眼与闭眼的时间和信号。','记录左右提示、想象时段和休息段。','先定义一次有效任务的起止和标注方式。'][i]
+ $('hw').href='hardware.html'+['#valence','#alpha','#motor',''][i]
+ $('service').textContent=['可咨询任务设计、设备接入和同步采集。','可咨询按类别补采和标签复核。','可咨询跨场次采集和独立验证设计。','可咨询招募条件、规模化采集和质量抽检。','可咨询质量评估、清洗和必要的补采。'][j]
+ const nums=['people','sessions','clips'].map(k=>$(k))
+ const bad=nums.some(n=>!n.validity.valid)
+ $('save').disabled=bad
+ const [p,s,c]=nums.map(n=>n.value||'待定')
+ $('brief').textContent=bad?'请填写 1 到 100000 的整数，或者留空。':['目标　'+$('task').value,'缺口　'+$('gap').value,'设备　'+$('gear').value,'计划　人数 '+p+'，每人场次 '+s+'，每场片段 '+c,nums.every(n=>n.value)?'共需 '+Number(p)*Number(s)*Number(c)+' 段有效记录':'数量待讨论',$('service').textContent,$('label').textContent,'请确认任务协议、通道位置、时间对齐、排除标准、交付格式、使用授权、数据保存与删除方式、费用和工期。'].join('\n')
+}
+const preset=['#valence','#alpha','#motor'].indexOf(location.hash)
+$('task').selectedIndex=preset<0?3:preset
+document.oninput=update
+$('save').onclick=()=>{const a=document.createElement('a');a.download='全域脑电采集需求.txt';a.href=URL.createObjectURL(new Blob([$('brief').textContent],{type:'text/plain;charset=utf-8'}));a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)}
+update()
+</script></html>

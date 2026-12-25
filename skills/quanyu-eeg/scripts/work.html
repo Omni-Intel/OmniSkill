@@ -1,0 +1,191 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>我的最佳工作状态 · 全域智能</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f3f3ec;color:#183c35;font:16px/1.65 system-ui}main{max-width:940px;padding:26px;margin:auto}header,nav,.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{font-weight:650;margin-bottom:26px}small,.hint{font-size:14px;color:#50685d}section{padding:clamp(20px,4vw,40px);border-radius:26px;background:white;box-shadow:0 10px 30px #29453108;margin:18px 0}h1,h2,h3,p{margin:0 0 15px}h1{font-size:clamp(25px,4vw,36px);letter-spacing:-.04em}h2{font-size:22px}button,input,select{max-width:100%;font:inherit;border-radius:12px;padding:10px 15px;margin:5px 5px 5px 0;border:1px solid transparent}button{cursor:pointer;background:#17584c;color:white;font-weight:550}button.alt,input,select{color:#163f35;background:#eff3ef}button:hover{background:#24413d;color:white}button:focus-visible,input:focus,select:focus{outline:3px solid #e29d4f}button:disabled{opacity:.6}input[type=text]{width:100%;border:1px solid #bdcdc7}input[type=number]{width:105px}label{display:inline-block;margin-right:10px}#notice{color:#96321d;background:#ffebd7;border-radius:16px;padding:14px;position:sticky;top:6px;z-index:3}#notice:empty{display:none}.cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(200px,100%),1fr));gap:12px}.tile{background:#f2f6ef;border-radius:16px;padding:18px}.tile b{display:block;margin-bottom:8px}.eyebrow{color:#48695d;letter-spacing:.06em;margin-bottom:12px;font-size:14px}#days{display:grid;grid-template-columns:repeat(14,1fr);gap:5px;margin-bottom:22px}#days span{border-radius:10px;background:#edf0e9;padding:8px 0;text-align:center;font-size:14px}#days .done{background:#c6e594}#days .now{background:#215d51;color:white}.stage{background:#123f38;color:white;padding:22px 18px;text-align:center;border-radius:18px;margin:16px 0}#symbol{font-size:50px;color:#d1ec9a;display:block}#bars{display:flex;gap:8px;justify-content:center;align-items:end;height:64px}#bars i{width:13%;border-radius:5px;background:#78a999}.sep{border-top:1px solid #e2e8e3;padding-top:18px;margin-top:18px}details{margin-top:14px}summary{cursor:pointer;color:#285c50}footer{font-size:14px;color:#54655c}#top button{font-size:14px}#result{white-space:pre-line}#result:not(:empty){padding:16px;background:#f1f6de;border-radius:14px;margin:16px 0}strong{color:#286353}table{width:100%;border-collapse:collapse}td{border-bottom:1px solid #dee7df;padding:8px 2px}td:last-child{text-align:right}@media(max-width:560px){main{padding:14px}#days{grid-template-columns:repeat(7,1fr)}header{margin-bottom:12px}button{font-size:15px}nav{gap:0}}@media(prefers-reduced-motion:no-preference){#bars i{transition:height .2s}#symbol{transition:transform .2s}}
+</style>
+<main><header><span>全域智能　/　工作实验室</span><small>虚拟设备　·　仅本机</small></header>
+<nav id="top"></nav><div role="alert" id="notice"></div><section id="box"></section>
+<footer>模拟数据只能练习操作。未连接真实设备，不播放音乐。记录保存在本机，可随时关闭，重新打开后继续。</footer></main>
+<script>
+const $=id=>document.getElementById(id),box=$('box'),token=location.hash.slice(1)
+let r={},busy=false,timer,live=false,idea='',key='work',question='',testCount=0,scene='normal'
+function stop(){clearInterval(timer);live=false}
+function node(tag,text,parent=box,cls=''){let n=document.createElement(tag);n.textContent=text;n.className=cls;parent.append(n);return n}
+const line=(t,cls='')=>node('p',t,box,cls)
+function btn(t,fn,alt=false,parent=box){const b=node('button',t,parent,alt?'alt':'');b.onclick=()=>{if(!busy)fn()};return b}
+function start(title,sub=''){
+ stop();$('notice').textContent='';box.replaceChildren();$('top').replaceChildren()
+ if(r.id){btn('今日实验',()=>go('read'),true,$('top'));btn('调试效果',mapping,true,$('top'));btn('看规律',report,true,$('top'));btn('我的助手',agent,true,$('top'))}
+ btn('我的项目',home,true,$('top'));if(sub)line(sub,'eyebrow');node('h1',title)
+}
+function error(t){$('notice').textContent=t}
+async function api(op,extra={}){
+ if(busy)return
+ busy=true;error('')
+ try{
+ const res=await fetch('/step',{method:'POST',headers:{'X-Study':token,'Content-Type':'application/json'},body:JSON.stringify({id:r.id,rev:r.rev,day:r.day,op,...extra})})
+ if(!res.ok)throw Error()
+ const x=await res.json();if(x.error){error(x.error);return}return x
+ }catch(e){error('连接中断。重新打开「我的最佳工作状态」，点继续项目。')}finally{busy=false}
+}
+async function go(op,extra={},next=draw){const x=await api(op,extra);if(x){r=x;next()}}
+function field(id,value){const a=node('input','');a.type='text';a.id=id;a.maxLength=150;a.value=value;return a}
+async function home(){
+ const data=await api('list');if(!data)return
+ r={};start(data.projects.length?'继续上次的项目':'想让工作更顺手？','想问题 → 选模板 → 调信号 → 做对比 → 设置助手')
+ for(const p of data.projects)btn('继续项目 · '+p.title+' · '+p.days+'/14 天'+(p.step==='score'?' · 待评分':'')+' · '+p.id.slice(-4),()=>go('read',{id:p.id}))
+ if(data.projects.length)line('也可以另开一个项目。','sep')
+ line('写一句你想尝试的事。没有想法也可以直接看推荐。')
+ const f=field('idea',idea);f.placeholder='例如，我想提高工作效率'
+ btn('看看能做什么',async()=>{idea=f.value;const x=await api('ideas',{text:idea});if(!x)return
+ start('选一个能运行的模板','可行性 · '+x.grade);line(x.reason);line(x.device,'hint')
+ const cards=node('div','',box,'cards')
+ for(const option of x.options){
+  const card=node('div','',cards,'tile');node('b',option.title,card);node('p',option.hint,card)
+  btn('选择'+option.title,()=>{key=option.key;question='';design()},false,card)
+ }
+ btn('换个想法',home,true)})
+}
+function design(){
+ start('想比较什么？','先看计划，确认后才创建')
+ line('可比较时段、轻音乐和工作时长。默认每天上午、下午各一次，做 14 个有效日。')
+ const f=field('question',question||'上午和下午，听音乐和安静，'+{work:'工作',draw:'绘画',read:'阅读'}[key]+'25分钟和50分钟，哪种更顺手？')
+ btn('生成对比计划',async()=>{question=f.value;const p=await api('design',{text:question,template:key});if(!p)return
+ start(p.title,'你的两周计划');line(p.description)
+ line('虚拟设备把一轮压缩成几秒。前十天用来学习，后四天单独检验。可以随时退出，漏掉的日子可以补。')
+ btn('创建我的应用',()=>go('new',{text:question,template:key}));btn('修改计划',design,true)})
+}
+function progress(){
+ const b=node('div','');b.id='days'
+ for(let i=1;i<=14;i++)node('span',i<=r.days?'✓':i,b,i<=r.days?'done':i===r.days+1?'now':'')
+ if(r.skipped)line('有 '+r.skipped+' 天只做了一轮，保留记录，不纳入成对比较。','hint')
+}
+function draw(){
+ if(r.step==='map')return mapping()
+ if(r.step==='report')return report()
+ start(r.plan.title,'已完成 '+r.days+' / 14 天　·　今天 '+r.today+' / 2 轮')
+ progress()
+ if(r.step==='base'){
+  node('h2','先给虚拟信号找个参照');line('用 10 个两秒的片段算出常见范围。接下来你可以决定，变化多少时让画面动起来。')
+  btn('建立虚拟参考',()=>go('base'));return
+ }
+ if(r.step==='wait'){
+  node('h2','今天的两轮已完成');line('明天重新打开，点“继续项目”。想现在看看助手怎么提醒你，也可以先试一试。')
+  btn('设置我的助手',agent);btn('刷新进度',()=>go('read'),true);return
+ }
+ const cur=r.current
+ node('h2',cur.label+' · '+r.plan.task)
+ if(r.step==='collect'){
+  line('这是模拟任务。请想象自己完成了这一段工作，下一步用练习分数记录感受。')
+  box.insertAdjacentHTML('beforeend','<label>信号<select id="signal"><option value="normal">正常</option><option value="poor">接触不良</option><option value="lost">断开</option></select></label>')
+  btn('开始模拟',()=>go('collect',{scene:$('signal').value}))
+  node('details','').innerHTML='<summary>再看一次计划</summary><p></p>';box.querySelector('details p').textContent=r.plan.description
+ }else{
+  const effect=node('div','',box,'stage')
+  node('div',{'花开':'✿','亮灯':'☀','波纹':'≋'}[cur.effect]||'·',effect).id='symbol'
+  node('span',cur.effect+' · 虚拟信号',effect)
+  line(cur.day+' 已采完 · '+cur.effect+'。画面变化不会替你打分。')
+  box.insertAdjacentHTML('beforeend','<label>顺手程度 <input type="number" min="1" max="5" id="rating" placeholder="1–5"></label><label>完成量 <input id="count" type="number" min="0" max="10000"></label>')
+  line('5 分最顺手。完成量单位是「'+r.plan.unit+'」，请填整数。','hint')
+  btn('核对评分',()=>{const rating=$('rating').valueAsNumber,count=$('count').valueAsNumber
+   if(!Number.isInteger(rating)||rating<1||rating>5||!Number.isInteger(count)||count<0||count>10000)return error('请填 1–5 分，并填写完成量，不能留空。')
+   start('确认这次记录',cur.label);line(rating+' 分，完成 '+count+' '+r.plan.unit+'。')
+   btn('确认保存',()=>go('score',{rating,count,token:cur.token}));btn('重新填写',draw,true)})
+  btn('重做本轮',()=>{if(confirm('只撤回这轮未评分的记录？'))go('undo',{token:cur.token})},true)
+ }
+}
+function mapping(){
+ if(!r.baseline)return draw()
+ start('让信号控制画面','调试 · 不会记录评分')
+ line('第一次保留默认值，先点“模拟升高”，再点“模拟降低”。想让画面更容易变化，就把滑块往左移。每个窗口代表两秒。')
+ box.insertAdjacentHTML('beforeend','<label>信号<select id="band"><option value="alpha">α 波</option><option value="beta">β 波</option></select></label><label>连续窗口<select id="hold"><option>1</option><option>2</option><option>3</option><option>4</option><option>5</option></select></label><label>效果<select id="effect"><option>花开</option><option>亮灯</option><option>波纹</option></select></label><br><label>高出 <input type="range" id="threshold" min="1" max="90" value="10"><b id="num"></b> 个百分点</label><div class="stage"><span id="symbol">·</span><div id="bars"></div><div id="reading"></div></div>')
+ const old=r.mapping||{band:'alpha',threshold:10,hold:2,effect:{work:'亮灯',draw:'花开',read:'波纹'}[r.plan.template]}
+ const values=()=>({band:$('band').value,threshold:+$('threshold').value,hold:+$('hold').value,effect:$('effect').value})
+ function refresh(){stop();$('num').textContent=$('threshold').value;$('symbol').textContent='·';$('bars').replaceChildren();$('reading').textContent='参考占比 '+r.baseline.center[+($('band').value==='beta')].toFixed(1)+'% · 请试运行'}
+ for(const k of Object.keys(old)){$(k).value=old[k];$(k).oninput=refresh}refresh()
+ async function test(high,stream=false){
+  if(!stream)stop();const v=values();const x=await api('test',{...v,high});if(!x||!$('bars'))return
+  const paint=()=>{$('bars').replaceChildren();for(const diff of x.changes){const b=node('i','',$('bars'));b.style.height=Math.max(3,32+diff*.8)+'px';if(diff>=v.threshold)b.style.background='#deee91'}
+   $('symbol').textContent=x.trigger?{'花开':'✿','亮灯':'☀','波纹':'≋'}[v.effect]:'·';$('reading').textContent=x.effect+' · 最近变化 '+x.changes[4].toFixed(1)+' 个百分点'}
+  paint()
+ }
+ btn('模拟升高',()=>test(true));btn('模拟降低',()=>test(false),true)
+ btn('连续调试',()=>{stop();timer=setInterval(()=>{if(!busy)test(++testCount%2===1,true)},950)},true)
+ btn('停止调试',stop,true)
+ line('保存新映射后，原提醒规则需要重新启用。','hint')
+ btn('保存并运行',()=>{stop();go('map',values())})
+}
+function report(){
+ start('哪些安排值得再试？','已完成 '+r.days+' / 14 天 · 虚拟对比')
+ progress();const a=r.analysis;line(a.note)
+ if(a.ready){
+  node('h2','哪种更顺手？')
+  const cards=node('div','',box,'cards')
+  for(const f of a.findings){
+   const tile=node('div','',cards,'tile')
+   node('small',f.name,tile);node('b',f.choice,tile)
+   node('span','前十天差 '+f.initial+' 分，后四天差 '+f.later+' 分。',tile)
+   node('p','后四天每 25 分钟完成量差 '+f.rate_delta+' '+r.plan.unit+'。',tile,'hint')
+  }
+  line('差值用前者减后者。两个阶段同方向且都相差至少半分才给试用建议。不同安排可能互相影响。','hint')
+  node('h2','脑电提供了额外帮助吗？')
+  const table=node('table','');for(const k in a.errors){const row=node('tr','',table);node('td',k,row);node('td','平均差 '+a.errors[k]+' 分',row)}
+  line('用前十天训练，预测最后四天的 8 次自评分。误差越小越好。加入脑电后有 '+a.improved_days+' 天误差降低。虚拟信号不能验证真实效果。没有使用公司基模。','hint')
+ }else btn('回到实验',draw)
+ if(a.ready){node('h2','下次怎么安排？');line(a.suggestion)}
+ btn('设置我的助手',agent)
+ btn('看每天的记录',async()=>{
+  const x=await api('history');if(!x)return
+  start('我的对比记录','只显示有评分的日期')
+  if(!x.days.length)line('还没有评分。可以回到今日实验。')
+  for(const d of x.days){node('h3',d.date+(d.rows.length<2?' · 未配对':''));for(const item of d.rows)line(item.condition+'　'+item.rating+' 分　'+item.count+' '+r.plan.unit)}
+  btn('回到报告',report)
+ },true)
+}
+function agent(){
+ if(!r.mapping){error('先按今日实验建立参考并保存映射。');return}
+ start('什么时候可以提醒我？','个人助手 · 只在这个页面模拟')
+ const policy=r.rule
+ if(r.analysis.ready)line(r.analysis.suggestion,'tile')
+ if(!policy)line('用自己的话定一个规则。先看看助手理解得对不对。')
+ else{
+  node('h2',policy.enabled?'规则已启用':'规则未启用');line(policy.description)
+  box.insertAdjacentHTML('beforeend','<label>已工作 <input type="number" id="minutes"> 分钟</label><label>场景<select id="scene"><option value="normal">正常工作</option><option value="meeting">开会</option><option value="mute">勿扰</option><option value="critical">关键操作</option><option value="poor">信号不稳</option><option value="lost">设备断开</option><option value="stale">信号过期</option></select></label>')
+  $('minutes').value=policy.after
+  $('scene').value=scene;$('scene').onchange=()=>{scene=$('scene').value;$('result').textContent=''}
+  const context=()=>({minutes:$('minutes').valueAsNumber,scene:$('scene').value})
+  node('p','').id='result'
+  btn('试试看',async()=>{const x=await api('preview',{...context(),high:true});if(x)$('result').textContent='预演 · '+x.message+'（未记入反馈）'},true)
+  if(!policy.enabled)btn('启用规则',()=>go('enable',{},agent))
+  else{
+   btn('停用提醒',()=>{stop();go('disable',{},agent)},true)
+   btn('模拟达到信号条件',()=>go('tick',{...context(),high:true},agent))
+   btn('开始连续演练',()=>{stop();live=true;const t=Date.now(),initial=+$('minutes').value
+    $('result').textContent='每秒模拟一分钟，每两秒检查一次。提醒间隔按真实时间计算。'
+    timer=setInterval(async()=>{if(busy||document.hidden)return
+     $('minutes').value=Math.min(1440,initial+Math.floor((Date.now()-t)/1000))
+     const x=await api('tick',context());if(!x){stop();return}r=x
+     if(r.notice){agent();return}
+     $('result').textContent=r.last_decision},2000)},true)
+   btn('停止演练',()=>{stop();$('result').textContent='已停止演练。'},true)
+  }
+  btn('删除规则',()=>{if(confirm('删除规则？已提交的建议反馈仍会保留。'))go('remove',{},agent)},true)
+  if(r.notice){
+   node('h2',r.notice.message);line('尝试后告诉我效果。也可以跳过。')
+   for(const [t,answer] of Object.entries({'有帮助':'helpful','没变化':'same','更差了':'worse','跳过':'skip','别再提醒':'never'}))
+    btn(t,()=>go('feedback',{token:r.notice.token,answer},agent),answer!=='helpful')
+  }else if(r.last_decision)line(r.last_decision,'hint')
+ }
+ const edit=node('details','');edit.open=!policy;node('summary',policy?'修改规则':'说说想怎么提醒',edit)
+ const f=field('rule','工作45分钟后提醒我休息，开会别打扰，至少间隔20分钟');edit.append(f)
+ btn('先看规则',async()=>{const text=f.value,x=await api('parse',{text});if(!x)return
+ start('这样提醒你合适吗？');line(x.description);line('只有启用后才会在演练中提醒，不会发消息或更改日程。','hint')
+ btn('保存规则，暂不启用',()=>go('rule',{text},agent));btn('重新说',agent,true)},false,edit)
+ node('h2','哪些建议对我有用？',box,'sep')
+ for(const [k,v] of Object.entries(r.memory.stats))line(k+'　'+v.total+' 次反馈，'+v.good+' 次有帮助')
+ line(r.memory.preferred?'根据你之前的反馈，下一次优先试试「'+r.memory.preferred+'」。':'每种至少反馈三次、帮助比例相差 25 个百分点才会优先推荐。','hint')
+ btn('忘掉反馈',()=>{if(confirm('清除本项目的休息反馈与偏好？'))go('forget',{},agent)},true)
+ line('需要在对话中复盘？仅分享完成天数、下一步、模拟工作安排、提醒开关和反馈偏好。工作助手与开发者连接可读取，可能进入云端对话。','sep')
+ btn(r.shared?'撤销共享':'共享摘要 30 分钟',()=>go(r.shared?'revoke':'share',{},agent),true)
+}
+home()
+</script></html>

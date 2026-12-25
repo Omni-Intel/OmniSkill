@@ -1,0 +1,39 @@
+## 开发与验收
+
+## 实时应用
+
+设计时就预留应用内返回路径。把首页所需字体、脚本和图片随包交付，不依赖外部网页。桌面入口沿用 runtime_home.launch 和原有设置接口，不自行调用浏览器或新开标签页。
+
+1. 先问交付的设备和系统。AI 根据用户的创意拟名，无须为命名增加一轮。用户给过名字时优先用它。用 `brain runtime app --out work/my-app --name "打字小鱼"` 创建项目，移动端也可复用这个项目的元数据。可选 --id 指定自有包名。直接调用 CLI 时可传 --idea 作简单兜底。保留 runtime_home.py、runtime_client.py、runtime 目录和首页的设置按钮。runtime_app.py 的 Analysis.add 接收原始批次，处理后只把应用必需的数据交给 runtime_app.html。生成的计数示例须继续替换成用户需要的应用。移动端按[跨平台打包](delivery.md)生成内置 Runtime 工程。
+   项目根目录的 app-name.txt 保存可修改的显示名，app-id.txt 保存不可随改名改变的公开 App ID。用户说「改叫月光小鱼」时运行 `brain runtime rename --project work/my-app --name "月光小鱼"`。用运行时的 name 渲染首页和标题，修改定制界面的旧文案，退出旧应用后重开，检查授权列表随新连接刷新。重新交付时用新名称打包。不要修改已签名应用。另做一款应用要新建项目，不能复制原 ID。
+2. 桌面端启动应用后，follow 自动发现本地 Runtime。未启动时点首页「设置」启动随包服务；已启动时打开现有设备页。虚拟免授权。首次连接真机由本人核对设备和应用，点「连接并允许读取」。桌面 Runtime 已在采集真机数据时，新应用点「接入当前真机」，无需重连。禁止替用户同意。服务端口变化、重启、设备切换时自动续接，撤销后不再读取真机，禁止静默重新申请。命令行手动令牌仅供独立调试。
+3. 应用不重开 SDK、不找文件、不自行产生信号。/v1/eeg 的 rows 逐行是原始样本，列为 names，单位微伏，hz 为采样率。source 为 sdk 或 virtual。收到 None 或遇到过期、间断、来源变化、断开、撤权时清空缓冲和旧反馈。不同场次的样本不混窗。home 模板会在断流时重建 Analysis。信号质量、模型推理和交互按应用需求实现。
+4. 交付前验证连续批次、设备切换、Runtime 重启、撤销以及新用户初次授权。控制页地址、识别凭据和原始数据不进日志或分发包。应用名和识别码帮助核对安装，不能当作操作系统进程隔离。拥有同一账户完整文件权限的程序可能读取本地配置。
+
+## 离线回放
+
+优先用 --file 本次录制.bdf 替代 --device cyton，保留相同预处理参数，禁止悄悄换源。下面的 cyton 示例仅用于另行选择的合成测试。
+
+在新的工作目录创建自包含 HTML 和独立的测试脚本。实际调用中替换下面的路径，每次 run 使用不存在的输出目录。
+
+```sh
+./brain run --out work/trial-01 --device cyton --seconds 12 --preset basic --models ratio,strict --template work/app.html --test work/check.py --deploy none
+```
+
+- 前端写入一次 `const D=/*SESSION*/null;`。D.blocks 每项包含 t（秒）、bands（δ、θ、α、β、γ 相对功率）、spectrum、label。D.pred 与完整两秒窗对齐，来自第一个模型。D.source、D.name、D.model 标明来源。模板额外包含 `/*COMPARE*/` 时，D.comparisons 提供各组合的 device、model、outputs、score、reason。仅在需要时嵌入。用 textContent 显示文件名和标签，不引入外部服务。
+- check.py 从标准输入读 JSON 数组，每项含 device、model、t、bands、prediction。标准输出只能是等长 JSON 数组，每项必须带布尔 ok。测试用户目标、边界和异常，尽量直接执行应用实际逻辑，避免重写同一计算当作验证。检查界面实际使用的数据，另测交互。测试替身无法验证浏览器画面和声音。
+- 非零退出先查错误和 app-tests.json。修复根因后换输出目录重试，不放宽断言来求通过。检查 app.html 的数据注入与交互，第 12 步获准交付后必须运行 `./brain release work/trial-01`。它校验结果与制品后再发布。旧版本没有 release 时，先核对测试数量、每条 ok 以及输出与输入一致，再执行 `./brain deploy work/trial-01 --target local`。核对 dist/index.html。勿分享整个工作目录，里面有原始数据。发布页仍可能含特征和标签。
+- 只报告实测结果、可打开文件和未验证范围。云端为模拟回执，只有用户要演练时才用 --target cloud，不给出虚假线上地址。
+
+## 联动中断与证据
+
+断线、接触差、过期或撤权后，立即清掉页面上的旧强度、预测标签和依赖读数的图形。用户选的固定鼓点等安全反馈可以保留，并标记无信号。断线期间拖动进度或继续播放仍须保持拒识，恢复后才显示有效读数。把这三步写进交互测试。用模拟 DOM 或音频替身只能报告逻辑测试，不能声称亲自听到或在客户端操作过。
+
+独立生成的虚拟回放和共享会话分别注明来源。不能仅凭相同时长说页面数据来自正在运行的会话。仅明确要求的离线回放任务可独立使用文件。
+
+## 需要时再用
+
+- 文件回放使用 --file 路径替换设备参数。CSV 为 time、各信号列、可选 label 和 marker，单位为秒和微伏。也支持 OpenBCI GUI TXT。OpenBCI 桥接可先运行 ./brain gui doctor，./brain gui check 仅检查模拟收发。发送真实或录制信号涉及未加密组播，需要明确授权。
+- 多模拟设备使用 --matrix。./brain train 训练.csv --out personal.json --preset basic 训练最近质心分类器。用同预处理、不同场次的测试集执行 --models personal.json,ratio,strict。不要把训练集重复、无标签、模拟设备得分当作真机结论。云端基础模型未接入。
+
+测试前用 command -v node 检查 JavaScript 运行时。若 Mac 上没有 PATH 入口，可检查 /Applications/ChatGPT.app/Contents/Resources/node 是否存在且可执行。没有运行时就明确报告未执行的交互检查，不将 Python 数据测试计作页面验证。

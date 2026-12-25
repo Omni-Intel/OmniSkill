@@ -1,0 +1,62 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>七天学习助手 · 全域智能</title>
+<style>
+*{box-sizing:border-box}body{background:#f2f5ef;color:#143e36;font:16px/1.7 system-ui;margin:0}main{max-width:760px;margin:5vh auto;padding:22px}header,nav{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}header{font-weight:700;letter-spacing:.05em}small{font-weight:500;color:#486759}main>section{border-radius:26px;padding:clamp(20px,4vw,42px);background:white;margin:24px 0;box-shadow:0 8px 30px #254f3910}h1{font-size:clamp(24px,4vw,34px);line-height:1.4;margin:18px 0}h2{font-size:22px}button,input{font:inherit;padding:11px 17px;border:0;border-radius:12px}input{width:100px;background:#f0f4f0}label{display:inline-block;margin:5px 12px 12px 0}button{background:#17604d;color:white;cursor:pointer;margin:5px 8px 5px 0}button:hover{background:#224039;color:white}.alt{background:#e9f1eb;color:#184232}button:disabled{opacity:.5}#track{display:grid;grid-template-columns:repeat(7,1fr);gap:6px;margin:24px 0}#track span{background:#edf1e8;padding:8px 0;text-align:center;border-radius:10px}#track .done{background:#ceebac}#err{color:#963d26}summary{cursor:pointer}p{white-space:pre-wrap}hr{border:none;border-top:1px solid #dee6df;margin:20px 0}
+</style>
+<main><header>全域智能　/　七天学习助手 <small>虚拟设备 · 本机练习</small></header>
+<section><small id="stage">个人实验</small><h1 id="title">轻音乐和安静，哪种环境学习更顺手？</h1>
+<div id="track"></div><p id="summary"></p><hr><div id="body"></div><p role="alert" id="err"></p></section>
+<nav><button class="alt" id="home">我的实验</button><small>关闭后自动保留已保存进度 · 不上传</small></nav>
+<details><summary>遇到问题？查看工作站排查方法</summary>
+<p>没找到设备？先检查供电和蓝牙，退出其他占用设备的软件再扫描。当前演练无需连接。</p>
+<p>某个通道不稳定？核对佩戴图，拨开头发并调整接触，再检查信号。信号异常时先不做判断。</p>
+<p>也可以遮住姓名和设备地址，在 Mac 同时按两个 Command 键，将工作站窗口附到桌面对话。检查截图和附带文字后再发送。不方便分享时，只描述提示即可。</p></details></main>
+<script>
+const $=id=>document.getElementById(id),box=$('body'),secret=location.hash.slice(1)
+let r={},busy=false,timer
+function line(t){let p=document.createElement('p');p.textContent=t;box.append(p)}
+function btn(t,op,alt=false){let b=document.createElement('button');b.textContent=t;b.className=alt?'alt':'';b.onclick=()=>typeof op==='function'?op():send(op);box.append(b)}
+async function send(op,extra={}){
+ if(busy)return
+ busy=true;clearTimeout(timer);$('err').textContent=''
+ try{
+ const response=await fetch('/step',{method:'POST',headers:{'X-Study':secret,'Content-Type':'application/json'},body:JSON.stringify({id:r.id,n:r.n,task:r.task?.task_id,op,...extra})})
+ if(!response.ok)throw Error('请重新打开七天学习助手。')
+ const data=await response.json()
+ if(data.error)throw Error(data.error)
+ r=data;draw()
+ }catch(e){$('err').textContent=e.message==='Failed to fetch'?'连接中断，请重新打开七天学习助手。':e.message}
+ finally{busy=false}
+}
+function draw(){
+ box.replaceChildren()
+ $('track').replaceChildren()
+ for(let i=1;i<=7;i++){let d=document.createElement('span');d.textContent=i<=r.days?'✓':i;d.className=i<=r.days?'done':'';$('track').append(d)}
+ $('stage').textContent=r.id?'第 '+r.day+' 天 · 已完成 '+r.days+' / 7 天 · '+r.n+' 轮':'想问题 → 设计对比 → 模拟 → 评分 → 看结果'
+ $('summary').textContent=r.summary||'每天两轮，一轮轻音乐、一轮安静。用模拟信号和练习分数走完全程。不会播放音乐，也不能判断你真实的专注程度。'
+ if(r.projects){
+ for(let p of r.projects)btn('继续实验 · '+p.date+' · '+p.n+' 轮'+(p.pending?' · 待评分':'')+' · '+p.id.slice(-4),()=>send('read',{id:p.id}))
+ btn('新建七天实验','new',!!r.projects.length);return
+ }
+ if(r.step==='collect'){line('第 '+(r.n+1)+' 轮 · '+r.condition+'。想象用相同时间做同难度的题。');btn('开始模拟','collect')}
+ if(r.step==='score'){
+ line(r.condition+'这一轮采完了。越顺手分越高，记不清可以重做。')
+ box.insertAdjacentHTML('beforeend','<label>顺手程度 <input id="rating" type="number" min="1" max="5" placeholder="1–5"></label><label>做完几题 <input id="count" type="number" min="0" max="10000"></label><br>')
+ btn('核对评分',()=>{
+ const rating=$('rating').valueAsNumber,count=$('count').valueAsNumber
+ if(!Number.isInteger(rating)||rating<1||rating>5||!Number.isInteger(count)||count<0||count>10000){$('err').textContent='请填 1–5 的整数评分和 0–10000 的整数题数。';return}
+ $('err').textContent='';box.replaceChildren();line('第 '+(r.n+1)+' 轮，'+rating+' 分，完成 '+count+' 题。')
+ btn('确认保存',()=>send('score',{rating,count}));btn('重新填写',draw,true)})
+ btn('重做本轮',()=>{if(confirm('只撤回尚未评分的这一轮？'))send('undo')},true)
+ }
+ if(r.step==='wait'){line('今天已完成。明天重新打开，点“继续实验”。');btn('刷新进度','read',true)}
+ if(r.step==='train'){if(r.task)line(r.task.message);line('已经有七个完整对比日。免费在本机训练评分模型，不上传。');btn('检查训练数据','train')}
+ if(r.step==='input_required'){line(r.task.message);btn('继续训练','continue');btn('取消训练','cancel',true)}
+ if(r.step==='working'){line(r.task.progress+'%　'+r.task.message);btn('取消训练','cancel',true);timer=setTimeout(()=>send('read'),900)}
+ if(['review','complete'].includes(r.step)){
+ const m=r.model;line('逐轮验证 '+m.tests+' 次。模型平均误差 '+m.mae+' 分，历史均分误差 '+m.mean_baseline_mae+' 分。'+(m.mae<m.mean_baseline_mae?'这次更准，仍需新数据验证。':'没有超过基线，暂不建议依赖模型。'))
+ if(r.step==='review')btn('仅在本机模拟部署','deploy')
+ else{btn('回放验证','replay');if(r.prediction!=null)line('调用成功。第一轮预测 '+r.prediction+' 分，训练内回放只验证接口。')}
+ }
+}
+$('home').onclick=()=>send('list');send('list')
+</script></html>

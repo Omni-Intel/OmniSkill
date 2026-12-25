@@ -1,0 +1,93 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'">
+<title>全域脑电 · 选设备与学佩戴</title>
+<style>
+*{box-sizing:border-box}body{margin:0;background:#f4f6f1;color:#173e37;font:15px/1.65 system-ui,-apple-system,"PingFang SC",sans-serif}main{width:min(1060px,94%);margin:auto;padding-bottom:50px}header,.row,nav{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}header{border-bottom:1px solid #d7e1da;padding:20px 0}header b{font-size:19px}small,summary,footer{font-size:13px;color:#48695e}h1{font-size:clamp(24px,3.4vw,34px);margin:20px 0 12px}h2{font-size:20px;margin:0}h3{font-size:16px;margin:12px 0 3px}p{margin:0 0 9px}button,select{color:inherit;background:#fff;font:inherit;padding:8px 14px;border:1px solid #c7d8ce;border-radius:10px;cursor:pointer;max-width:100%}button:hover:enabled,select:focus{outline:2px solid #90b7a6}button[aria-pressed=true],.primary{color:white;background:#135d4b;border-color:#135d4b}button:disabled{opacity:.52;cursor:default}nav{justify-content:flex-start;gap:8px}article{display:grid;grid-template-columns:1fr 1.14fr;gap:18px;margin:20px 0}section{padding:22px;background:white;border-radius:18px;border:1px solid #dce5da;min-width:0}#map{background:#e5eee6;text-align:center;display:flex;flex-direction:column;justify-content:center;align-items:center}svg{width:min(100%,345px);display:block}svg text{fill:#46685e;font-size:13px;text-anchor:middle;dominant-baseline:central}g circle{fill:white;stroke:#aac6b8}g.on circle{fill:#14624f;stroke:#14624f}g.on text{fill:white;font-weight:700}g.off circle{stroke:#c07933;stroke-width:2;stroke-dasharray:4 2;fill:#fff4dd}g.other circle{stroke:#345e87;stroke-width:2;fill:#e2eef9}.notice{border-radius:10px;background:#fff4e4;color:#74421d;padding:10px 13px;margin-top:12px}#map p{margin-bottom:2px;font-weight:600}.step{padding:16px;background:#f0f6f1;border-radius:14px;margin:16px 0}#action{font-size:18px;font-weight:600;margin:4px 0}#channels{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin:12px 0}#channels select{width:100%;padding:7px 2px}details,footer{margin-top:16px}a{color:#156050}summary{cursor:pointer;font-weight:600}#fit{scroll-margin:15px}#feedback{font-size:14px;color:#73461f}.muted{font-size:14px;color:#44655b}#cap{font-size:14px}#sources{font-size:14px}#sources a{display:block}#summary{font-size:14px} [hidden]{display:none!important}
+@media(max-width:740px){article{grid-template-columns:1fr}section{padding:16px}svg{width:280px}header{padding:12px 0}nav button{flex:1;padding:8px 3px;font-size:14px}#channels{grid-template-columns:repeat(2,1fr)}}
+</style>
+<main><header><b>✿　全域脑电　/　采集向导</b><small>离线参考 · 不连接设备</small></header>
+<h1>你的创意需要采哪里的脑电？</h1>
+<nav><button id="valence">情绪浇花</button><button id="alpha">节奏联动</button><button id="motor">左右手想象</button></nav>
+<article><section id="map">
+<small>从头顶往下看 · 左右以佩戴者为准</small>
+<svg viewBox="0 0 340 348" role="img" aria-labelledby="mapTitle">
+<title id="mapTitle">头皮电极候选位置</title>
+<g fill="#f9fcf8" stroke="#81a896" stroke-width="2">
+<path d="M41 154Q11 129 18 187Q22 218 40 212M299 154Q329 129 322 187Q318 218 300 212M141 58L170 28L199 58"/>
+<ellipse cx="170" cy="181" rx="135" ry="141"/></g>
+<path stroke="#c1d7ce" stroke-width="1.5" stroke-dasharray="4 4" d="M170 40V322M35 181H305M53 110Q170 81 287 110M53 252Q170 281 287 252" fill="none"/>
+<text x="170" y="12">鼻尖方向</text><text x="170" y="337">后脑</text><text x="25" y="181">左</text><text x="315" y="181">右</text>
+<g id="dots"></g></svg>
+<p id="region"></p><small id="legend">深绿为候选位。灰色为定位参考。</small><small>示意图不按比例，不能用来量距离或接线。</small></section>
+<section><h2 id="goal"></h2><h3>采什么</h3><p id="data"></p><h3>为什么看这里</h3><p id="why"></p><h3>怎么选设备</h3><p id="gear"></p><a href="hardware.html" id="library">查看更多硬件与适配建议</a><h3>用手头设备先测什么</h3><p id="trial"></p><div id="limit" class="notice"></div></section></article>
+<section id="fit"><div class="row"><h2>跟着做，一次一步</h2><select id="cap" aria-label="选择佩戴形式"><option value="unknown">还不清楚戴的是哪种</option><option value="cap">有 10–20 标记的电极帽</option><option value="fixed">固定前额头带 · 仅 Fp1/Fp2</option><option value="loose">散装电极或其他布局</option><option value="none">还没有设备</option></select></div>
+<div class="step" aria-live="polite"><small id="counter"></small><p id="action"></p><div id="explain" class="muted"></div></div>
+<div class="row"><button id="prev">上一步</button><button id="next" class="primary">已核对，下一步</button></div>
+<details id="mapping"><summary>记录我的 8 导通道表（选填）</summary>
+<p>只抄写说明书或实际线标。同名位置只选一次。未知请留空，参考和偏置不占用这里的八个栏位。</p>
+<div id="channels"></div>
+<div class="row"><span id="feedback"></span><button id="download">导出通道表</button></div>
+<small>仅导出本页手动记录。不会配置设备或写入采集文件。刷新页面会清空。</small>
+</details></section>
+<footer>仅用于应用原型。设备说明书和已验证模型的输入规范优先。操作中有不适请停止，遇到贴片、接线或介质不明确时先问设备支持人员。
+<details id="sources"><summary>查看位置选择依据</summary>
+<a href="https://bci2000.org/mediawiki/index.php/User_Tutorial%3AEEG_Measurement_Setup">BCI2000 · 10–20 电极帽定位</a>
+<a href="https://link.springer.com/article/10.1007/s00521-024-10240-z">情绪效价研究中的额区候选位置</a>
+<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC5701669/">额区不对称与情绪的解释局限</a>
+<a href="https://www.ilae.org/files/ilaeBook/samplePages/Atlas%20of%20EEG%20Sample%20Pages%2012%20pg.pdf">ILAE · 枕区 α 节律和眨眼干扰</a>
+<a href="https://pmc.ncbi.nlm.nih.gov/articles/PMC4547425/">运动想象中的感觉运动区位置与个体差异</a>
+</details></footer></main>
+<script>
+const $=id=>document.getElementById(id),tasks={
+valence:{goal:'让花朵回应你的感受',region:'左右额区',sites:['F3','F4'],data:'保留看图时的每路脑电、图片编号和起止时间。图片消失后，再选愉快、中性、不愉快或说不清。用同一次观看的编号把两者配对。',why:'先比较左右额区对称位置的活动。眨眼或皱眉也会改变信号，可能被模型误当成情绪。',gear:'优先复用已有的全域 8 导采集板，确认配套电极帽覆盖 F3 和 F4。8 导只说明输入路数，无法推断头皮位置。',limit:'没有单一的“快乐点”。先用不同场次和新图片验证，再让模型控制花朵。模型不确定时不刮风。'},
+alpha:{goal:'让节拍跟着脑电变快或变慢',region:'左右枕区',sites:['O1','O2'],data:'静坐，分开记录睁眼与闭眼的脑电，保留每段的起止时间。后续比较两种状态下的 α 节律。',why:'后脑的 α 节律在闭眼时常更明显。先看你自己能否复现这种变化，再把它映射到音乐节拍。',gear:'选能在后脑稳定接触头皮的帽或头带。若只想体验音乐变化，可以先用模拟信号。',limit:'α 变化不能直接证明你放松、困倦或心情好。'},
+motor:{goal:'用左右手运动想象控制方向',region:'左右中央区',sites:['C3','C4'],data:'分别记录左手想象、右手想象和休息段，配对屏幕提示、想象开始和结束时间。想象动作时保持双手不动。',why:'比较头顶左右感觉运动区附近的 μ 和 β 节律变化。可以把中线 Cz 作为额外观察位置。',gear:'选择覆盖 C3、C4 的电极帽，优先考虑支持提示时间标记的采集方案。固定前额头带覆盖不到这里。',limit:'这是运动想象，不是实际握拳。个人差异较大，需要分场次验证。'}};
+const sites={Fp1:[130,70],Fp2:[210,70],F7:[75,111],F3:[122,120],Fz:[170,115],F4:[218,120],F8:[265,111],T7:[60,181],C3:[113,181],Cz:[170,181],C4:[227,181],T8:[280,181],P7:[75,251],P3:[122,240],Pz:[170,247],P4:[218,240],P8:[265,251],O1:[130,290],O2:[210,290]};
+let task=Object.hasOwnProperty.call(tasks,location.hash.slice(1))?location.hash.slice(1):'valence',idx=0;
+function steps(t){
+ const pair=t.sites.join(' 和 ');
+ return ({unknown:[['先找帽子或头带上的型号和位置标签。','只有板子上的 CH1–CH8 还不够。可以拍一张只含设备正反面、线标的照片给助手，不必露脸。找到后在上方选佩戴形式。']],
+ none:[['先用模拟数据试互动，也可以按目标位置选设备。','请设备方确认是否覆盖 '+pair+'，能否导出每路数据与时间。也可以先用模拟数据试玩法。']],
+ loose:[['先取得这套电极的官方定位和接线说明。','图片只用于认方向。没有定位依据，不要自行估距离贴电极或猜接参考线。']],
+ fixed:[['按原厂方向佩戴，不要把头带往后挪。','它覆盖的是 Fp1 和 Fp2，无法替代 '+pair+'。可以继续用这条头带测试，记录实际位置即可。'],['检查前额接触是否稳定。','按说明书调整松紧，留意眨眼和皱眉的影响。确认接触后再决定是否试采。']],
+ cap:[
+ ['按帽子说明选好尺寸，找出朝向鼻尖的前端。','先辨认前后，留意标签是按佩戴者的左右标记。'],
+ ['核对头顶的 Cz 标记。','按帽子说明定位鼻根到后脑枕外隆凸、左右耳前点之间的两条头皮弧线。两条弧线中点交会处是 Cz 的定位参考。'],
+ ['找到 '+pair+'，核对左右。','奇数在佩戴者左侧，偶数在右侧。只按实际印字及接线表核对，没有这些位置也能继续，记录实际位置即可。'],
+ ['检查各电极与头皮的接触。','按厂家说明分开头发，确认接触稳定、佩戴舒适。干湿要求以本型号为准。参考、地和偏置接法必须查说明书。'],
+ ['核对每根线实际接到哪个位置。','下面可记录八导通道表。位置不明时不要给数据强行命名。'],
+ ['用厂商工具检查接触质量。','征得同意后再短时试采。检查平线、削顶、丢样、眨眼和咬牙干扰。结果异常先调整并复查。本页不启动检测或采集。']
+ ]})[$('cap').value]
+}
+function channels(){
+ const map={},used=[];
+ for(const s of $('channels').querySelectorAll('select')){map[s.id]=s.value||null;if(s.value)used.push(s.value)}
+ const dup=used.length!==new Set(used).size,missing=tasks[task].sites.filter(k=>!used.includes(k)),fixed=$('cap').value==='fixed';
+ $('feedback').textContent=dup?'同一位置重复，请检查通道表。':fixed?'仅 Fp1/Fp2 的头带不覆盖候选位置。':missing.length?'仍可测试，表中未列出 '+missing.join('、'):'手填表覆盖候选位置，尚未检查实际信号。';
+ $('download').disabled=dup||!used.length||fixed&&used.some(v=>!['Fp1','Fp2'].includes(v));return map
+}
+function render(){
+ const t=tasks[task],fixed=$('cap').value==='fixed',rows=steps(t);
+ for(const k of Object.keys(tasks))$(k).setAttribute('aria-pressed',k===task);
+ for(const k of ['goal','data','why','gear','limit'])$(k).textContent=t[k];
+ $('library').href='hardware.html#'+task;
+ $('trial').textContent=(fixed?'用现有 Fp1/Fp2 头带即可。':'缺少推荐位置也可以继续。')+({valence:'先测看图、脑电和自评能否对齐，再用手动标签试浇水和刮风。',motor:'先测左右提示与数据能否对齐，再用提示试转向。',alpha:'先测试能否把实际信号变化转成节拍变化。'})[task]+'按实际位置单独评估，结果只适用于测试配置。';
+ $('region').textContent=t.region+' · '+t.sites.join(' / ');$('mapTitle').textContent=$('region').textContent;
+ $('legend').textContent=fixed?'蓝圈是头带位置，虚线是未覆盖的候选位。':'深绿为候选位。灰色为定位参考。';
+ $('dots').innerHTML=Object.entries(sites).map(([k,[x,y]])=>'<g class="'+(t.sites.includes(k)?fixed?'off':'on':fixed&&k.startsWith('Fp')?'other':'')+'"><circle cx="'+x+'" cy="'+y+'" r="18"/><text x="'+x+'" y="'+y+'">'+k+'</text></g>').join('');
+ $('counter').textContent='佩戴核对　'+(idx+1)+' / '+rows.length;
+ [$('action').textContent,$('explain').textContent]=rows[idx];
+ $('prev').disabled=!idx;$('next').disabled=idx===rows.length-1;
+ $('next').textContent=rows.length===1?'等待确认':idx===rows.length-1?'请实际检查信号':'已核对，下一步';channels()
+}
+for(let i=1;i<=8;i++){
+ const l=document.createElement('label'),s=document.createElement('select');l.textContent=s.id='CH'+i;
+ s.add(new Option('未确认',''));for(const k in sites)s.add(new Option(k,k));s.onchange=channels;l.append(s);$('channels').append(l)
+}
+for(const k in tasks)$(k).onclick=()=>{task=k;idx=0;location.hash=k;render()};
+window.onhashchange=()=>{const k=location.hash.slice(1)||'valence';if(Object.hasOwnProperty.call(tasks,k)&&task!==k){task=k;idx=0;render()}};
+$('cap').onchange=()=>{idx=0;for(const s of $('channels').querySelectorAll('select'))s.value='';render()};
+$('prev').onclick=()=>{idx--;render()};$('next').onclick=()=>{idx++;render()};
+$('download').onclick=()=>{const a=document.createElement('a');a.href=URL.createObjectURL(new Blob([JSON.stringify({task,form:$('cap').value,channels:channels(),verified:false},null,2)],{type:'application/json'}));a.download='手动核对的电极位置.json';a.click();setTimeout(()=>URL.revokeObjectURL(a.href),1000)};
+render()
+</script></html>

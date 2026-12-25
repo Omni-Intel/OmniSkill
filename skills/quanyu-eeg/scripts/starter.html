@@ -1,0 +1,88 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>全域 · 模拟体验</title>
+<style>
+*{box-sizing:border-box}body{background:#f3f5f8;color:#152744;margin:0;font:16px/1.65 system-ui,sans-serif}
+main{max-width:930px;margin:auto;padding:30px 16px}header,nav,.row{display:flex;align-items:center;flex-wrap:wrap;gap:10px}
+header,.row{justify-content:space-between}header{font-size:14px;color:#456078}b{color:#195c72}h1{margin:.6em 0 .1em;font-size:clamp(26px,5vw,36px)}
+h2{font-size:18px;margin:0 0 12px}p{margin:6px 0 16px}article,section,details{background:white;border:1px solid #dfe6ee;border-radius:20px;margin:15px 0;padding:20px}
+section{background:#132943;color:white;display:grid;grid-template-columns:1fr auto;align-items:center;overflow:hidden;padding:26px}
+#answer{font-size:clamp(22px,4vw,32px);line-height:1.4;margin:8px 0;overflow-wrap:anywhere}#cause{font-size:14px;color:#c7d8ee}
+#orb{width:clamp(60px,14vw,122px);aspect-ratio:1;border-radius:50%;background:var(--tone);box-shadow:0 0 0 10px #ffffff12,0 0 0 21px #ffffff09;transition:background .35s;margin:10px}
+button{font:inherit;padding:8px 15px;border:1px solid #c8d5df;background:#fff;color:#1a3853;border-radius:12px;cursor:pointer}
+button:hover{border-color:#14677a}button[aria-pressed=true],#auto{background:#125d6f;color:white}button:disabled{opacity:.48;cursor:default}
+small,output{color:#49627d}nav{margin:12px 0}summary{cursor:pointer;font-weight:600}details p{margin:12px 0 0}label{display:block;margin-top:8px}input{accent-color:#14677a}#track{overflow:auto;white-space:nowrap;font-size:14px;color:#536c89;padding:6px 0}mark{background:#d8f3ed;padding:4px;border-radius:5px}
+@media(max-width:520px){section{padding:17px}article{padding:15px}main{padding-top:16px}}
+</style>
+<main><header><b>全域智能　/　OmniSkill</b><span>本地模拟 · 未连接设备或共享服务</span></header>
+<h1 id="title"></h1><p id="intro"></p>
+<section aria-live="polite"><div><span id="label"></span><h2 id="answer"></h2><div id="cause"></div></div><div id="orb" aria-hidden="true"></div></section>
+<article><div class="row"><h2>切换输入，观察上方反馈</h2><output id="mode"></output></div><nav id="controls"></nav>
+<div id="track"></div><nav><button id="auto">自动演示</button><button id="pause">暂停</button><button id="reset">从头开始</button></nav>
+<nav><button id="poor">信号差</button><button id="disconnect">断开</button><button id="recover">恢复模拟</button></nav>
+<small>信号异常时暂停联动并清空旧结果。手动切换会暂停自动演示。</small></article>
+<article><h2>动手验收</h2><div id="tests"></div><output id="score">等待你的体验反馈</output></article>
+<details><summary>数据从哪里来，如何分析？</summary><p id="explain"></p>
+<p>首次使用由助手统一准备 OmniEEG-0.1-Large。此预览不调用模型。模型可提取波形特征，用于比较片段。要判断真实情绪或注意力，还需要经过验证的对应任务模型。</p></details>
+<details><summary>让其他助手或应用一起读取</summary><p>这里是离线预览。要共享，请告诉助手「启动虚拟设备 5 分钟，让另一个助手只读状态 2 分钟」。说明接收方并确认授权后，由助手在本机准备 Omni Runtime，单独配置读取权限。说“停止共享”即可结束。</p>
+<p>支持本地工具的助手可用 MCP，程序可用 HTTP 查询或 WebSocket 订阅，命令行可用 CLI。请让助手实际读两次核对来源和更新，勿将凭据粘贴到对话。</p></details>
+</main><script>
+const D=/*SESSION*/null;
+const $=id=>document.getElementById(id), S=D.simulation, rhythm=S.scene==='rhythm', items=S.choices;
+const colors={happy:'#ffbf54',sad:'#ac99df',tense:'#ff826f',drifting:'#ffd08f',tired:'#ffa387',calm:'#7acbf0',beta:'#ffbc82'};
+const plan=rhythm?D.pred:S.sequence;
+let index=0,timer=null,fault=''
+$('title').textContent=D.title
+$('intro').textContent=rhythm?'根据合成波形的频段占比切换节拍提示。':'场景由你指定，只演示应用如何响应，不代表你的真实状态。'
+$('explain').textContent=rhythm?'模拟两通道电压 → 滤波 → 每两秒计算频段功率占比 → 比较 α 和 β。手动选择会定位到对应数据窗。没有调用基础模型。':'这里直接输入场景标签，不从波形推断心理状态。若要看模拟电压如何产生反馈，可以让助手创建节律观察版。'
+function pause(){clearInterval(timer);timer=null;$('pause').disabled=true;$('mode').textContent='手动 / 已暂停'}
+function display(key,pos){
+
+ const [,name,feedback]=items.find(x=>x[0]===key)
+ $('label').textContent='模拟输入 · '+name
+ $('answer').textContent=feedback
+ $('orb').style.setProperty('--tone',colors[key]||'#70ddc3')
+
+ const block=D.blocks[pos]
+ $('cause').textContent=rhythm?'第 '+(pos+1)+' 窗 · α '+(100*block.bands[2]).toFixed(1)+'% / β '+(100*block.bands[3]).toFixed(1)+'%':'来自预设场景 · 未使用识别模型'
+ for(const b of $('controls').children)b.setAttribute('aria-pressed',String(b.dataset.key===key))
+}
+function lost(code){
+ fault=code
+ $('label').textContent=code==='poor'?'模拟信号差':'模拟设备断开'
+ $('answer').textContent='暂停反馈'
+ $('cause').textContent='已清空旧结果，恢复后重新开始'
+ $('orb').style.setProperty('--tone','#768496')
+ for(const b of $('controls').children){b.disabled=true;b.setAttribute('aria-pressed','false')}
+ $('auto').disabled=$('reset').disabled=true;$('poor').disabled=code==='disconnect'
+}
+function restore(){
+ fault='';for(const b of $('controls').children)b.disabled=false
+ $('auto').disabled=$('reset').disabled=$('poor').disabled=false
+ display(items[0][0],rhythm?plan.indexOf(items[0][0]):0)
+}
+function track(){
+ $('track').replaceChildren()
+ plan.forEach((key,i)=>{const e=document.createElement(i===index?'mark':'span');e.textContent=(i?' → ':'')+(items.find(x=>x[0]===key)?.[1]||{poor:'信号差',disconnect:'断开',recover:'恢复'}[key]);$('track').append(e)})
+}
+function step(){
+ let k=plan[index];track()
+ if(k==='recover')restore()
+ else if(['poor','disconnect'].includes(k))lost(k)
+ else if(!fault)display(k,index)
+ if(fault && (timer===null || !plan.slice(index+1).includes('recover'))){pause();index=0;return}
+ if(++index===plan.length){pause();index=0;$('mode').textContent='演示结束'}
+}
+for(const [key,name] of items){
+ let b=document.createElement('button');b.textContent=name;b.dataset.key=key
+ b.onclick=()=>{if(fault)return;pause();const i=plan.indexOf(key);index=Math.max(0,i);if(i<0)$('track').replaceChildren();else track();display(key,index);index=0}
+ $('controls').append(b)
+}
+$('auto').onclick=()=>{pause();$('mode').textContent='每 2 秒切换';$('pause').disabled=false;timer=setInterval(step,2000);step()}
+$('pause').onclick=pause
+for(const k of ['poor','disconnect'])$(k).onclick=()=>{pause();lost(k);$('track').replaceChildren()}
+$('recover').onclick=()=>{pause();restore();index=0;$('track').replaceChildren()}
+$('reset').onclick=()=>{pause();index=0;step();index=0}
+const checks=['选择「'+items[1][1]+'」，确认出现「'+items[1][2]+'」','模拟信号差或断开，确认旧反馈已消失','恢复模拟，确认可以重新切换输入','刷新并重新打开，确认仍能操作']
+for(const t of checks){const l=document.createElement('label'),c=document.createElement('input');c.type='checkbox';c.onchange=()=>{$('score').textContent='本人勾选 '+document.querySelectorAll('input:checked').length+' / 4 · 请把体验反馈给助手'};l.append(c,' '+t);$('tests').append(l)}
+pause();restore();step();index=0
+</script></html>

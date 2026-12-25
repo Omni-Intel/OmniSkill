@@ -1,0 +1,65 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>心花 · 全域实验花园</title>
+<style>
+*{box-sizing:border-box}body{background:#f6f4eb;color:#1b473e;margin:0;font:16px/1.6 system-ui}main{max-width:850px;margin:auto;padding:22px}header,nav{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap}h1{margin:0;font: bold 34px Georgia,serif}small{color:#476b61}section{border-radius:30px;background:linear-gradient(#bfdfdc,#f7efd6);margin:18px 0;padding:20px;text-align:center;position:relative;overflow:hidden}svg{width:100%;max-height:335px}#stem{transform-origin:200px 286px;transition:transform 1s}#bloom{transform-origin:200px 118px;transition:transform .7s}button{background:#fff;border:1px solid #d1ddd9;border-radius:24px;color:inherit;padding:11px 18px;font:inherit;cursor:pointer}button.primary{color:white;background:#165848}button:disabled{opacity:.55}article{padding:18px 20px;border-radius:18px;background:#fff;margin:18px 0}p{margin:8px 0}output{display:block;font-size:20px;font-weight:bold}#weather{position:absolute;inset:24% 0 auto;font-size:32px;pointer-events:none;color:#307c9a;white-space:pre}small{overflow-wrap:anywhere}#weather.rain{animation:rain 1.4s infinite}#weather.wind{animation:wind 1.4s infinite}@keyframes rain{from{transform:translateY(-40px)}to{transform:translateY(56px);opacity:0}}@keyframes wind{from{transform:translateX(-28%)}to{transform:translateX(25%);opacity:0}}
+</style>
+<main><header><h1>心花</h1><small>全域实验花园　/　本机模拟 MaaS</small></header>
+<p id="source">正在核对模型版本…</p>
+<section><b id="life">生命力 2 / 4</b>
+<svg viewBox="0 0 400 340" aria-label="一朵会受风雨影响的花">
+<ellipse cx="200" cy="302" rx="125" ry="17" fill="#99bba0"/>
+<g id="stem"><path d="M200 292 Q188 234 200 118" stroke="#437c57" stroke-width="9" fill="none"/>
+<path fill="#518e67" d="M196 265Q116 268 106 207Q176 202 196 265M196 234Q206 172 281 178Q268 238 196 234"/>
+<g id="bloom"><g id="petals"></g><circle cx="200" cy="118" r="29" fill="#ffcc62" stroke="#ffe095" stroke-width="7"/></g></g>
+<path fill="#ae785c" d="M147 278H253L241 323H159Z"/><rect x="139" y="271" width="122" height="17" rx="6" fill="#d69371"/></svg>
+<div id="weather"></div><output id="status" aria-live="polite">等待输入</output><small id="trace">没有新输入时，花保持原样</small></section>
+<nav><button class="primary" id="next" disabled>下一段</button><button id="toggle">切换版本</button><button id="stop">停用服务</button></nav>
+<article><b id="ver"></b><p id="metrics"></p><small>高愉悦度浇水，低愉悦度起风，分数接近分界时等待。枯萎后遇水复活。下方评测按二分类统计，游戏会额外跳过不确定片段。</small></article>
+<small id="note"></small></main>
+<script>
+const $=s=>document.getElementById(s)
+$('petals').innerHTML=Array.from({length:10},(_,i)=>'<ellipse cx="200" cy="69" rx="22" ry="42" transform="rotate('+i*36+' 200 118)" fill="'+(i%2?'#de7064':'#ed8577')+'"/>').join('')
+let life=2,i=0,state,busy=false
+function paint(action){
+ const lost=life===0
+ life=Math.max(0,Math.min(4,life+(action==='water'?1:action==='wind'?-1:0)))
+ $('life').textContent='生命力 '+life+' / 4'
+ $('stem').style.transform='rotate('+(life===0?56:action==='wind'?20:0)+'deg)'
+ $('bloom').style.transform='scale('+(0.45+.15*life)+')'
+ $('weather').className=action==='wind'?'wind':action==='water'?'rain':''
+ $('weather').textContent=action==='wind'?'〰　〰　〰':action==='water'?'╱　╱　╱　╱':''
+ $('status').textContent=action==='water'?(lost?'新芽复活':'春雨浇花'):action==='wind'?(life?'风吹花枝':'花已枯萎，等一场雨'):'判断不确定，保持原样'
+}
+async function call(path){
+ if(busy)return
+ busy=true
+ $('weather').textContent=''
+ $('trace').textContent=''
+ $('status').textContent='正在等待新输入…'
+ try{
+ const r=await fetch('/'+path,{method:'POST',headers:{'X-Heart':'__KEY__'},body:JSON.stringify({index:i,generation:state?.generation})})
+ if(!r.ok)throw Error()
+ state=await r.json()
+ const {active,live,report:m}=state
+ $('source').textContent=live?'公司设备 · 每次点击采集一段，结束即断开':m.source==='INTERFACES'?'公开脑电特征回放 · 不读取你当前的情绪':'本机留出数据回放 · 未连接设备'
+ $('note').textContent=m.source==='INTERFACES'?'研究演练 · Lakhan 等，Consumer Grade Brain Sensing for Emotion Recognition，IEEE Sensors Journal，2019。特征与标签来自 INTERFACES。片段少，不能证明跨天效果。':'实验模型 · 仅适用于已核对的采集配置'
+ $('ver').textContent=active?(active==='base'?'初始版 ':'微调版 ')+m[active==='base'?'parent':'version'].slice(0,12):'服务已停用'
+ $('metrics').textContent=['base','personal'].map(k=>(k==='base'?'初始版':'微调版')+' 命中 '+m[k].correct+'/'+m.test_count+'，误刮风 '+m[k].false_wind+' 次，误浇水 '+m[k].false_water+' 次').join('。')
+ $('toggle').textContent=active==='personal'?'切回初始版':'部署微调版'
+ $('stop').disabled=!active
+ if(path==='infer'){
+ paint(state.action)
+ $('trace').textContent='第 '+(++i)+' 段 · 请求 '+state.id
+ }else{
+ i=0
+ $('status').textContent=active?'等待下一段':'已暂停，花保持原样'
+ }
+ $('next').disabled=!active||(!live&&i>=m.test_count)
+ $('next').textContent=live?'同意采集一段并判断':i>=m.test_count?'回放结束':'回放下一段'
+ }catch(e){$('status').textContent='信号或服务中断，已暂停。请检查后刷新。';$('next').disabled=true}
+ finally{busy=false}
+}
+$('next').onclick=()=>call('infer')
+$('toggle').onclick=()=>call('deploy/'+(state?.active==='personal'?'base':'personal'))
+$('stop').onclick=()=>call('stop')
+call('status')
+</script></html>
