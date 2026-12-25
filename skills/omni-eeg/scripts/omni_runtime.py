@@ -92,6 +92,9 @@ def main(argv):
     rename.add_argument('--name',required=True)
     view = sub.add_parser('view')
     view.add_argument('--source',choices=['virtual','real'])
+    action=view.add_mutually_exclusive_group()
+    action.add_argument('--link',action='store_true',help='启动或复用设备页，返回可点击链接，不弹浏览器')
+    action.add_argument('--status',action='store_true',help='只查设备选择和当前来源，不启动服务')
     gui = sub.add_parser('gui')
     gui.add_argument('--gui-port',type=int,default=8766)
     gui.add_argument('--seconds',type=int,default=300)
@@ -180,8 +183,13 @@ def main(argv):
                 shutil.copy2(BRAIN.parent/filename,dest)
             result=dict(name=title,app_id=app_id,entry=str(args.out/'runtime_app.py'),schema='omni.eeg.v1',source='runtime')
         elif cmd == 'view':
-            from runtime_home import open_settings
-            result=dict(settings=open_settings(args.source),requested=args.source,auto_start=False)
+            from runtime_home import open_settings,device_page
+            status='checked' if args.status else open_settings(args.source,link_only=args.link)
+            page=device_page(args.source)
+            if not page:
+                raise RuntimeError('未找到可用的设备选择页，请执行 brain runtime view --link')
+            result=dict(settings=status,requested=args.source,auto_start=False,**page)
+            result['link']='[打开 Runtime，选择设备]('+page['url']+')'
         elif cmd == 'gui':
             from runtime_gui import run
             return run(args)
@@ -216,7 +224,7 @@ def main(argv):
             result = start(args)
         else:
             result = request(args.scene if cmd=='simulate' else cmd,settings=credentials(path=args.client_file))
-        print(json.dumps(result,allow_nan=False))
+        print(json.dumps(result,allow_nan=False,ensure_ascii=cmd!='view'))
     except KeyboardInterrupt:
         sys.exit(130)
     except (subprocess.CalledProcessError,ImportError,OSError,ValueError,RuntimeError,WebSocketException,http.client.HTTPException) as e:

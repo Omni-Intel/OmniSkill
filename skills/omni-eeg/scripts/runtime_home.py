@@ -12,7 +12,7 @@ import threading
 import time
 import webbrowser
 
-from runtime_client import follow
+from runtime_client import follow, desktop_service
 
 HERE=Path(__file__).resolve().parent
 MESSAGES={
@@ -26,40 +26,60 @@ MESSAGES={
 }
 
 
-def reopen_settings(source=None,embedded=False):
+def device_page(source=None):
+    """Verify a loopback selector using metadata only. Never read EEG or credentials."""
+    if os.environ.get('OMNI_CLIENT_FILE'):
+        raise ValueError('只读客户端不能控制设备')
     try:
-        info=json.loads((Path.home()/'.quanyu-eeg/links/service.json').read_text())
+        info=desktop_service()
+        if info.get('protocol')!='omni.local.v2':
+            return None
         port=int(info['port'])
         if not 0<port<=65535:
-            return False
-        conn=http.client.HTTPConnection('127.0.0.1',port,timeout=3)
+            return None
+        conn=http.client.HTTPConnection('127.0.0.1',port,timeout=2)
         try:
-            if info.get('protocol')!='omni.local.v2':
-                raise RuntimeError('发现旧版 Runtime，请结束采集并退出旧版，再打开设置。')
-            if embedded:
-                conn.request('GET','/v1/info')
-            else:
-                conn.request('POST','/v1/settings',json.dumps(dict(source=source)))
-            response=conn.getresponse()
-            if response.status==200:
-                if embedded:
-                    if json.loads(response.read(512)).get('protocol')!='omni.local.v2':
-                        return False
-                    print('OMNI_SETTINGS '+str(port),flush=True)
-                return True
-            if response.status==503:
-                raise RuntimeError('浏览器未能打开，请检查默认浏览器后重试。')
+            conn.request('GET','/v1/info')
+            res=conn.getresponse()
+            if res.status!=200:
+                return None
+            state=json.loads(res.read(1024))
+            if state.get('protocol')!='omni.local.v2':
+                return None
+            if state.get('playback'):
+                raise RuntimeError('当前为专用回放页，请先结束回放并退出，再打开设备选择页。')
+            if source not in (None,'real','virtual'):
+                raise ValueError('无效来源')
+            url=f'http://127.0.0.1:{port}/'+('?source='+source if source else '')
+            return dict(url=url,port=port,selected=state.get('selected'),active=state.get('active'))
         finally:
             conn.close()
     except (OSError,ValueError,KeyError,http.client.HTTPException):
-        pass
-    return False
+        return None
 
 
-def open_settings(source=None,embedded=False):
-    if os.environ.get('OMNI_CLIENT_FILE'):
-        raise ValueError('只读客户端不能控制设备')
-    if reopen_settings(source,embedded):
+def reopen_settings(source=None,embedded=False,link_only=False):
+    page=device_page(source)
+    if not page:
+        return False
+    if link_only:
+        return True
+    if embedded:
+        print('OMNI_SETTINGS '+str(page['port']),flush=True)
+        return True
+    conn=http.client.HTTPConnection('127.0.0.1',page['port'],timeout=3)
+    try:
+        conn.request('POST','/v1/settings',json.dumps(dict(source=source)))
+        response=conn.getresponse()
+        if response.status!=200:
+            raise RuntimeError('浏览器未能打开，请用 runtime view --link 获取本机入口。')
+        return True
+    finally:
+        conn.close()
+
+
+def open_settings(source=None,embedded=False,link_only=False):
+    if reopen_settings(source,embedded,link_only):
         return 'reused'
     candidates=[HERE/'runtime'/'runtime_direct.py',HERE/'runtime_direct.py',
                 Path.home()/'.workbuddy/skills/omni-eeg/scripts/runtime_direct.py',
@@ -79,7 +99,7 @@ def open_settings(source=None,embedded=False):
     proc=subprocess.Popen(cmd,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
                           stderr=subprocess.DEVNULL,close_fds=True,**options)
     for _ in range(100):
-        if reopen_settings(source,embedded):
+        if reopen_settings(source,embedded,link_only):
             return 'started' if proc.poll() is None else 'reused'
         if proc.poll() is not None:
             break

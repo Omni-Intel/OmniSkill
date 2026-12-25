@@ -20,13 +20,24 @@
 #selectrow{justify-content:flex-start}
 @media(max-width:640px){#virtualSource,#request,#prepare,#files{width:100%;flex-basis:100%}}
 #quality:not(:empty){margin:10px 0;color:#904511;background:#fff5e5;padding:8px 12px;border-radius:8px;font-size:13px}
+#ohms{border-top:1px solid #e0e9ef;margin-top:14px;padding-top:14px}
+#ohms h2{font-size:15px}#measure{color:#08665f;border-color:#88bdb7}
+#contacts{display:grid;grid-template-columns:repeat(8,minmax(0,1fr));gap:8px;margin-top:12px}
+#contacts div{padding:9px 10px;background:#f3f6fa;border-radius:9px;color:#52687e}
+#contacts b{display:block;font:600 15px/1.65 system-ui;font-variant-numeric:tabular-nums}
+#contacts .measured{background:#e9f6f3;color:#095e58}
+#contacts .open,#contacts .invalid{background:#fff4de;color:#874907}
+#contacts .clipped{background:#fff0ec;color:#a33220}
+#ohmNote{display:block;margin-top:8px}#ohmStatus{font-size:13px;color:#33635f}
+@media(max-width:950px){#contacts{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:500px){#contacts{grid-template-columns:repeat(2,minmax(0,1fr))}}
 </style>
 <main>
 <header><div class="row"><svg width="35" height="35" viewBox="0 0 28 28"><path d="M1 14H6L10 5L15 23L20 9L23 14H27" fill="none" stroke="white" stroke-linejoin="round" stroke-width="2.5"/></svg><strong>Omni Runtime</strong></div><div class="row"><small id="storage">仅本机访问 · 不保存脑电文件</small><span id="badge">未采集</span><button id="quit">退出 Runtime</button></div></header>
 <aside><div class="bar"><h2>数据来源</h2><small id="active">当前未连接设备</small></div>
 <div class="controls"><nav><button id="virtual">虚拟设备</button><button id="real">真实设备</button></nav>
 </div>
-<div id="virtualBox">
+<div id="virtualBox" hidden>
 <div class="row"><label for="virtualSource">虚拟数据源</label>
 <select id="virtualSource">
 <option value="default">内置八导 · 连续模拟</option>
@@ -46,10 +57,15 @@
 <input id="files" aria-label="选择 manifest.json 和 eeg.csv" type="file" accept=".csv,.json" multiple hidden>
 <button id="prepare">准备数据</button></div>
 <p id="prepared" role="status"></p></div></div>
-<div id="selectrow" class="row"><select id="kind" aria-label="连接方式"><option value="ble">全域 · 蓝牙 BLE</option><option value="serial">全域 · USB 串口</option><option value="cyton">BrainFlow · Cyton</option><option value="daisy">BrainFlow · Cyton + Daisy</option><option value="ganglion">BrainFlow · Ganglion 串口接收器</option></select><button id="scan">扫描设备</button>
+<div id="selectrow" class="row" hidden><select id="kind" aria-label="连接方式"><option value="ble">全域 · 蓝牙 BLE</option><option value="serial">全域 · USB 串口</option><option value="cyton">BrainFlow · Cyton</option><option value="daisy">BrainFlow · Cyton + Daisy</option><option value="ganglion">BrainFlow · Ganglion 串口接收器</option></select><button id="scan">扫描设备</button>
 <select id="devices" aria-label="选择真实设备"><option value="">请先扫描</option></select>
 <div class="row" id="actions"><button id="start">开始模拟</button><button id="stop" disabled>停止采集</button></div></div>
-<p id="hint" class="muted"></p><p id="problem" role="alert"></p></aside>
+<p id="hint" class="muted"></p><p id="problem" role="alert"></p>
+<div id="ohms" hidden>
+<div class="bar"><div class="row"><h2>通道阻抗</h2><span id="ohmStatus" role="status"></span></div>
+<button id="measure" disabled>检测阻抗</button></div>
+<div id="contacts"></div><small id="ohmNote"></small>
+</div></aside>
 <section><div class="bar"><div class="row"><h1>实时波形</h1><small id="meta"></small></div>
 <div class="row"><label>时间 <select id="span"><option value="2">2 秒</option><option value="5" selected>5 秒</option><option id="longSpan" value="10" hidden>10 秒</option></select></label>
 <label id="filterLabel" hidden>显示 <select id="filter"><option value="gui">全域 GUI · 1–50 Hz + 陷波</option><option value="raw">原始 · 去直流</option></select></label>
@@ -68,7 +84,7 @@
 </main>
 <script>
 const $=id=>document.getElementById(id), put=(id,t)=>$(id).textContent=t
-let playback='',segment=-1,mode='virtual',busy=false,scanning=false,started=false,first=true,epoch='',cursor=0,rows=[],hz=0,names=[],revision=0
+let playback='',segment=-1,mode='',busy=false,scanning=false,started=false,first=true,epoch='',cursor=0,rows=[],hz=0,names=[],revision=0
 $('quit').onclick=async()=>{
  if(confirm('退出将停止采集，并断开所有应用。确认退出？')){
   await api('/quit',{})
@@ -122,22 +138,76 @@ $('prepare').onclick=async()=>{
  finally{preparing=false;controls()}
 }
 function thirdParty(){return ['cyton','daisy','ganglion'].includes($('kind').value)}
+let impedance=null,liveDevice=null,impKey='',impAvailable=false
+function measuring(){return impedance?.state==='running'}
+function renderOhms(){
+ const job=impedance
+ const allowed=impAvailable&&!playback&&mode==='real'&&!thirdParty()
+ $('ohms').hidden=!allowed
+ if(!allowed)return
+ const running=measuring()
+ $('measure').disabled=busy||scanning||running||(started?!liveDevice:!$('devices').value)
+ put('measure',running?'检测中…':job?.state==='done'?'重新检测':'检测阻抗')
+ const key=JSON.stringify([job,started,liveDevice,$('devices').value])
+ if(key===impKey)return
+ impKey=key
+ let status='未检测',note='选择全域八导设备后检测。检测与脑电采集不能同时进行。'
+ if(started)note=liveDevice?'将检测正在采集的设备。确认后停止所有应用的数据流，检测后需手动恢复。':'请先停止当前数据源，再检测全域八导设备。'
+ if(running){
+  status=job.progress?'已返回 '+job.progress+' 个通道':'正在连接并扫描'
+  note='正在检测 '+job.label+'，请保持连接。等待 SDK 恢复设备配置后再操作。'
+ }else if(job?.state==='done'){
+  const count=job.channels.filter(c=>c.state==='measured').length
+  status='上次检测 · '+new Date(job.finished*1000).toLocaleTimeString()+' · '+count+'/8 有读数'
+  note=job.label+' · SDK 开路判定阈值 '+job.threshold+' kΩ。疑似开路也可能是未检出有效信号。饱和通道不显示数值。请检查电极、参考和导线，调整后重测。'
+ }else if(job?.state==='error'){
+  status='检测失败';note=job.error
+ }
+ put('ohmStatus',status);put('ohmNote',note)
+ const labels={open:'疑似开路',clipped:'饱和',invalid:'无效',disabled:'未启用'}
+ const cards=Array.from({length:8},(_,i)=>{
+  const c=job?.channels?.[i],el=document.createElement('div'),value=document.createElement('b')
+  el.className=c?.state||'pending'
+  el.textContent='CH'+(i+1)
+  value.textContent=c?.state==='measured'?c.kohm.toLocaleString(undefined,{maximumFractionDigits:2})+' kΩ':(labels[c?.state]||'—')
+  el.append(value)
+  return el
+ })
+ $('contacts').replaceChildren(...cards)
+}
+$('measure').onclick=async()=>{
+ if($('measure').disabled)return
+ const target=started?liveDevice?.label:$('devices').selectedOptions[0]?.text
+ if(!target||!confirm('检测 '+target+' 的通道阻抗？\n'+(started?'将停止采集，所有应用都会停流。':'')+'SDK 将进入阻抗测量模式。结束后保持停采，请手动连接并采集。'))return
+ const request=started?{session:liveDevice.session}:{id:$('devices').value}
+ revision++;busy=true;controls();put('problem','')
+ try{
+  impedance=await api('/impedance',{...request,confirm:true})
+  started=false;liveDevice=null;clear('正在检测通道阻抗…')
+ }catch(e){put('problem',e.message)}
+ finally{busy=false;controls()}
+}
 function controls(){
  const real=mode==='real'&&!playback
  for(const k of ['virtual','real']){
   $(k).classList.toggle('on',mode===k);$(k).setAttribute('aria-pressed',String(mode===k))
   $(k).disabled=busy||preparing
  }
- $('virtualBox').hidden=real||!!playback
+ $('selectrow').hidden=!mode
+ $('virtualBox').hidden=mode!=='virtual'||!!playback
  for(const id of ['virtualSource','request','files','prepare'])$(id).disabled=busy||preparing
- const custom=!real&&!playback&&selection()!=='default'
+ const custom=mode==='virtual'&&!playback&&selection()!=='default'
  for(const id of ['kind','scan','devices'])$(id).hidden=!real
- $('start').disabled=busy||preparing||(custom&&!prepared)||(real&&(!$('devices').value||scanning))
+ $('start').disabled=!mode||busy||preparing||(custom&&!prepared)||(real&&(!$('devices').value||scanning))
  $('stop').disabled=busy||!started
  $('kind').disabled=$('scan').disabled=busy||scanning
  $('devices').disabled=busy||scanning
  put('start',started?(real?'切换到所选设备':($('active').textContent.includes('内置虚拟')?'重新开始模拟':'切换到虚拟设备')):(real?'连接并采集':'开始模拟'))
  put('hint',(real?'本机程序可直接控制采集并读取原始脑电。'+(thirdParty()?'插入对应 USB 接收器，扫描只列出候选串口。拔插对比并核对板型后再连接。Ganglion 仅支持旧款串口接收器。':'仅支持全域 ESP32 八导。扫描后请核对设备标识，串口列表可能包含其他设备。'):'内置八导模拟信号，不反映你的睁闭眼或专注程度。')+(started?' 确认切换前当前来源继续运行。':''))
+ if(!mode)put('hint','请选择设备。虚拟设备可模拟或回放数据，真实设备可通过蓝牙或 USB 连接。选择后不会自动采集。')
+ $('quit').disabled=measuring()
+ if(measuring())for(const id of ['start','stop','kind','scan','devices','virtual','real'])$(id).disabled=true
+ renderOhms()
  put('stop',isClip?'停止回放':'停止采集')
  put('storage',isClip||custom?'仅本机访问 · 临时记录在退出时清理':'仅本机访问 · 不保存脑电文件')
  if(custom){
@@ -152,7 +222,13 @@ function controls(){
   put('hint',playback+' · 本机应用可自动读取。标签来自记录，并非识别结果。')
  }
 }
-function choose(k){mode=k;first=false;put('problem','');controls()}
+async function choose(k){
+ if(busy||preparing||playback)return
+ mode=k;first=false;busy=true;put('problem','');controls()
+ try{await api('/v1/selection',{source:k})}
+ catch{put('problem','无法同步设备选择，请检查 Runtime 是否仍在运行。')}
+ finally{busy=false;controls()}
+}
 $('virtual').onclick=()=>choose('virtual');$('real').onclick=()=>choose('real')
 $('devices').onchange=controls
 function resetOptions(t){$('devices').replaceChildren(new Option(t,''));controls()}
@@ -335,13 +411,28 @@ function update(s){
  playback=s.playback||'';isClip=!!s.wave?.level
  if(s.ws)put('ws',s.ws)
  if(started!==!!s.wave)put('feedback','')
- if(playback){mode='virtual';first=false}else if(first){const requested=new URLSearchParams(location.search).get('source');mode=s.wave?(s.source==='virtual'?'virtual':'real'):(['virtual','real'].includes(requested)?requested:(s.initial||'virtual'));first=false}
+ if(playback){mode='virtual';first=false}else if(first){const requested=new URLSearchParams(location.search).get('source');mode=s.wave?(s.source==='virtual'?'virtual':'real'):(['virtual','real'].includes(requested)?requested:(s.initial||''));first=false}
+ impAvailable=!!s.impedanceSupported
+ const previous=impedance
+ impedance=s.impedance||null
+ liveDevice=s.source==='sdk'?{session:s.session,label:s.label}:null
+ if(impedance?.state==='done'&&previous?.id!==impedance.id){
+  $('kind').value=impedance.label.startsWith('USB')?'serial':'ble'
+  $('devices').replaceChildren(new Option(impedance.label,impedance.id))
+  $('devices').value=impedance.id
+ }
+ if(impedance?.state==='error'&&previous?.state!=='error')$('devices').replaceChildren(new Option('请重新扫描',''))
  started=!!s.wave;controls()
  $('badge').classList.toggle('live',started)
  if(!started){
-  put('badge',playback?'未播放':'未采集');put('active',playback?'本地记录':'当前未连接设备');clear(!playback&&mode==='virtual'&&selection()!=='default'&&s.message==='请选择数据来源'?(prepared?'点击「开始回放」':'请先准备数据'):playback&&s.message==='请选择数据来源'?'点击「开始回放」':s.message==='请选择数据来源'?(mode==='virtual'?'已选虚拟设备，点击「开始模拟」查看波形':($('devices').value?'核对设备后点击「'+$('start').textContent+'」':'选择连接方式，点击「扫描设备」')):s.message);return
+  $('filterLabel').hidden=true
+  if(measuring()){
+   put('badge','阻抗检测中');put('active',impedance.label);clear('正在检测通道阻抗，脑电采集已停止');return
+  }
+  put('badge',playback?'未播放':'未采集');put('active',playback?'本地记录':'当前未连接设备');clear(!playback&&mode==='virtual'&&selection()!=='default'&&s.message==='请选择数据来源'?(prepared?'点击「开始回放」':'请先准备数据'):playback&&s.message==='请选择数据来源'?'点击「开始回放」':s.message==='请选择数据来源'?!mode?'请先在上方选择虚拟设备或真实设备':(mode==='virtual'?'已选虚拟设备，点击「开始模拟」查看波形':($('devices').value?'核对设备后点击「'+$('start').textContent+'」':'选择连接方式，点击「扫描设备」')):s.message);return
  }
  const v=s.wave
+ $('filterLabel').hidden=s.source!=='sdk'
  if(sdkLive!==(s.source==='sdk')){
   sdkLive=s.source==='sdk'
   $('filterLabel').hidden=!sdkLive
@@ -377,7 +468,7 @@ async function poll(){
    const s=await api('/scope?epoch='+epoch+'&after='+cursor)
    if(r===revision)update(s)
   }
- }catch(e){if(r===revision){started=false;clear('本机服务已断开');put('active','无连接');put('badge','已离线');controls()}}
+ }catch(e){if(r===revision){started=false;impedance=null;liveDevice=null;impAvailable=false;impKey='';clear('本机服务已断开');put('active','无连接');put('badge','已离线');controls()}}
  setTimeout(poll,started?100:350)
 }
 selectClip();draw();controls();poll()

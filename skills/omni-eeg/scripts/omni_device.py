@@ -61,3 +61,29 @@ def source(port,seconds,active=lambda: True):
                         batch=board.read(count,timeout=5)
             yield hz,channels,samples()
         finally:board.stop()
+
+
+def impedance_report(scan):
+    """Only surface SDK-accepted values, never turn missing channels into zero."""
+    if len(scan.values_kohm)!=8 or not 0<scan.mask<=255:
+        raise ValueError('无效的八导阻抗结果')
+    threshold=float(scan.open_threshold_kohm)
+    if not math.isfinite(threshold) or threshold<=0:
+        raise ValueError('阻抗阈值无效')
+    channels=[]
+    for i,value in enumerate(scan.values_kohm):
+        bit=1<<i
+        if not scan.mask&bit:
+            state='disabled'
+        elif scan.clipped_mask&bit:
+            state='clipped'
+        elif scan.open_mask&bit:
+            state='open'
+        elif value is None or not math.isfinite(value) or value<0:
+            state='invalid'
+        elif value>=threshold:
+            state='open'
+        else:
+            state='measured'
+        channels.append(dict(name=f'CH{i+1}',state=state,kohm=value if state=='measured' else None))
+    return dict(channels=channels,threshold=threshold)

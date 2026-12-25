@@ -113,6 +113,8 @@ class Sources:
     def __init__(self,initial=None,recording=None):
         self.recording=recording
         self.initial=initial
+        self.choice=None
+        self.runtime_root=None
         self.preparing=threading.Lock()
         self.prepared=None
         self.lock=threading.Lock()
@@ -122,6 +124,7 @@ class Sources:
         self.message='请选择数据来源'
         self.label=''
         self.closed=False
+        self.imp=self.imp_worker=None
 
     def prepare(self,data,upload=None):
         import tempfile
@@ -166,7 +169,9 @@ class Sources:
         if kind not in ('ble','serial',*runtime_sources.BOARDS) or not self.scanning.acquire(False):
             raise ValueError('已有扫描任务或连接方式错误')
         try:
-            self.candidates={}
+            with self.lock:
+                self.imp=None
+                self.candidates={}
             if kind in runtime_sources.BOARDS:
                 pairs=runtime_sources.serial_candidates(kind)
                 self.candidates={secrets.token_urlsafe(12):(ep,'BrainFlow · '+kind+' · '+label,time.monotonic(),kind)
@@ -198,9 +203,84 @@ class Sources:
         finally:
             self.scanning.release()
 
+    def impedance(self,data):
+        """Reserve this device until the SDK has finished restoring the frontend."""
+        if self.recording or data.get('confirm') is not True:
+            raise ValueError('请确认对全域八导设备进行阻抗检测')
+        from omni_device import board_api
+        try:
+            board=board_api()
+            if not callable(getattr(board,'scan_impedance_esp32',None)):
+                raise ImportError()
+        except Exception as exc:
+            raise ValueError('请使用支持 scan_impedance_esp32 的全域 SDK（例如 0.3.6）') from exc
+        with self.lock:
+            if self.closed or not self.scanning.acquire(False):
+                raise ValueError('设备正忙，请稍后再试')
+            try:
+                rt=self.runtime
+                if rt and rt.valid():
+                    if (rt.stream.source!='sdk' or not rt.port or
+                            data.get('session')!=rt.stream.session):
+                        raise ValueError('当前采集源已变更，请重新核对设备')
+                    port,label=rt.port,self.label
+                else:
+                    key=data.get('id')
+                    item=self.candidates.get(key) if isinstance(key,str) else None
+                    if data.get('session') or not item or len(item)!=3 or time.monotonic()-item[2]>120:
+                        raise ValueError('请重新扫描并选择全域八导设备')
+                    port,label,_=item
+                job=dict(state='running',label=label,progress=0,started=time.time())
+                thread=threading.Thread(target=self._measure,args=(board,port,job),daemon=False)
+                thread.start()
+                self.imp=job
+                self.imp_worker=thread
+                return dict(job)
+            except Exception:
+                self.scanning.release()
+                raise
+
+    def _measure(self,board,port,job):
+        from runtime_transport import exclusive,ROOT
+        from omni_device import impedance_report
+        def tick(*args):
+            with self.lock:
+                job['progress']+=1
+        try:
+            with self.lock:
+                self._stop()
+                self.message='正在检测阻抗，采集已停止'
+            uri='serial://'+port if port.startswith('/dev/') or port.upper().startswith('COM') else port
+            with exclusive(self.runtime_root or ROOT):
+                with board.connect(uri,timeout=20) as device:
+                    report=impedance_report(device.scan_impedance_esp32(on_channel=tick))
+            with self.lock:
+                key=secrets.token_urlsafe(12)
+                self.candidates={key:(port,job['label'],time.monotonic())}
+                job.update(state='done',id=key,finished=time.time(),**report)
+                self.message='阻抗检测完成。请核对设备后点击「连接并采集」。'
+        except Exception as exc:
+            if isinstance(exc,BlockingIOError):
+                reason='设备被其他 Runtime 占用，请释放后重试。'
+            elif type(exc).__name__ in ('ConfigurationError','InvalidStateError'):
+                reason='当前设备或前端配置不支持扫描，请核对固件和已启用通道。'
+            elif isinstance(exc,TimeoutError) or type(exc).__name__=='DeviceTimeoutError':
+                reason='检测超时，请确认设备已退出阻抗模式，再重新扫描。'
+            else:
+                reason='检测未完成，请检查连接、固件和 SDK，确认设备已退出阻抗模式后重新扫描。'
+            with self.lock:
+                self.candidates={}
+                job.update(state='error',error=reason)
+                self.message=reason
+        finally:
+            self.scanning.release()
+
     def _serve(self,rt):
         try:
-            serve(rt)
+            if self.runtime_root:
+                serve(rt,root=self.runtime_root)
+            else:
+                serve(rt)
             rec=rt.monitor.recording
             self.message='本次采集已结束'
             if rec:
@@ -232,6 +312,8 @@ class Sources:
         try:
             if self.closed:
                 raise ValueError('页面已关闭')
+            if self.imp and self.imp['state']=='running':
+                raise ValueError('正在检测阻抗，请等设备恢复后再操作')
             mode=data.get('mode')
             if mode=='stop':
                 self._stop()
@@ -256,6 +338,7 @@ class Sources:
                         raise ValueError('串口已移除，请重新扫描')
             elif mode!='virtual':
                 raise ValueError('需要选择来源')
+            self.imp=None
             self._stop()
             rt=Runtime(port=port,seconds=None,board=board)
             rt.started=time.monotonic()
@@ -275,10 +358,12 @@ class Sources:
         if not self.lock.acquire(False):
             return dict(message='正在释放原设备…')
         try:
+            if self.imp:
+                return dict(message=self.message,initial='real',impedance=dict(self.imp))
             rt=self.runtime
             if not rt or not rt.valid():
-                return dict(message=self.message,initial=self.initial)
-            return dict(label=self.label,wave=rt.monitor.read(epoch,after),
+                return dict(message=self.message,initial=self.choice or self.initial)
+            return dict(label=self.label,session=rt.stream.session,wave=rt.monitor.read(epoch,after),
                         source=rt.stream.source,elapsed=int(time.monotonic()-rt.started),
                         reason=rt.stream.latest['reason'])
         finally:
@@ -300,6 +385,10 @@ class Sources:
     def close(self):
         with self.lock:
             self.closed=True
+            worker=self.imp_worker
+        if worker and worker.is_alive():
+            worker.join()
+        with self.lock:
             self._stop()
             if self.prepared:
                 self.prepared[1].storage.cleanup()
@@ -344,7 +433,10 @@ class Page(BaseHTTPRequestHandler):
         try:
             after=int(args.get('after',['0'])[0])
             if url.path=='/v1/info':
-                return self.reply(dict(protocol='omni.local.v2'))
+                src=self.server.sources
+                rt=src.runtime
+                return self.reply(dict(protocol='omni.local.v2',playback=bool(src.recording),
+                                       selected=src.choice,active=rt.stream.source if rt and rt.valid() else None))
             if url.path=='/v1/eeg':
                 return self.reply(self.server.sources.samples(epoch,after))
             if url.path!='/scope':
@@ -353,6 +445,7 @@ class Page(BaseHTTPRequestHandler):
             if self.server.sources.recording:
                 body['playback']=self.server.sources.recording.title
             body['ws']=self.server.ws
+            body['impedanceSupported']=not self.server.sources.recording
             self.reply(body)
         except PermissionError:
             self.reply(dict(error="当前未采集"),409)
@@ -387,6 +480,12 @@ class Page(BaseHTTPRequestHandler):
             data=json.loads(self.rfile.read(size))
             if not isinstance(data,dict):
                 return self.reply({},400)
+            if self.path=='/v1/selection':
+                src=self.server.sources
+                if src.recording or data.get('source') not in ('real','virtual'):
+                    raise ValueError('请选择虚拟设备或真实设备')
+                src.choice=data['source']
+                return self.reply(dict(selected=src.choice))
             if self.path=='/v1/settings':
                 source=data.get('source')
                 if source not in (None,'virtual','real'):
@@ -396,10 +495,16 @@ class Page(BaseHTTPRequestHandler):
                     return self.reply({},503)
                 return self.reply({})
             if self.path=='/quit':
+                with self.server.sources.lock:
+                    if self.server.sources.imp and self.server.sources.imp['state']=='running':
+                        raise ValueError('正在检测阻抗，请等设备恢复再退出')
+                    self.server.sources.closed=True
                 threading.Thread(target=self.server.shutdown,daemon=True).start()
                 return self.reply({})
             if self.path=='/prepare':
                 result=self.server.sources.prepare(data)
+            elif self.path=='/impedance':
+                result=self.server.sources.impedance(data)
             elif self.path=='/scan':
                 result=self.server.sources.scan(data.get('kind'))
             elif self.path=='/source':
@@ -461,7 +566,8 @@ def open_view(initial=None,*,auto_open=True,recording=None):
     if os.environ.get('OMNI_CLIENT_FILE'):
         raise ValueError('只读客户端不能控制设备')
     sources=Sources(initial,recording)
-    with ThreadingHTTPServer((HOST,0),Page) as server, raw_socket(sources) as ws, publish(server.server_port,ws):
+    with ThreadingHTTPServer((HOST,0),Page) as server, raw_socket(sources) as ws, publish(server.server_port,ws) as root:
+        sources.runtime_root=root
         server.ws=ws
         server.sources=sources
         server.host=f'{HOST}:{server.server_port}'

@@ -8,6 +8,10 @@
 - 2 或其他异常先说明具体错误并协助修复。网络失败可使用 python.org 对应版本的 python-3.13.17-embed-amd64.zip 放在脚本旁，校验失败停止。非 x64 或脚本被策略阻止时，按系统架构引导使用 Python 官网安装器，不绕过策略。拒绝时不安装。仅在用户主动选择、明确拒绝安装或确实无法安装后，可提供纯浏览器交互预览，说明不能据此验证 Runtime、外部读取或真机采集。
 - macOS 缺 Python 时同样先提供官方安装引导并等同意。其余可选依赖按下方能力计划处理。
 
+### 第 03 步 · 在 Runtime 选择设备
+
+助手在用户电脑上从安装目录运行，macOS 用 `python3 -IB -X utf8 "<技能目录>/scripts/brain" runtime view --link`，Windows 完成上方检查后用 `& $python -IB -X utf8 "$scripts\brain" runtime view --link`。命令会验证并返回本机地址，不弹浏览器。把 link 作为 Markdown 链接发给用户。页面选择无需 SDK，不自动扫描、连接或采集。用户确认后将 --link 换为 --status 核对。服务已退出就重新获取链接，不能复用过期端口。
+
 ### 第 04–07 步 · 端侧实时应用
 
 第三方硬件先核对 [BrainFlow 型号与连接要求](https://brainflow.readthedocs.io/en/stable/SupportedBoards.html)。桌面 Runtime 支持试接 Cyton、Cyton + Daisy 和 Ganglion 旧款串口接收器。仅 Cyton 跑过串口协议模拟，三者均待实物验证。原生 BLE、Muse、手机及独立安装包暂不在本次覆盖范围。
@@ -91,7 +95,7 @@
 | 仅打开 OpenBCI GUI 看录制 | viewer | OpenBCI GUI |
 | OpenBCI GUI 与 CLI 实时桥接 | stream | 项目 Python、BrainFlow、OpenBCI GUI |
 
-- ready：一句话说明本次所需条件已就绪。无需安装就不询问。用户要求真机但尚未指定品牌时，先问设备型号以免装错。尚未提供全域设备直接实时转发到 OpenBCI GUI 的能力，要明确说明，不能靠安装解决。
+- ready：一句话说明本次所需条件已就绪。无需安装就不询问。第 04 步已在页面选择真机但尚未指定品牌且无法识别时，先问设备型号以免装错。尚未提供全域设备直接实时转发到 OpenBCI GUI 的能力，要明确说明，不能靠安装解决。
 - awaiting_consent：只列 actions 中缺少的组件、用途、来源、位置、是否联网，合成一次明确询问。示例「连接你的全域设备还缺 OmniBCI SDK。我可以从官方发布页下载，装在本项目的独立环境，不上传脑电数据。现在安装吗？」给出安装、暂不安装、可行时先用模拟三个选项。不要要求用户复制 ID 或命令。
 - 等用户针对当前计划明确同意，才在同一项目用相同参数调用 `./brain env apply --need omni --approved-plan 返回的plan_id`。不能把提出创意、沉默或其他任务的许可当作同意。拒绝后不安装、不反复询问。只同意部分时仅执行已获授权的子集。未授权真实采集或广播时不执行这些操作。禁止用旧版 env setup 或安装脚本绕过对话确认。
 - 完成后复核返回值和各组件检查。缺少同意或范围改变会退出 3，重新检查并只为新增或变更的安装征求同意。安装失败退出 2，保留成功项，说明具体阻塞，不能宣称完成。blocked 时说明无法自动继续的原因。相同范围已明确同意且仍在本次任务中时无需反复确认。需降级为模拟时应尊重原目标。

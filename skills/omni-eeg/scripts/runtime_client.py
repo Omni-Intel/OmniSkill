@@ -100,11 +100,23 @@ def _identity(name,installation):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
+def desktop_service():
+    """Prefer a current desktop instance alongside a still-running legacy app."""
+    from pathlib import Path
+    base=Path.home()/'.quanyu-eeg'
+    for folder in ('links-v2','links'):
+        try:
+            return json.loads((base/folder/'service.json').read_text())
+        except FileNotFoundError:
+            if folder=='links':
+                raise
+
+
 def _discover(name,ident,app_id=None,installation=None):
     import hmac
     import secrets
     from pathlib import Path
-    service=json.loads((Path.home()/'.quanyu-eeg/links/service.json').read_text())
+    service=desktop_service()
     port=int(service['port'])
     if not 0<port<=65535:
         raise ValueError('无效端口')

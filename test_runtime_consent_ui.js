@@ -18,22 +18,29 @@ function fixture(){
 }
 async function desktop(){
   const {get,document}=fixture()
-  const calls=[]
+  const calls=[],choices=[]
   let accepted=false
   const ctx={document,window:{},location:{search:'?app=fish',hash:'#fixture'},URLSearchParams,
     Option:class{constructor(text,value){Object.assign(this,{text,value})}},
     confirm:text=>{assert.match(text,/所有本机应用/);return accepted},
     AbortSignal,fetch:async(path,request)=>{
+      if(path==="/v1/selection"){choices.push(JSON.parse(request.body).source);return {ok:true,json:async()=>({})}}
       calls.push(JSON.parse(request.body));return {ok:true,json:async()=>({})}
     }}
   const script=read('runtime_view.html').split('<script>')[1].split('</script>')[0]
   vm.runInNewContext(script.replace('draw();controls();poll()','draw();controls()'),ctx)
   const apps=['other','fish'].map((id,i)=>({id,name:i?'小鱼':'其他',status:'pending'}))
-  ctx.update({apps,initial:'virtual'})
+  ctx.update({apps,message:'请选择数据来源'})
+  assert.ok(get('selectrow').hidden && get('virtualBox').hidden)
+  await get('virtual').onclick()
+  assert.deepEqual(choices,['virtual'])
+  assert.equal(calls.length,0)
+  assert.ok(!get('virtualBox').hidden && !get('selectrow').hidden)
   assert.ok(!script.includes('/decision'))
   await get('start').onclick()
   assert.equal(calls[0].app,undefined)
-  get('real').onclick()
+  await get('real').onclick()
+  assert.deepEqual(choices,['virtual','real'])
   get('devices').value='fixture'
   get('devices').selectedOptions=[{text:'fixture'}]
   get('devices').onchange()
@@ -46,6 +53,28 @@ async function desktop(){
   assert.equal(calls[1].app,undefined)
   assert.equal(calls[1].confirm,true)
   assert.equal(calls[1].id,'fixture')
+  ctx.update({impedanceSupported:true})
+  assert.equal(get('ohms').hidden,false)
+  assert.equal(get('contacts').children.length,8)
+  ctx.confirm=()=>false
+  await get('measure').onclick()
+  assert.equal(calls.length,2)
+  ctx.confirm=()=>true
+  await get('measure').onclick()
+  assert.deepEqual(calls[2],{id:'fixture',confirm:true})
+  ctx.update({impedanceSupported:true,impedance:{state:'running',label:'mock',progress:2}})
+  for(const id of ['measure','start','scan','quit'])assert.equal(get(id).disabled,true)
+  const channels=Array.from({length:8},(_,k)=>k===5?{state:'clipped'}:{state:'measured',kohm:12.5})
+  ctx.update({impedanceSupported:true,impedance:{state:'done',channels,threshold:300,label:'mock',finished:200,id:'new'}})
+  assert.equal(get('contacts').children[5].children[0].textContent,'饱和')
+  assert.match(get('contacts').children[0].children[0].textContent,/12.5 kΩ/)
+  assert.equal(get('devices').value,'new')
+  assert.equal(get('start').disabled,false)
+  get('kind').value='cyton'
+  get('kind').onchange()
+  assert.equal(get('ohms').hidden,true)
+  get('virtual').onclick()
+  assert.equal(get('ohms').hidden,true)
 }
 function mobile(){
   const storage=new Map()
