@@ -5,55 +5,152 @@
 .api{margin:16px 0}.endpoint{display:flex;align-items:center;gap:14px;margin:10px 0;background:#f2f6fa;padding:6px 10px;border-radius:9px;flex-wrap:wrap}.endpoint strong{width:96px;color:#376076}.endpoint code{flex:1;min-width:170px;color:#115d54;overflow-wrap:anywhere}.endpoint button{min-height:30px;padding:4px 10px}#feedback{color:#106f64}summary{cursor:pointer;color:#12695d;margin-top:10px}pre{overflow:auto;padding:14px;background:#102436;color:#e5f3ff;border-radius:10px}
 #actions{flex-wrap:nowrap;gap:10px}#devices{min-width:0;max-width:min(100%,510px)}#selectrow{align-items:center}
 @media(max-width:760px){#devices{flex:1 1 100%;width:100%}#actions{width:100%}#actions button{flex:1}}
+#virtualBox{border-top:1px solid #e7eef2;margin-top:14px;padding-top:14px}
+#originInfo{flex:1;min-width:240px;color:#47607a;font-size:13px}
+#originInfo a{color:#106f64;text-underline-offset:3px}
+#virtualSource{font-weight:600;min-width:220px}
+#editClip{margin-top:12px;background:#f3f8f8;border:1px solid #d8e8e6;border-radius:10px;padding:12px}
+#request{flex:1;min-width:200px}#prepare{background:white;border-color:#83b5b0;color:#106f64}
+#prepared{font-size:13px;color:#126659;overflow-wrap:anywhere}
+#prepared:not(:empty){margin-top:8px}
+#files{padding:5px;flex:1}
+#files::file-selector-button{border:none;background:#e3efee;padding:6px 10px;border-radius:6px;color:#085650;margin-right:10px}
+#virtualBox label{font-size:13px;font-weight:600}
+#virtualBox select:focus,#request:focus{outline:2px solid #329984;outline-offset:1px}
+#selectrow{justify-content:flex-start}
+@media(max-width:640px){#virtualSource,#request,#prepare,#files{width:100%;flex-basis:100%}}
+#quality:not(:empty){margin:10px 0;color:#904511;background:#fff5e5;padding:8px 12px;border-radius:8px;font-size:13px}
 </style>
 <main>
-<header><div class="row"><svg width="35" height="35" viewBox="0 0 28 28"><path d="M1 14H6L10 5L15 23L20 9L23 14H27" fill="none" stroke="white" stroke-linejoin="round" stroke-width="2.5"/></svg><strong>Omni Runtime</strong></div><div class="row"><small>仅本机访问 · 不保存脑电文件</small><span id="badge">未采集</span><button id="quit">退出 Runtime</button></div></header>
+<header><div class="row"><svg width="35" height="35" viewBox="0 0 28 28"><path d="M1 14H6L10 5L15 23L20 9L23 14H27" fill="none" stroke="white" stroke-linejoin="round" stroke-width="2.5"/></svg><strong>Omni Runtime</strong></div><div class="row"><small id="storage">仅本机访问 · 不保存脑电文件</small><span id="badge">未采集</span><button id="quit">退出 Runtime</button></div></header>
 <aside><div class="bar"><h2>数据来源</h2><small id="active">当前未连接设备</small></div>
 <div class="controls"><nav><button id="virtual">虚拟设备</button><button id="real">真实设备</button></nav>
 </div>
+<div id="virtualBox">
+<div class="row"><label for="virtualSource">虚拟数据源</label>
+<select id="virtualSource">
+<option value="default">内置八导 · 连续模拟</option>
+<optgroup label="我的数据">
+<option value="local">导入已生成的记录</option>
+<option value="L1">自定义 · 状态标签 L1</option>
+<option value="L2">自定义 · 合成波形 L2</option>
+</optgroup>
+<optgroup label="开放许可 · 真实脑电回放 L3">
+<option value="MUSMET">MUSMET · 8 通道</option>
+<option value="GamER">GamER · 1 通道</option>
+</optgroup></select>
+<div id="originInfo"></div></div>
+<div id="editClip" hidden><div class="row">
+<label id="requestLabel" for="request">回放计划</label>
+<input id="request" maxlength="350" autocomplete="off" aria-label="通道、采样率和情绪时长">
+<input id="files" aria-label="选择 manifest.json 和 eeg.csv" type="file" accept=".csv,.json" multiple hidden>
+<button id="prepare">准备数据</button></div>
+<p id="prepared" role="status"></p></div></div>
 <div id="selectrow" class="row"><select id="kind" aria-label="连接方式"><option value="ble">全域 · 蓝牙 BLE</option><option value="serial">全域 · USB 串口</option><option value="cyton">BrainFlow · Cyton</option><option value="daisy">BrainFlow · Cyton + Daisy</option><option value="ganglion">BrainFlow · Ganglion 串口接收器</option></select><button id="scan">扫描设备</button>
 <select id="devices" aria-label="选择真实设备"><option value="">请先扫描</option></select>
 <div class="row" id="actions"><button id="start">开始模拟</button><button id="stop" disabled>停止采集</button></div></div>
 <p id="hint" class="muted"></p><p id="problem" role="alert"></p></aside>
 <section><div class="bar"><div class="row"><h1>实时波形</h1><small id="meta"></small></div>
-<div class="row"><label>时间 <select id="span"><option value="2">2 秒</option><option value="5" selected>5 秒</option></select></label>
-<label>量程 <select id="gain"><option value="50">±50 μV</option><option value="100" selected>±100 μV</option><option value="250">±250 μV</option><option value="500">±500 μV</option></select></label></div></div>
-<div class="plot"><canvas id="waves" aria-label="各通道脑电波形"></canvas><div id="empty"><span id="emptytext">选择数据来源后开始采集</span></div></div>
-<div class="bar"><span id="status">等待数据</span><small>显示减去各通道均值 · 不改变分析输入</small></div></section>
-<aside class="api"><div class="bar"><h2>开发者接口 · 原始脑电</h2><div class="row"><button id="key" disabled>复制只读令牌</button><button id="rotate" disabled>重置令牌</button></div></div>
+<div class="row"><label>时间 <select id="span"><option value="2">2 秒</option><option value="5" selected>5 秒</option><option id="longSpan" value="10" hidden>10 秒</option></select></label>
+<label id="filterLabel" hidden>显示 <select id="filter"><option value="gui">全域 GUI · 1–50 Hz + 陷波</option><option value="raw">原始 · 去直流</option></select></label>
+<label>量程 <select id="gain"><option value="0">自动 · 分通道</option><option value="50">±50 μV</option><option value="100" selected>±100 μV</option><option value="200">±200 μV</option><option value="250">±250 μV</option><option value="500">±500 μV</option></select></label></div></div>
+<div id="quality"></div><div class="plot"><canvas id="waves" aria-label="各通道脑电波形"></canvas><div id="empty"><span id="emptytext">选择数据来源后开始采集</span></div></div>
+<div class="bar"><span id="status">等待数据</span><small id="displayNote">显示减去各通道均值 · 不改变分析输入</small></div></section>
+<aside class="api"><div class="bar"><h2>开发者接口 · 原始脑电</h2><small>本机直连 · 无需令牌</small></div>
 <div class="endpoint"><strong>WebSocket</strong><code id="ws">等待服务</code><button id="copyws">复制地址</button></div>
 <div class="endpoint"><strong>HTTP GET</strong><code id="http"></code><button id="copyhttp">复制地址</button></div>
 <p id="feedback" role="status"></p>
-<small>Skill 应用会自动发现 Runtime，模拟和真机均自动接入。手动调试时，在请求头中添加 <code>Authorization: Bearer &lt;只读令牌&gt;</code>。停止、切换来源或重置后，手动令牌失效，不影响自动接入的应用。</small>
+<small>使用本机应用或脚本直接连接以上地址。能连接本机端口的程序可读取原始脑电、启动或停止采集、切换设备和退出服务。限制外部网页访问。使用后请退出 Runtime。</small>
 <details><summary>如何读取数据 · Python 示例</summary>
 <p>WebSocket 持续推送，HTTP 返回最近 5 秒内的样本。每行是一个采样点，列顺序见 names，单位为微伏，hz 为采样率。stale 为真时暂停使用数据。epoch 变化或 gap 为真时清空旧缓存。限本机应用后端调用。</p>
 <pre id="example"></pre><button id="copycode">复制示例</button></details></aside>
-<footer>采集持续到手动停止或设备连接失败。关闭网页不会停止采集，请先点「停止采集」。请用页面的退出按钮关闭服务。Runtime 只在内存中保留最近 5 秒波形，接入的应用可自行处理收到的数据。</footer>
+<footer>采集持续到手动停止或设备连接失败。关闭网页不会停止采集，请先点「停止采集」。请用页面的退出按钮关闭服务。服务端缓冲 5 秒，真机页面最多显示 10 秒。页面准备的记录临时存放在本机，正常退出时清理，接入的应用可自行处理收到的数据。</footer>
 </main>
 <script>
 const $=id=>document.getElementById(id), put=(id,t)=>$(id).textContent=t
-const token=location.hash.slice(1)
-let mode='virtual',busy=false,scanning=false,started=false,first=true,epoch='',cursor=0,rows=[],hz=0,names=[],revision=0
+let playback='',segment=-1,mode='virtual',busy=false,scanning=false,started=false,first=true,epoch='',cursor=0,rows=[],hz=0,names=[],revision=0
 $('quit').onclick=async()=>{
  if(confirm('退出将停止采集，并断开所有应用。确认退出？')){
   await api('/quit',{})
   $('quit').disabled=true;alert('Runtime 已退出。可以关闭此页面，之后可从应用「设置」再次打开。')
  }
 }
+let prepared=null,preparing=false,isClip=false
+const presets={
+ default:['8 通道 · 250 Hz，持续生成至手动停止。',''],
+ local:['在同一目录中同时选中 manifest.json 与 eeg.csv。文件仅传给本机 Runtime。',''],
+ L1:['脚本控制标签，背景波形独立。适合测试界面与交互。','8通道 250Hz 平静5秒 开心5秒 难过5秒'],
+ L2:['按设定改变 10 和 20 Hz 振幅，用于测试信号处理。','8通道 250Hz 放松5秒 开心5秒 紧张5秒'],
+ MUSMET:['演奏表达条件 · 250 Hz · 开心、难过、放松、愤怒','8通道 250Hz 开心5秒 难过5秒 放松5秒 愤怒5秒','18642655','R. Ortner & Guger Technologies'],
+ GamER:['心理学家结合自评和录像标注 · 400 Hz · 开心 ≤12 秒、愤怒 ≤16 秒、难过 ≤17 秒','1通道 400Hz 开心5秒 愤怒5秒 难过5秒','8191877','A. Papadopoulos 等']
+}
+const selection=()=>$('virtualSource').value||'default'
+function resetClip(){
+ prepared=null;put('prepared','');put('problem','');controls()
+}
+function selectClip(){
+ const k=selection(),[info,example,record,authors]=presets[k]
+ put('originInfo',info)
+ if(record)$('originInfo').innerHTML=info+'<br><a href="https://zenodo.org/records/'+record+'" target="_blank" rel="noreferrer">'+authors+'</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>'
+ $('editClip').hidden=k==='default'
+ $('requestLabel').hidden=$('request').hidden=k==='local'
+ $('files').hidden=k!=='local'
+ $('request').value=example
+ put('prepare',record?'下载并准备':k==='local'?'校验记录':'生成数据')
+ resetClip()
+}
+$('virtualSource').onchange=selectClip
+$('request').oninput=$('files').onchange=resetClip
+$('prepare').onclick=async()=>{
+ if(preparing)return
+ const k=selection(),pub=!!presets[k][2]
+ if(pub&&!confirm('将从 Zenodo 下载 '+k+' 公开数据的相关文件并在本机准备临时记录。'+(k==='GamER'?'下载约 9.5 MB，仅读取脑电列用于回放。':'每种条件约 0.6–1.1 MB，不下载音视频。')+'　准备完成后再点开始回放。'))return
+ preparing=true;prepared=null;controls();put('problem','');put('prepared',pub?'正在下载并校验，当前数据流不受影响…':'正在准备本机数据…')
+ try{
+  let res
+  if(k==='local'){
+   const files=Array.from($('files').files),meta=files.find(f=>f.name==='manifest.json'),eeg=files.find(f=>f.name==='eeg.csv')
+   if(!meta||!eeg||files.length!==2)throw Error('请同时选择一份 manifest.json 和一份 eeg.csv')
+   if(meta.size+eeg.size>512*1024*1024)throw Error('文件合计不能超过 512 MB')
+   const response=await fetch('/import-recording',{method:'POST',headers:{'X-Manifest-Size':String(meta.size)},body:new Blob([meta,eeg])})
+   res=await response.json()
+   if(!response.ok)throw Error(res.error||'记录导入失败')
+  }else res=await api('/prepare',{source:k,text:$('request').value,download:pub})
+  prepared=res.key
+  put('prepared',res.title+' · '+res.channels+' 通道 · '+res.hz+' Hz　'+res.segments.map(x=>x.label+' '+x.seconds+'s'+(x.repeat?' (循环)':'')).join(' → '))
+ }catch(e){put('prepared','');put('problem',e.message)}
+ finally{preparing=false;controls()}
+}
 function thirdParty(){return ['cyton','daisy','ganglion'].includes($('kind').value)}
 function controls(){
- const real=mode==='real'
+ const real=mode==='real'&&!playback
  for(const k of ['virtual','real']){
   $(k).classList.toggle('on',mode===k);$(k).setAttribute('aria-pressed',String(mode===k))
-  $(k).disabled=busy
+  $(k).disabled=busy||preparing
  }
+ $('virtualBox').hidden=real||!!playback
+ for(const id of ['virtualSource','request','files','prepare'])$(id).disabled=busy||preparing
+ const custom=!real&&!playback&&selection()!=='default'
  for(const id of ['kind','scan','devices'])$(id).hidden=!real
- $('start').disabled=busy||(real&&(!$('devices').value||scanning))
- $('key').disabled=$('rotate').disabled=$('stop').disabled=busy||!started
+ $('start').disabled=busy||preparing||(custom&&!prepared)||(real&&(!$('devices').value||scanning))
+ $('stop').disabled=busy||!started
  $('kind').disabled=$('scan').disabled=busy||scanning
  $('devices').disabled=busy||scanning
  put('start',started?(real?'切换到所选设备':($('active').textContent.includes('内置虚拟')?'重新开始模拟':'切换到虚拟设备')):(real?'连接并采集':'开始模拟'))
- put('hint',(real?'采集时同一系统账户的所有本机应用均可读取原始脑电。'+(thirdParty()?'插入对应 USB 接收器，扫描只列出候选串口。拔插对比并核对板型后再连接。Ganglion 仅支持旧款串口接收器。':'仅支持全域 ESP32 八导。扫描后请核对设备标识，串口列表可能包含其他设备。'):'内置八导模拟信号，不反映你的睁闭眼或专注程度。')+(started?' 确认切换前当前来源继续运行。':''))
+ put('hint',(real?'本机程序可直接控制采集并读取原始脑电。'+(thirdParty()?'插入对应 USB 接收器，扫描只列出候选串口。拔插对比并核对板型后再连接。Ganglion 仅支持旧款串口接收器。':'仅支持全域 ESP32 八导。扫描后请核对设备标识，串口列表可能包含其他设备。'):'内置八导模拟信号，不反映你的睁闭眼或专注程度。')+(started?' 确认切换前当前来源继续运行。':''))
+ put('stop',isClip?'停止回放':'停止采集')
+ put('storage',isClip||custom?'仅本机访问 · 临时记录在退出时清理':'仅本机访问 · 不保存脑电文件')
+ if(custom){
+  put('start',started?'切换并回放':'开始回放')
+  put('hint','先准备并核对计划，再开始回放。标注不代表模型判断。本机应用可自动读取。')
+ }
+ if(playback){
+  $('real').hidden=$('virtual').hidden=true
+  put('storage','本机文件回放 · 不连接设备')
+  put('stop','停止回放')
+  put('start',started?'从头回放':'开始回放')
+  put('hint',playback+' · 本机应用可自动读取。标签来自记录，并非识别结果。')
+ }
 }
 function choose(k){mode=k;first=false;put('problem','');controls()}
 $('virtual').onclick=()=>choose('virtual');$('real').onclick=()=>choose('real')
@@ -61,9 +158,9 @@ $('devices').onchange=controls
 function resetOptions(t){$('devices').replaceChildren(new Option(t,''));controls()}
 $('kind').onchange=()=>resetOptions('请先扫描')
 async function api(path,data){
- const res=await fetch(path,{method:data?'POST':'GET',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(data?55000:2000)})
+ const res=await fetch(path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(path==='/prepare'?480000:data?55000:2000)})
  const json=await res.json()
- if(!res.ok)throw Error(json.error||'页面授权失效，请用启动时的完整链接打开')
+ if(!res.ok)throw Error(json.error||'请求失败，请检查 Runtime 版本和本机地址')
  return json
 }
 $('scan').onclick=async()=>{
@@ -76,32 +173,33 @@ $('scan').onclick=async()=>{
  finally{scanning=false;put('scan','重新扫描');controls()}
 }
 function clear(msg){
- rows=[];epoch='';cursor=0;hz=0;names=[];put('status',msg);put('meta','')
+ rows=[];channels=[];displayRows=[];axes=[];put('quality','');epoch='';cursor=0;hz=0;names=[];put('status',msg);put('meta','')
  $('empty').hidden=false;put('emptytext',msg);draw()
 }
 async function change(stop){
  const id=$('devices').value
+ const custom=mode==='virtual'&&!playback&&selection()!=='default'
  if(!stop){
-  if(mode==='real'&&!confirm('确认连接并持续采集，直到手动停止？\n'+$('devices').selectedOptions[0].text+'\n不保存脑电文件。当前系统账户下的所有本机应用都能读取原始脑电，包括以前拒绝过的应用。停止采集即停止共享。'+(thirdParty()?'请确认串口属于该设备。断流后请手动重连。':'通信异常时最多重试原端点两次。')+(started?'\n将停止当前来源并清空旧波形。':'')))return
+  if(custom&&!prepared)return
+  if(mode==='virtual'&&started&&!confirm('将停止当前来源并清空旧波形，确认切换？'))return
+  if(mode==='real'&&!confirm('确认连接并持续采集，直到手动停止？\n'+$('devices').selectedOptions[0].text+'\n不保存脑电文件。所有本机应用只要能连接端口就可读取原始脑电，也可直接控制采集。停止采集会停流，退出 Runtime 才会关闭接口。'+(thirdParty()?'请确认串口属于该设备。断流后请手动重连。':'通信异常时最多重试原端点两次。')+(started?'\n将停止当前来源并清空旧波形。':'')))return
  }
  revision++;busy=true;controls();clear(stop?'正在停止…':'正在切换来源…');put('problem','')
- try{await api('/source',stop?{mode:'stop'}:{mode,id,confirm:mode==='real'})}
+ try{await api('/source',stop?{mode:'stop'}:custom?{mode,prepared}:{mode,id,confirm:mode==='real'})}
  catch(e){put('problem',e.message)}
  finally{busy=false;controls()}
 }
 put('http',location.origin+'/v1/eeg')
-put('example',`# Python 3，自动发现本机 Runtime。停止采集或退出时结束。
+put('example',`# Python 3，连接当前 Runtime。停止采集或退出时结束。
 import http.client, json, time, urllib.parse
-from pathlib import Path
-service = json.loads((Path.home()/".quanyu-eeg/links/service.json").read_text())
-headers = {"Authorization": "Bearer " + service["read_token"]}
+port = ${Number(location.port)}
 query = {}
 while True:
-    conn = http.client.HTTPConnection("127.0.0.1", int(service["port"]), timeout=3)
+    conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
     try:
-        conn.request("GET", "/v1/eeg?" + urllib.parse.urlencode(query), headers=headers)
+        conn.request("GET", "/v1/eeg?" + urllib.parse.urlencode(query))
         res = conn.getresponse()
-        if res.status == 403:
+        if res.status == 409:
             break
         if res.status != 200:
             raise ConnectionError(res.status)
@@ -117,69 +215,160 @@ async function copy(value,label){
  catch{put('feedback','浏览器未允许复制，请检查剪贴板权限')}
 }
 for(const [btn,id] of [['copyws','ws'],['copyhttp','http'],['copycode','example']])$(btn).onclick=()=>copy($(id).textContent,id==='example'?'示例':'地址')
-$('key').onclick=async()=>{
- try{
-  if(window.ClipboardItem && navigator.clipboard?.write){
-   const secret=api('/access',{}).then(d=>new Blob([d.token],{type:'text/plain'}))
-   await navigator.clipboard.write([new ClipboardItem({'text/plain':secret})])
-   put('feedback','只读令牌已复制')
-  }else{const data=await api('/access',{});await copy(data.token,'只读令牌')}
- }
- catch(e){put('feedback',e.message)}
-}
-$('rotate').onclick=async()=>{
- if(!confirm('仅手动调试令牌会失效。自动接入的应用继续读取。'))return
- try{await api('/access',{rotate:true});put('feedback','旧令牌已失效，请复制新令牌')}
- catch(e){put('feedback',e.message)}
-}
 $('start').onclick=()=>change(false);$('stop').onclick=()=>change(true)
+let sdkLive=false,channels=[],displayRows=[],axes=[]
+// OmniBCI GUI 0.7.5 defaults. Keep state across batches, never feed display output back.
+function guiChannel(rate){
+ const sections=[]
+ function stage(b,c,a,d,e){
+  const b0=b/a,b1=c/a,a1=d/a,a2=e/a
+  let prev,older
+  sections.push(x=>{
+   if(prev===undefined){
+    const steady=x*((2*b0+b1)/(1+a1+a2))
+    prev=steady-b0*x;older=b0*x-a2*steady
+   }
+   const y=b0*x+prev
+   prev=b1*x-a1*y+older;older=b0*x-a2*y
+   return y
+  })
+ }
+ for(const cutoff of [1,50]){
+  const k=Math.tan(Math.PI*cutoff/rate),q=k*k
+  for(const angle of [Math.PI/8,3*Math.PI/8]){
+   const damping=2*k*Math.cos(angle),b=cutoff===1?1:q
+   stage(b,cutoff===1?-2:2*q,1+damping+q,2*(q-1),1-damping+q)
+  }
+ }
+ const width=Math.tan(Math.PI*Math.fround(1.6)/rate)
+ for(let f=50;f<rate/2;f+=50){
+  const c=-2*Math.cos(2*Math.PI*f/rate)
+  stage(1,c,1+width,c,1-width)
+ }
+ const alpha=1-Math.exp(-2*Math.PI*.05/rate)
+ let dc
+ return sample=>{
+  const x=Math.fround(sample)
+  dc=dc===undefined?x:dc+alpha*(x-dc)
+  let y=x
+  for(const run of sections)y=run(y)
+  return [Math.fround(y),Math.fround(x-dc)]
+ }
+}
+function autoRange(axis,peak,now){
+ const need=Math.max(1,peak*1.1)
+ if(need>axis.span||!axis.span||need<=axis.span*.4){
+  if(axis.span&&need<=axis.span*.4){
+   if(axis.since==null)axis.since=now
+   if(now-axis.since<2000)return axis.span
+  }
+  const base=10**Math.floor(Math.log10(need))
+  axis.span=base*[1,2,5,10].find(m=>m*base>=need)
+ }
+ axis.since=null
+ return axis.span
+}
+function channelTrace(x,rate,sdk,view,gain,axis){
+ const mean=x.reduce((a,b)=>a+b,0)/x.length
+ const raw=x.map(v=>v-mean)
+ const rail=sdk&&x.some(v=>Math.abs(v)>=187499)
+ let power=0,re=0,im=0
+ if(sdk&&!rail&&x.length>=rate){
+  const offset=x.slice(-rate).reduce((a,b)=>a+b,0)/rate
+  for(let j=0;j<rate;j++){
+   const v=x[x.length-rate+j]-offset,phase=2*Math.PI*50*j/rate
+   power+=v*v;re+=v*Math.cos(phase);im+=v*Math.sin(phase)
+  }
+ }
+ const mains=power>0&&2*(re*re+im*im)>.4*rate*power
+ const values=view||raw
+ const peak=values.reduce((a,b)=>Math.max(a,Math.abs(b)),0)
+ const scale=gain||autoRange(axis,peak,performance.now())
+ return {values,scale,rail,mains,clipped:peak>scale}
+}
 function draw(){
  const c=$('waves'),ctx=c.getContext('2d'),w=c.clientWidth,h=c.clientHeight,dpr=window.devicePixelRatio||1
  if(c.width!==Math.round(w*dpr)||c.height!==Math.round(h*dpr)){c.width=Math.round(w*dpr);c.height=Math.round(h*dpr)}
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h)
- const n=names.length||8,left=48,right=w-17,step=(h-26)/n,span=Number($('span').value),samples=hz*span,gain=Number($('gain').value)
+ const n=names.length||8,left=$('gain').value==='0'?82:48,right=w-17,step=(h-26)/n,span=Number($('span').value),samples=hz*span,gain=Number($('gain').value)
  ctx.font='11px ui-monospace,monospace';ctx.textBaseline='middle';ctx.textAlign='center'
  for(let i=0;i<=span*5;i++){
   const x=left+(right-left)*i/(span*5)
   ctx.fillStyle=i%5?'#1b3245':'#2a4356';ctx.fillRect(x,0,1,h-24)
   if(i%5===0){ctx.fillStyle='#96b1c7';ctx.fillText(i===span*5?'0 s':(i/5-span)+' s',x,h-12)}
  }
- const start=Math.max(0,rows.length-samples)
+ const end=sdkLive?Math.max(0,rows.length-Math.ceil(.15*hz)):rows.length
+ const start=Math.max(0,end-samples),rails=[],mains=[],clipped=[]
  for(let k=0;k<n;k++){
   const y=(k+.5)*step
   ctx.fillStyle='#294458';ctx.fillRect(left,y,right-left,1)
   ctx.fillStyle='#a5c6d6';ctx.fillText(names[k]||'CH'+(k+1),24,y)
-  if(!rows.length)continue
-  let mean=0
-  for(let j=start;j<rows.length;j++)mean+=rows[j][k]
-  mean/=rows.length-start
-  ctx.strokeStyle=['#58dcc4','#78c4ff','#92dfbe','#b6b4ff'][k%4];ctx.lineWidth=1.25;ctx.beginPath()
-  for(let j=start;j<rows.length;j++){
-   const x=right-(rows.length-1-j)*(right-left)/samples
-   ctx.lineTo(x,y-Math.max(-1,Math.min(1,(rows[j][k]-mean)/gain))*step*.45)
+  if(end<=start)continue
+  const index=$('filter').value==='gui'?0:1
+  const view=sdkLive?displayRows.slice(start,end).map(row=>row[k][index]):null
+  if(!axes[k])axes[k]={}
+  const trace=channelTrace(rows.slice(start,end).map(row=>row[k]),hz,sdkLive,view,gain,axes[k])
+  if(trace.rail)rails.push(names[k])
+  if(trace.mains)mains.push(names[k])
+  if(trace.clipped)clipped.push(names[k])
+  if(!gain){
+   ctx.fillStyle=trace.rail?'#ffb577':'#acc6d9'
+   ctx.fillText('±'+trace.scale+' μV',40,y+13)
+  }
+  ctx.strokeStyle=trace.rail?'#ffb577':['#58dcc4','#78c4ff','#92dfbe','#b6b4ff'][k%4];ctx.lineWidth=1.25;ctx.beginPath()
+  for(let j=start;j<end;j++){
+   const x=right-(end-1-j)*(right-left)/samples
+   ctx.lineTo(x,y-Math.max(-1,Math.min(1,trace.values[j-start]/trace.scale))*step*.45)
   }
   ctx.stroke()
  }
+ if(sdkLive)put('displayNote',$('filter').value==='gui'?'四阶 Butterworth · 50 Hz 及谐波陷波 · 仅影响显示':'0.05 Hz 去直流 · 仅影响显示')
+ const warnings=[]
+ if(rails.length)warnings.push(rails.join('、')+' 原始输入疑似饱和，滤波无法恢复。请检查对应电极和导线。')
+ if(mains.length)warnings.push(mains.length+' 个通道原始信号中 50 Hz 成分偏强。')
+ if(clipped.length)warnings.push(clipped.length+' 个通道超出显示量程，请选自动。')
+ put('quality',warnings.join(' '))
 }
-window.onresize=$('span').onchange=$('gain').onchange=draw
+window.onresize=draw
+$('filter').onchange=$('span').onchange=$('gain').onchange=()=>{axes=[];draw()}
 function update(s){
+ playback=s.playback||'';isClip=!!s.wave?.level
  if(s.ws)put('ws',s.ws)
  if(started!==!!s.wave)put('feedback','')
- if(first){const requested=new URLSearchParams(location.search).get('source');mode=s.wave?(s.source==='virtual'?'virtual':'real'):(['virtual','real'].includes(requested)?requested:(s.initial||'virtual'));first=false}
+ if(playback){mode='virtual';first=false}else if(first){const requested=new URLSearchParams(location.search).get('source');mode=s.wave?(s.source==='virtual'?'virtual':'real'):(['virtual','real'].includes(requested)?requested:(s.initial||'virtual'));first=false}
  started=!!s.wave;controls()
  $('badge').classList.toggle('live',started)
  if(!started){
-  put('badge','未采集');put('active','当前未连接设备');clear(s.message==='请选择数据来源'?(mode==='virtual'?'已选虚拟设备，点击「开始模拟」查看波形':($('devices').value?'核对设备后点击「'+$('start').textContent+'」':'选择连接方式，点击「扫描设备」')):s.message);return
+  put('badge',playback?'未播放':'未采集');put('active',playback?'本地记录':'当前未连接设备');clear(!playback&&mode==='virtual'&&selection()!=='default'&&s.message==='请选择数据来源'?(prepared?'点击「开始回放」':'请先准备数据'):playback&&s.message==='请选择数据来源'?'点击「开始回放」':s.message==='请选择数据来源'?(mode==='virtual'?'已选虚拟设备，点击「开始模拟」查看波形':($('devices').value?'核对设备后点击「'+$('start').textContent+'」':'选择连接方式，点击「扫描设备」')):s.message);return
  }
  const v=s.wave
- put('active','当前 · '+s.label);controls()
- put('badge',(s.source==='virtual'?'模拟':s.source==='brainflow'?'BrainFlow':'真机')+' · 已采集 '+[Math.floor(s.elapsed/3600),Math.floor(s.elapsed/60)%60,s.elapsed%60].map(v=>String(v).padStart(2,'0')).join(':'))
- if(epoch!==v.epoch||cursor+v.rows.length!==v.cursor)rows=[]
+ if(sdkLive!==(s.source==='sdk')){
+  sdkLive=s.source==='sdk'
+  $('filterLabel').hidden=!sdkLive
+  $('longSpan').hidden=!sdkLive
+  $('span').value=sdkLive?'10':'5'
+  $('gain').value=sdkLive?'200':'100'
+  $('filter').value='gui'
+  put('displayNote',sdkLive?'仅处理显示 · 50 Hz 及谐波陷波 · 接口保留原始值':'显示减去各通道均值 · 不改变分析输入')
+ }
+ const clip=v.segments?.at(-1)
+ put('active',clip?((v.dataset||v.level)+' · 当前标注 · '+clip.label+(clip.repeat?' · 循环':'')):'当前 · '+s.label);controls()
+ put('badge',(isClip?'已回放 ':(s.source==='virtual'?'模拟':s.source==='brainflow'?'BrainFlow':'真机')+' · 已采集 ')+[Math.floor(s.elapsed/3600),Math.floor(s.elapsed/60)%60,s.elapsed%60].map(v=>String(v).padStart(2,'0')).join(':'))
+ if(epoch!==v.epoch||cursor+v.rows.length!==v.cursor||hz!==v.hz||names.length!==v.names.length){
+  rows=[];displayRows=[];axes=[];channels=[]
+ }
  epoch=v.epoch;cursor=v.cursor;hz=v.hz;names=v.names
  if(v.stale){clear(s.reason==='reconnecting'?'连接中断，正在重连原设备':'等待新样本…');return}
- rows=rows.concat(v.rows).slice(-5*hz)
+ if(clip&&clip.start!==segment){rows=[];segment=clip.start}
+ if(sdkLive){
+  if(!channels.length)channels=names.map(()=>guiChannel(hz))
+  const limit=10*hz+Math.ceil(.15*hz)
+  for(const row of v.rows)displayRows.push(row.map((x,k)=>channels[k](x)))
+  displayRows=displayRows.slice(-limit)
+  rows=rows.concat(v.rows).slice(-limit)
+ }else rows=rows.concat(clip?v.rows.slice(Math.max(0,clip.start-cursor+v.rows.length)):v.rows).slice(-5*hz)
  $('empty').hidden=true;put('meta',names.length+' 通道 · '+hz+' Hz');draw()
- put('status','实时采集中 · 每通道 '+cursor.toLocaleString()+' 个样本')
+ put('status',(isClip?'回放中':'实时采集中')+' · 每通道 '+cursor.toLocaleString()+' 个样本')
 }
 async function poll(){
  const r=revision
@@ -191,5 +380,5 @@ async function poll(){
  }catch(e){if(r===revision){started=false;clear('本机服务已断开');put('active','无连接');put('badge','已离线');controls()}}
  setTimeout(poll,started?100:350)
 }
-draw();controls();poll()
+selectClip();draw();controls();poll()
 </script></html>

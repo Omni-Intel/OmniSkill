@@ -7,28 +7,28 @@ import time
 from urllib.parse import urlencode
 
 
-def batches(address, token, stop=None):
+def batches(address, token=None, stop=None):
     """Yield validated batches. None means discard all buffered data and pause."""
     match = re.fullmatch(r'http://127\.0\.0\.1:([0-9]{1,5})/v1/eeg', address)
     if not match or not 1 <= int(match[1]) <= 65535:
         raise ValueError('请复制 Runtime 页面中的本机 HTTP GET 地址')
-    if not re.fullmatch(r'[a-zA-Z0-9_-]{32,128}',token):
-        raise ValueError('请复制当前采集的只读令牌')
+    if token is not None and not re.fullmatch(r'[a-zA-Z0-9_-]{32,128}',token):
+        raise ValueError('旧版服务凭据格式错误')
     previous = None
     params = {}
     while stop is None or not stop.is_set():
         conn = http.client.HTTPConnection('127.0.0.1',int(match[1]),timeout=2)
         try:
-            conn.request('GET','/v1/eeg?'+urlencode(params),headers={'Authorization':'Bearer '+token})
+            conn.request('GET','/v1/eeg?'+urlencode(params),headers={'Authorization':'Bearer '+token} if token else {})
             response = conn.getresponse()
-            if response.status == 403:
-                raise PermissionError('授权已失效，请检查采集状态并重新获取只读令牌')
+            if response.status in (403,409):
+                raise PermissionError('请检查采集状态和服务版本')
             if response.status != 200:
                 raise ConnectionError('Runtime 暂不可用')
             data = json.loads(response.read(8388608))
         finally:
             conn.close()
-        if data.get('schema')!='omni.eeg.v1' or data.get('unit')!='uV' or data.get('source') not in ('sdk','virtual','brainflow'):
+        if data.get('schema')!='omni.eeg.v1' or data.get('unit')!='uV' or data.get('source') not in ('sdk','virtual','brainflow','replay'):
             raise ValueError('不支持的 Runtime 数据格式')
         identity = (data['session_id'],data['source'],data['epoch'],data['hz'],data['names'])
         reset = data['gap'] or (previous is not None and
@@ -42,7 +42,16 @@ def batches(address, token, stop=None):
             if (not data['names'] or data['hz']<=0 or data['start']+len(rows)!=data['cursor']
                     or any(len(row)!=len(data['names']) or not all(map(math.isfinite,row)) for row in rows)):
                 raise ValueError('样本数或通道数据异常')
-            yield data
+            if not data.get('segments'):
+                yield data
+            else:
+                for seg in data['segments']:
+                    lo=max(data['start'],seg['start'])
+                    hi=min(data['cursor'],seg['start']+seg['seconds']*data['hz'])
+                    if lo==seg['start'] and lo:
+                        yield None  # do not combine independent trials
+                    yield dict(data,start=lo,cursor=hi,segment=seg,segments=[seg],
+                               rows=rows[lo-data['start']:hi-data['start']])
         time.sleep(.1)
 
 
@@ -99,6 +108,9 @@ def _discover(name,ident,app_id=None,installation=None):
     port=int(service['port'])
     if not 0<port<=65535:
         raise ValueError('无效端口')
+    if service.get('protocol')=='omni.local.v2':
+        return 'http://127.0.0.1:%d/v1/eeg'%port,'allowed',None
+    # Compatibility only for services already running an earlier release.
     if 'read_token' in service:
         return 'http://127.0.0.1:%d/v1/eeg'%port,'allowed',service['read_token']
     if ident is None:

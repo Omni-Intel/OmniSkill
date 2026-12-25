@@ -25,6 +25,10 @@ if cmd==['recording']:
     sys.argv.pop(1)
     workstation.main()
     sys.exit(0)
+if cmd==['simulate']:
+    import emotion_studio
+    emotion_studio.main(sys.argv[2:])
+    sys.exit(0)
 if cmd==['runtime']:
     if sys.argv[2:3] in (['live'],['view']) and not os.environ.get('OMNI_CLIENT_FILE'):
         exe=PROJECT/'.eeg-env'/('Scripts/python.exe' if os.name=='nt' else 'bin/python')

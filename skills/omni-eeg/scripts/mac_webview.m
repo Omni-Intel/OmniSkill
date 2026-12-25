@@ -114,13 +114,12 @@
             [self.home loadRequest:[NSURLRequest requestWithURL:url]];
         } else if (self.home && [line hasPrefix:@"OMNI_SETTINGS "] && !self.settings) {
             NSArray<NSString *> *parts = [line componentsSeparatedByString:@" "];
-            if (parts.count!=4 || parts[2].length!=43 || parts[3].length!=64) continue;
+            if (parts.count!=2) continue;
             NSInteger port = parts[1].integerValue;
             if (port<=0 || port>65535 || port==self.homePort.integerValue) continue;
             self.settingsPort = @(port);
-            NSString *target = [NSString stringWithFormat:@"http://127.0.0.1:%ld/?app=%@",(long)port,parts[3]];
+            NSString *target = [NSString stringWithFormat:@"http://127.0.0.1:%ld/",(long)port];
             NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:target]];
-            [req setValue:parts[2] forHTTPHeaderField:@"X-Omni-Ticket"];
             self.home.hidden = YES;
             self.window.title = @"Omni Runtime · 设备设置";
             NSRect rect = self.window.contentView.bounds;

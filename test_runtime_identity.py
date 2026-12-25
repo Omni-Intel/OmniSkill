@@ -1,14 +1,10 @@
-"""Use temporary profiles and the real Runtime registration endpoint, without EEG."""
-import sys,tempfile,threading,unittest
+"""Project identity stays independent of local Runtime access."""
+import sys,tempfile,unittest
 from pathlib import Path
 from unittest.mock import patch
-from http.server import ThreadingHTTPServer
-from types import SimpleNamespace
 
 sys.path.insert(0,str(Path(__file__).resolve().parent/'skills/omni-eeg/scripts'))
-from runtime_client import _identity,_discover,project_id
-from runtime_view import Page
-from runtime_links import Links
+from runtime_client import _discover,project_id
 from runtime_transport import private_file
 from app_profile import profile
 
@@ -24,39 +20,24 @@ class Names(unittest.TestCase):
         self.project=self.root/'project'
         self.project.mkdir()
 
-    def test_legacy_clients_rename_move_and_same_name(self):
+    def test_no_registration_or_keys_after_rename(self):
         root=self.root/'.quanyu-eeg/links'
         root.mkdir(parents=True)
-        links=Links(root)
-        with ThreadingHTTPServer(('127.0.0.1',0),Page) as server:
-            server.host='127.0.0.1:'+str(server.server_port)
-            server.sources=SimpleNamespace(links=links,runtime=None)
-            private_file(root/'service.json',dict(port=server.server_port,boot=links.boot))
-            worker=threading.Thread(target=server.serve_forever,daemon=True)
-            worker.start()
-            try:
-                name,app_id=profile(self.project,idea='打字时让小鱼游起来')
-                self.assertEqual(name,'打字小鱼')
-                user=_identity(name,self.project)
-                self.assertEqual(_discover(name,user,app_id)[1],'allowed')
-                moved=self.project.rename(self.root/'moved')
-                self.assertEqual(profile(moved,'月光小鱼',rename=True)[1],app_id)
-                self.assertEqual(user,_identity('月光小鱼',moved))
-                self.assertEqual(_discover('月光小鱼',user,app_id)[1],'allowed')
-                self.assertFalse((root/'grants.json').exists())
-                self.project.mkdir()
-                _,other=profile(self.project,'月光小鱼')
-                self.assertNotEqual(app_id,other)
-                second=_identity('月光小鱼',self.project)
-                self.assertNotEqual(second,user)
-                self.assertEqual(_discover('月光小鱼',second,other)[1],'allowed')
-                self.assertRaises(ConnectionError,_discover,'冒名',user,other)
-                self.assertRaises(ConnectionError,_discover,'冒名',user)
-                with patch.object(Path,'home',return_value=self.root/'other-user'):
-                    self.assertNotEqual(_identity('小鱼',moved),user)
-            finally:
-                server.shutdown()
-                worker.join(3)
+        private_file(root/'service.json',dict(port=18000,protocol='omni.local.v2'))
+        name,app_id=profile(self.project,idea='打字时让小鱼游起来')
+        self.assertEqual(name,'打字小鱼')
+        expected=('http://127.0.0.1:18000/v1/eeg','allowed',None)
+        with patch('runtime_client.http.client.HTTPConnection') as conn:
+            self.assertEqual(_discover(name,None,app_id,self.project),expected)
+            moved=self.project.rename(self.root/'moved')
+            self.assertEqual(profile(moved,'月光小鱼',rename=True)[1],app_id)
+            self.assertEqual(_discover('月光小鱼',None,app_id,moved),expected)
+            self.project.mkdir()
+            _,other=profile(self.project,'月光小鱼')
+            self.assertNotEqual(app_id,other)
+            self.assertEqual(_discover('月光小鱼',None,other,self.project),expected)
+            conn.assert_not_called()
+        self.assertFalse((root.parent/'app-keys').exists())
 
     def test_explicit_title_and_stable_id(self):
         self.assertIsNone(project_id(self.project))

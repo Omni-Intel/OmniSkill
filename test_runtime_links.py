@@ -1,56 +1,46 @@
-"""No real registration, permissions, hardware or recordings."""
-import tempfile, unittest
+"""Exercise loopback discovery, control, polling, WS and teardown without hardware."""
+import json,tempfile,unittest,threading,time
 from pathlib import Path
 from unittest.mock import patch
-import sys,threading,time
+from urllib.request import urlopen,Request
+import sys
 sys.path.insert(0,str(Path(__file__).parent.resolve()/'skills/omni-eeg/scripts'))
-from runtime_links import Links
-from runtime_client import _identity,_discover
 from runtime_view import open_view
-import runtime_view
+from runtime_client import batches,_discover
+from runtime_transport import connect,serve
 
 
-class Pairing(unittest.TestCase):
+class LocalAccess(unittest.TestCase):
     def test_restart_and_automatic_access(self):
         with tempfile.TemporaryDirectory() as folder,patch.object(Path,'home',return_value=Path(folder)):
-            owner=Path(folder)
-            ident=_identity('demo',owner/'project')
-            self.assertEqual(ident,_identity('demo',owner/'project'))
-            self.assertNotEqual(ident,_identity('demo',owner/'other'))
-            import runtime_links
-            service=owner/'.quanyu-eeg/links'
-            def run():
+            service=Path(folder)/'.quanyu-eeg/links/service.json'
+            for _ in range(2):
                 ready=threading.Event()
-                real=runtime_view.ThreadingHTTPServer
-                def capture(*args):
-                    self.server=real(*args)
-                    return self.server
-                with patch.object(runtime_view,'ThreadingHTTPServer',capture),patch.object(runtime_view,'publish',lambda port:runtime_links.publish(port)),patch.object(runtime_view.webbrowser,'open',side_effect=lambda url:ready.set()):
+                with patch('runtime_view.webbrowser.open',side_effect=lambda url:ready.set()), \
+                     patch('runtime_view.serve',lambda rt:serve(rt,root=Path(folder)/'runtime')):
                     thread=threading.Thread(target=open_view,daemon=True)
                     thread.start()
-                    self.assertTrue(ready.wait(3))
+                    self.assertTrue(ready.wait(5))
+                    info=json.loads(service.read_text())
+                    base='http://127.0.0.1:'+str(info['port'])
+                    def post(path,data):
+                        with urlopen(Request(base+path,data=json.dumps(data).encode()),timeout=4) as res:
+                            return json.load(res)
                     try:
-                        _,status,key=_discover('demo',ident)
-                        links=self.server.sources.links
-                        self.assertEqual(status,'allowed')
-                        self.assertTrue(links.allows(key))
-                        self.assertFalse(links.allows(''))
-                        self.assertFalse(links.allows('x'*43))
-                        return status,key
+                        self.assertEqual(set(info),{'port','protocol','ws'})
+                        self.assertEqual(_discover('test',None),(base+'/v1/eeg','allowed',None))
+                        post('/source',{'mode':'virtual'})
+                        with connect(info['ws'],proxy=None) as ws:
+                            frame=json.loads(ws.recv(timeout=4))
+                            self.assertEqual(frame['source'],'virtual')
+                            self.assertTrue(next(f for f in batches(base+'/v1/eeg') if f)['rows'])
+                        from websockets.exceptions import InvalidStatus
+                        with self.assertRaises(InvalidStatus):
+                            with connect(info['ws'],origin='https://example.org',proxy=None):
+                                pass
+                        post('/source',{'mode':'stop'})
                     finally:
-                        self.server.shutdown()
+                        post('/quit',{})
                         thread.join(4)
-            original=runtime_links.publish
-            from contextlib import contextmanager
-            from runtime_transport import exclusive,private_file
-            @contextmanager
-            def local(port):
-                with exclusive(service):
-                    links=Links(service)
-                    private_file(service/'service.json',dict(port=port,boot=links.boot))
-                    yield links
-            with patch.object(runtime_links,'publish',local):
-                a=run()
-                b=run()
-            self.assertEqual((a[0],b[0]),('allowed','allowed'))
-            self.assertNotEqual(a[1],b[1])
+                    self.assertFalse(thread.is_alive())
+                    self.assertFalse(service.exists())

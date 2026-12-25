@@ -1,4 +1,4 @@
-"""Owner-only loopback controls and live scope. Never attach raw EEG to state grants."""
+"""Local loopback controls and live scope. Never attach raw EEG to state grants."""
 from collections import deque
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import contextlib
@@ -18,7 +18,7 @@ from urllib.parse import urlsplit, parse_qs
 import runtime_sources
 from runtime_links import publish
 from runtime_core import Runtime
-from runtime_transport import HOST, serve, ws_serve, ConnectionClosed, bearer
+from runtime_transport import HOST, serve, ws_serve, ConnectionClosed
 from http import HTTPStatus
 
 
@@ -45,7 +45,8 @@ def ble_label(device):
 
 class Scope:
     """Latest five seconds of samples in acquisition order, in microvolts."""
-    def __init__(self):
+    def __init__(self,recording=None):
+        self.recording=recording
         self.lock = threading.Lock()
         self.cursor = 0
         self.clear()
@@ -76,10 +77,18 @@ class Scope:
             rows = []
             if not stale and start<self.cursor:
                 rows=list(self.samples)[start-self.cursor:]
-            return dict(hz=self.hz,names=self.names,epoch=self.epoch,cursor=self.cursor,
+            result=dict(hz=self.hz,names=self.names,epoch=self.epoch,cursor=self.cursor,
                         rows=rows,stale=stale)
+            if self.recording:
+                p=self.recording.plan
+                result.update(level=p['level'],dataset=p['dataset'],meaning=p['meaning'],
+                              segments=[seg for seg in p['segments'] if seg['start']<self.cursor and
+                                        seg['start']+seg['seconds']*p['hz']>min(start,self.cursor-1)])
+            return result
 
     def simulate(self,rt):
+        if self.recording:
+            return self.recording.feed(self,rt)
         while rt.valid():
             scene,epoch=rt.scene,self.epoch
             if scene=='disconnect':
@@ -101,8 +110,11 @@ class Scope:
 
 
 class Sources:
-    def __init__(self,initial=None):
+    def __init__(self,initial=None,recording=None):
+        self.recording=recording
         self.initial=initial
+        self.preparing=threading.Lock()
+        self.prepared=None
         self.lock=threading.Lock()
         self.scanning=threading.Lock()
         self.candidates={}
@@ -110,9 +122,47 @@ class Sources:
         self.message='请选择数据来源'
         self.label=''
         self.closed=False
-        self.links=None
+
+    def prepare(self,data,upload=None):
+        import tempfile
+        from emotion_studio import generate,Recording
+        from emotion_plan import parse
+        if self.recording or not self.preparing.acquire(False):
+            raise ValueError('请在普通虚拟设备页一次准备一份记录')
+        tmp=None
+        try:
+            tmp=tempfile.TemporaryDirectory()
+            folder=Path(tmp.name)/'clip'
+            if upload:
+                folder.mkdir()
+                upload(folder)
+            else:
+                source=data.get('source')
+                text=data.get('text')
+                if source not in ('L1','L2','GamER','MUSMET') or not isinstance(text,str) or len(text)>500:
+                    raise ValueError('请检查数据源与文字长度')
+                level=source if source.startswith('L') else 'L3'
+                dataset=source if level=='L3' else None
+                plan=parse(text,level,dataset,loop=data.get('loop') is True)
+                generate(plan,folder,data.get('download') is True)
+            rec=Recording(folder)
+            rec.storage=tmp
+            key=secrets.token_urlsafe(16)
+            with self.lock:
+                if self.closed:raise ValueError('服务已退出')
+                if self.prepared and (not self.runtime or self.runtime.monitor.recording is not self.prepared[1]):
+                    self.prepared[1].storage.cleanup()
+                self.prepared=key,rec
+                tmp=None
+            return dict(key=key,title=rec.title,hz=rec.plan['hz'],channels=rec.plan['channels'],
+                        segments=rec.plan['segments'],dataset=rec.plan['dataset'])
+        finally:
+            self.preparing.release()
+            if tmp is not None:
+                tmp.cleanup()
 
     def scan(self,kind):
+        if self.recording:raise ValueError('回放页不扫描设备')
         if kind not in ('ble','serial',*runtime_sources.BOARDS) or not self.scanning.acquire(False):
             raise ValueError('已有扫描任务或连接方式错误')
         try:
@@ -123,7 +173,18 @@ class Sources:
                                  for ep,label in pairs.items()}
                 return dict(devices=[dict(id=k,label=v[1]) for k,v in self.candidates.items()])
             from omni_device import board_api
-            devices=board_api().discover(transport=kind,timeout=10)
+            try:
+                board=board_api()
+            except Exception as exc:
+                raise ValueError('当前 Runtime 未能加载全域 SDK（omnibci）。请用装有 SDK 的 Python 启动，或在项目中运行 brain env setup --only sdk，完成后退出此 Runtime 并重新打开。虚拟设备仍可使用。') from exc
+            try:
+                devices=board.discover(transport=kind,timeout=10)
+            except PermissionError as exc:
+                raise ValueError('没有蓝牙访问权限，请检查系统蓝牙权限后重新扫描。' if kind=='ble'
+                                 else '没有串口访问权限，请检查系统权限。') from exc
+            except Exception as exc:
+                raise ValueError('已加载全域 SDK，蓝牙扫描失败。请检查蓝牙开关、权限和适配器后重试。' if kind=='ble'
+                                 else '已加载全域 SDK，串口扫描失败。请检查 USB 连接、驱动和权限。') from exc
             pairs={}
             for d in devices:
                 ep=d.endpoint
@@ -140,21 +201,30 @@ class Sources:
     def _serve(self,rt):
         try:
             serve(rt)
+            rec=rt.monitor.recording
             self.message='本次采集已结束'
+            if rec:
+                self.message='已播放完毕' if rt.monitor.cursor==rec.plan['samples'] else '回放中止'
         except BlockingIOError:
             self.message='另一个 Runtime 正在运行，请先结束原会话'
         except Exception:
+            if rt.monitor.recording:
+                self.message='回放失败，请检查文件和本机共享状态'
+                return
             self.message=('BrainFlow 连接失败或断流，请核对板型、接收器、驱动和串口占用后重新扫描' if rt.board else '连接失败，请检查设备、电量、权限或 Runtime 共享状态')
         finally:
             rt.done.set()
             rt.monitor.clear()
 
     def _stop(self):
+        replay=self.runtime and self.runtime.monitor.recording
         if self.runtime:
             self.runtime.done.set()
             self.worker.join()
             self.runtime=None
-        self.message='已停止，设备已释放'
+        if replay and replay is not self.recording and (not self.prepared or replay is not self.prepared[1]):
+            replay.storage.cleanup()
+        self.message='回放已停止' if replay else '已停止，设备已释放'
 
     def change(self,data):
         if not self.lock.acquire(False):
@@ -166,6 +236,13 @@ class Sources:
             if mode=='stop':
                 self._stop()
                 return {}
+            recording=self.recording
+            if 'prepared' in data:
+                if not self.prepared or data['prepared']!=self.prepared[0]:
+                    raise ValueError('记录已更换，请重新准备')
+                recording=self.prepared[1]
+            if recording and mode!='virtual':
+                raise ValueError('回放页不连接真机')
             board=None
             port,label=None,'内置虚拟八导'
             if mode=='real':
@@ -181,9 +258,11 @@ class Sources:
                 raise ValueError('需要选择来源')
             self._stop()
             rt=Runtime(port=port,seconds=None,board=board)
-            rt.read_key=secrets.token_urlsafe(32)
             rt.started=time.monotonic()
-            rt.monitor=Scope()
+            rt.monitor=Scope(recording)
+            if recording:
+                label=recording.title
+                rt.stream.source=recording.source
             self.runtime,self.label=rt,label
             self.message='正在接入'
             self.worker=threading.Thread(target=self._serve,args=(rt,))
@@ -205,23 +284,14 @@ class Sources:
         finally:
             self.lock.release()
 
-    def access(self,rotate=False):
-        with self.lock:
-            rt=self.runtime
-            if not rt or not rt.valid():
-                raise ValueError('请先开始采集')
-            if rotate:
-                rt.read_key=secrets.token_urlsafe(32)
-            return dict(token=rt.read_key)
-
-    def authorized(self,token):
+    def active(self):
         rt=self.runtime
-        if not rt or not token.isascii() or (not secrets.compare_digest(rt.read_key,token) and not (self.links and self.links.allows(token))) or not rt.valid():
-            raise PermissionError()
+        if not rt or not rt.valid():
+            raise PermissionError('当前未采集')
         return rt
 
-    def samples(self,token,epoch,after):
-        rt=self.authorized(token)
+    def samples(self,epoch,after):
+        rt=self.active()
         wave=rt.monitor.read(epoch,after)
         start=wave['cursor']-len(wave['rows'])
         return dict(schema='omni.eeg.v1',source=rt.stream.source,session_id=rt.stream.session,
@@ -231,6 +301,9 @@ class Sources:
         with self.lock:
             self.closed=True
             self._stop()
+            if self.prepared:
+                self.prepared[1].storage.cleanup()
+                self.prepared=None
 
 
 class Page(BaseHTTPRequestHandler):
@@ -250,116 +323,83 @@ class Page(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
-    def allowed(self):
-        return (self.headers.get('Host')==self.server.host and
-                secrets.compare_digest(self.headers.get('Authorization','').encode(),self.server.auth))
+    def local_request(self):
+        # Loopback native clients omit Origin. Browsers must use this exact origin.
+        host=self.server.host
+        return (self.headers.get_all('Host')==[host] and
+                self.headers.get_all('Origin') in (None,['http://'+host]) and
+                self.headers.get('Sec-Fetch-Site') in (None,'none','same-origin'))
 
     def do_GET(self):
-        if self.headers.get('Host')!=self.server.host:
+        # A link may navigate to the static page. All data and controls stay local.
+        if self.headers.get_all('Host')!=[self.server.host]:
             return self.reply({},403)
         if urlsplit(self.path).path=='/':
-            page=Path(__file__).with_name('runtime_view.html').read_bytes()
-            ticket=self.headers.get('X-Omni-Ticket')
-            if ticket:
-                with self.server.ticket_lock:
-                    entry=self.server.tickets.pop(ticket,None)
-                caller=parse_qs(urlsplit(self.path).query).get('app',[None])[0]
-                if not entry or entry[0]<time.monotonic() or entry[1]!=caller:
-                    return self.reply({},403)
-                # Keep the owner credential inside the dedicated settings view, never in its URL.
-                page=page.replace(b'const token=location.hash.slice(1)',
-                                  b'const token='+json.dumps(self.server.settings_url.split('#')[1]).encode(),1)
-            return self.reply(page)
+            return self.reply(Path(__file__).with_name('runtime_view.html').read_bytes())
+        if not self.local_request():
+            return self.reply({},403)
         url=urlsplit(self.path)
         args=parse_qs(url.query)
         epoch=args.get('epoch',[''])[0]
         try:
             after=int(args.get('after',['0'])[0])
+            if url.path=='/v1/info':
+                return self.reply(dict(protocol='omni.local.v2'))
             if url.path=='/v1/eeg':
-                if self.headers.get('Origin') is not None:
-                    return self.reply({},403)
-                return self.reply(self.server.sources.samples(bearer(self.headers),epoch,after))
-            if not self.allowed():
-                return self.reply({},403)
+                return self.reply(self.server.sources.samples(epoch,after))
             if url.path!='/scope':
                 return self.reply({},404)
             body=self.server.sources.snapshot(epoch,after)
+            if self.server.sources.recording:
+                body['playback']=self.server.sources.recording.title
             body['ws']=self.server.ws
             self.reply(body)
         except PermissionError:
-            self.reply({},403)
+            self.reply(dict(error="当前未采集"),409)
         except ValueError:
             self.reply({},400)
 
+    def upload_recording(self,size):
+        header=int(self.headers.get('X-Manifest-Size','0'))
+        if not 0<header<=100000 or not header<size<=512*1024*1024:
+            raise ValueError('请选择配套的清单及 CSV，合计不超过 512 MB')
+        self.connection.settimeout(30)
+        def store(folder):
+            (folder/'manifest.json').write_bytes(self.rfile.read(header))
+            remaining=size-header
+            with (folder/'eeg.csv').open('wb') as out:
+                while remaining:
+                    part=self.rfile.read(min(remaining,1024*1024))
+                    if not part:raise ValueError('文件传输中断')
+                    out.write(part)
+                    remaining-=len(part)
+        return self.server.sources.prepare({},store)
+
     def do_POST(self):
-        if self.path in ('/v1/settings','/v1/native-settings'):
-            embedded=self.path=='/v1/native-settings'
-            import hmac
-            if self.headers.get('Host')!=self.server.host or self.headers.get('Origin') is not None:
-                return self.reply({},403)
-            try:
-                self.connection.settimeout(2)
-                size=int(self.headers.get('Content-Length',0))
-                if not 0<size<=512:
-                    raise ValueError()
-                request=json.loads(self.rfile.read(size))
-                proof=hmac.digest(self.server.sources.links.boot.encode(),(('webview:' if embedded else 'open:')+request['nonce']).encode(),'sha256').hex()
-                if not hmac.compare_digest(proof,request['proof']):
-                    return self.reply({},403)
-                source=request.get('source')
-                if source not in (None,'virtual','real'):
-                    return self.reply({},400)
-                url=self.server.settings_url
-                if source:
-                    url=url.replace('/#','/?source='+source+'#')
-                caller=request.get('app')
-                if caller:
-                    if not re.fullmatch('[0-9a-f]{64}',caller):
-                        return self.reply({},400)
-                    url=url.replace('#',('&' if '?' in url else '?')+'app='+caller+'#')
-                if embedded:
-                    ticket=secrets.token_urlsafe(32)
-                    now=time.monotonic()
-                    with self.server.ticket_lock:
-                        active={k:v for k,v in self.server.tickets.items() if v[0]>now}
-                        if len(active)>=32:
-                            return self.reply({},429)
-                        active[ticket]=(now+15,caller)
-                        self.server.tickets=active
-                    return self.reply(dict(ticket=ticket))
-                if webbrowser.open(url) is False:
-                    return self.reply({},503)
-                return self.reply({})
-            except (ValueError,TypeError,KeyError,OSError):
-                return self.reply({},400)
-        if self.path=='/v1/link':
-            if self.headers.get('Host')!=self.server.host or self.headers.get('Origin') is not None:
-                return self.reply({},403)
-            try:
-                self.connection.settimeout(2)
-                size=int(self.headers.get('Content-Length',0))
-                if not 0<size<=1024:
-                    raise ValueError()
-                src=self.server.sources
-                rt=src.runtime
-                virtual=bool(rt and rt.valid() and rt.stream.source=='virtual')
-                return self.reply(src.links.request(json.loads(self.rfile.read(size)),virtual))
-            except (ValueError,TypeError,KeyError,OSError):
-                return self.reply({},400)
-        if not self.allowed() or self.headers.get('Origin')!='http://'+self.server.host:
+        if not self.local_request():
             return self.reply({},403)
         try:
             size=int(self.headers.get('Content-Length','0'))
-            if not 0<size<=1024:
+            if self.path=='/import-recording':
+                return self.reply(self.upload_recording(size))
+            if not 0<size<=(4096 if self.path=='/prepare' else 1024):
                 return self.reply({},400)
             data=json.loads(self.rfile.read(size))
             if not isinstance(data,dict):
                 return self.reply({},400)
+            if self.path=='/v1/settings':
+                source=data.get('source')
+                if source not in (None,'virtual','real'):
+                    return self.reply({},400)
+                url=self.server.settings_url+('?source='+source if source else '')
+                if webbrowser.open(url) is False:
+                    return self.reply({},503)
+                return self.reply({})
             if self.path=='/quit':
                 threading.Thread(target=self.server.shutdown,daemon=True).start()
                 return self.reply({})
-            if self.path=='/access':
-                result=self.server.sources.access(data.get('rotate') is True)
+            if self.path=='/prepare':
+                result=self.server.sources.prepare(data)
             elif self.path=='/scan':
                 result=self.server.sources.scan(data.get('kind'))
             elif self.path=='/source':
@@ -369,6 +409,8 @@ class Page(BaseHTTPRequestHandler):
         except ValueError as exc:
             return self.reply(dict(error=str(exc)),400)
         except Exception:
+            if self.path in ('/prepare','/import-recording'):
+                return self.reply(dict(error='记录准备失败，请核对文件配对、磁盘空间和 Zenodo 网络连接'),400)
             return self.reply(dict(error='设备操作失败，请检查本机 SDK、蓝牙权限和连接状态'),400)
         self.reply(result)
 
@@ -377,19 +419,22 @@ class Page(BaseHTTPRequestHandler):
 def raw_socket(sources):
     def authorize(ws,request):
         try:
-            if (request.path!='/v1/eeg' or request.headers.get('Origin') is not None or
-                    request.headers.get('Host')!=f'{HOST}:{ws.local_address[1]}'):
+            if (request.path!='/v1/eeg' or request.headers.get_all('Origin') or
+                    request.headers.get_all('Host')!=[f'{HOST}:{ws.local_address[1]}']):
                 raise PermissionError()
-            sources.authorized(bearer(request.headers))
+            sources.active()
         except PermissionError:
             return ws.respond(HTTPStatus.FORBIDDEN,'Denied')
 
     def send(ws):
-        key=bearer(ws.request.headers)
+        current=None
         epoch,after='',0
         try:
             while True:
-                frame=sources.samples(key,epoch,after)
+                frame=sources.samples(epoch,after)
+                if current is not None and current!=frame['session_id']:
+                    break
+                current=frame['session_id']
                 if frame['rows'] or epoch!=frame['epoch'] or frame['stale']:
                     ws.send(json.dumps(frame,allow_nan=False,separators=(',',':')))
                 epoch,after=frame['epoch'],frame['cursor']
@@ -401,7 +446,7 @@ def raw_socket(sources):
         except ConnectionClosed:
             pass
 
-    with ws_serve(send,HOST,0,origins=[None],compression=None,open_timeout=3,
+    with ws_serve(send,HOST,0,compression=None,open_timeout=3,
                   close_timeout=.5,max_size=1024,process_request=authorize) as server:
         thread=threading.Thread(target=server.serve_forever,daemon=True)
         thread.start()
@@ -412,22 +457,17 @@ def raw_socket(sources):
             thread.join(2)
 
 
-def open_view(initial=None,*,auto_open=True):
+def open_view(initial=None,*,auto_open=True,recording=None):
     if os.environ.get('OMNI_CLIENT_FILE'):
         raise ValueError('只读客户端不能控制设备')
-    sources=Sources(initial)
-    with ThreadingHTTPServer((HOST,0),Page) as server, raw_socket(sources) as ws, publish(server.server_port) as links:
-        sources.links=links
+    sources=Sources(initial,recording)
+    with ThreadingHTTPServer((HOST,0),Page) as server, raw_socket(sources) as ws, publish(server.server_port,ws):
         server.ws=ws
         server.sources=sources
         server.host=f'{HOST}:{server.server_port}'
-        token=secrets.token_urlsafe(32)
-        server.auth=('Bearer '+token).encode()
-        url=f'http://{server.host}/#{token}'
+        url=f'http://{server.host}/'
         server.settings_url=url
-        server.ticket_lock=threading.Lock()
-        server.tickets={}
-        print('本机设备控制页已就绪，请勿分享。',flush=True)
+        print('本机设备控制页已就绪。本机程序可读取采集数据并控制设备。',flush=True)
         try:
             if auto_open:
                 webbrowser.open(url)

@@ -97,6 +97,8 @@ flowchart TB
 
 ## 从进程接入
 
+桌面设备查看页的原始数据与控制接口仅监听 127.0.0.1，无需令牌。能访问端口的本机程序均可读取和控制采集，包括其他系统账户的程序。详见[桌面 Runtime 接入](skills/omni-eeg/references/runtime.md)。下文的限时授权适用于独立的 Agent 摘要和书签服务。
+
 执行方式见[快速体验](README-p0.md)。以下命令是 brain runtime 后面的参数。
 
 1. 用户批准后启动限时会话。客户端需要状态读取时，以所有者身份运行 `grant assistant-a --scopes state --seconds 120`。第二个客户端可只授权 `grant assistant-b --scopes events --seconds 120`。

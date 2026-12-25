@@ -7,7 +7,7 @@ WIN={
 'numpy-2.5.5-cp312-cp312-win_amd64.whl':'919eb420662b0b4ba34889df503f3d5329775b0c1d5f7e5f5af4fba8315b1e30',
 'omnibci-0.3.6-cp311-abi3-win_amd64.whl':'4eecbf673046766f8b85a4bcfccee5c297ab1e00e2619e6e70a511a322739c56'}
 RUNTIME="""runtime_direct.py runtime_view.py runtime_links.py runtime_view.html runtime_panel.py
-runtime_live.html runtime_core.py runtime_transport.py runtime_sources.py runtime_policy.py
+runtime_live.html runtime_core.py runtime_transport.py runtime_sources.py emotion_studio.py emotion_archive.py emotion_plan.py runtime_policy.py
 runtime_decoder.py brain_reference.py signal_io.py omni_device.py neural_state.py neural_memory.py starter.py
 vendor/websockets-15.0.1-py3-none-any.whl vendor/websockets-LICENSE.txt""".split()
 ROOT=Path(__file__).parent.resolve()

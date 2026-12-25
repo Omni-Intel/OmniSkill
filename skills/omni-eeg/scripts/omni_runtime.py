@@ -171,7 +171,7 @@ def main(argv):
             runtime_dir.mkdir()
             for filename in ('runtime_direct.py','runtime_view.py','runtime_links.py','runtime_view.html',
                     'omni-ble-address','vendor/corebluetooth-address-LICENSE.txt','runtime_panel.py',
-                    'runtime_live.html','runtime_core.py','runtime_transport.py','runtime_sources.py',
+                    'runtime_live.html','runtime_core.py','runtime_transport.py','runtime_sources.py','emotion_studio.py','emotion_archive.py','emotion_plan.py',
                     'runtime_policy.py','runtime_decoder.py','brain_reference.py','signal_io.py',
                     'omni_device.py','neural_state.py','neural_memory.py','starter.py',
                     'vendor/websockets-15.0.1-py3-none-any.whl','vendor/websockets-LICENSE.txt'):

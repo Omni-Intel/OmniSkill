@@ -12,12 +12,12 @@ def on_samples(frame):
     if frame is None:
         print('信号不可用，清空旧数据并暂停反馈。',flush=True)
         return
-    source = {'sdk':'真机','virtual':'虚拟','brainflow':'BrainFlow'}[frame['source']]
+    source = {'sdk':'真机','virtual':'虚拟','brainflow':'BrainFlow','replay':'公开回放'}[frame['source']]
     print(f"{source} · {frame['hz']} Hz · {len(frame['names'])} 通道 · "
           f"收到 {len(frame['rows'])} 行 · 游标 {frame['cursor']}",flush=True)
 
 
-def run(address,token,consume=on_samples):
+def run(address,token=None,consume=on_samples):
     try:
         for frame in batches(address,token):
             consume(frame)
@@ -28,7 +28,11 @@ def run(address,token,consume=on_samples):
 class Analysis:
     def add(self,frame):
         # Replace this with the app's own processing. A fresh instance is made on gaps.
-        return dict(mode='live',source={'sdk':'真实设备','virtual':'虚拟设备','brainflow':'BrainFlow'}[frame['source']],
+        if frame.get('segment'):
+            return dict(mode='live',source=frame['level']+' · '+(frame['dataset'] or '模拟')+' · '+frame['meaning'],
+                        value='标注 · '+frame['segment']['label'],
+                        note=f"{frame['hz']} Hz · {len(frame['names'])} 通道 · {frame['cursor']} 个样本 · 非识别结果")
+        return dict(mode='live',source={'sdk':'真实设备','virtual':'虚拟设备','brainflow':'BrainFlow','replay':'公开回放'}[frame['source']],
                     value=f"{frame['cursor']} 个样本",note=f"{frame['hz']} Hz · {len(frame['names'])} 通道")
 
 

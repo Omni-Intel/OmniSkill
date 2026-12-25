@@ -32,7 +32,7 @@ class ViewTests(unittest.TestCase):
         scope.push(100,['C3'],[21])
         self.assertEqual(scope.read(data['epoch'],599)['rows'],[[21]])
 
-    def test_switch_revokes_and_closes_before_opening(self):
+    def test_switch_closes_before_opening(self):
         manager=Sources('real')
         opened=threading.Event()
         calls=[]
@@ -47,23 +47,19 @@ class ViewTests(unittest.TestCase):
             try:
                 manager.change(dict(mode='virtual',))
                 self.assertTrue(opened.wait(1))
-                grant=manager.access()['token']
-                self.assertNotIn('wave',manager.samples(grant,'',0))
+                self.assertNotIn('wave',manager.samples('',0))
                 self.assertIsNone(manager.runtime.duration)
                 self.assertEqual(manager.runtime.until,float('inf'))
                 with patch('time.monotonic',return_value=manager.runtime.started+86400):
                     self.assertTrue(manager.runtime.valid())
-                old=grant
-                grant=manager.access(True)['token']
-                self.assertRaises(PermissionError,manager.samples,old,'',0)
                 target=manager.scan('ble')['devices'][0]['id']
                 request=dict(mode='real',id=target,)
                 self.assertRaises(ValueError,manager.change,request)
-                self.assertEqual(manager.samples(grant,'',0)['source'],'virtual')
+                self.assertEqual(manager.samples('',0)['source'],'virtual')
                 opened.clear()
                 manager.change(dict(request,confirm=True))
                 self.assertTrue(opened.wait(1))
-                self.assertRaises(PermissionError,manager.samples,grant,'',0)
+                self.assertEqual(manager.samples('',0)['source'],'sdk')
                 self.assertEqual(calls,[('open',None),('close',None),('open',dev.endpoint)])
                 manager.change(dict(mode='stop'))
                 self.assertNotIn('wave',manager.snapshot('',0))

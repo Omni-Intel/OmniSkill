@@ -23,7 +23,8 @@ class Reopen(unittest.TestCase):
                 return json.loads(proc.stdout)['settings'],urlsplit((root/'url').read_text().strip())
             status,u=launch('virtual')
             origin='http://'+u.netloc
-            headers={'Authorization':'Bearer '+u.fragment,'Origin':origin}
+            headers={'Origin':origin}
+            self.assertFalse(u.fragment)
             try:
                 self.assertEqual(status,'started')
                 self.assertIn('已选虚拟设备',urlopen(u.geturl()).read().decode())
@@ -34,21 +35,16 @@ class Reopen(unittest.TestCase):
                 from contextlib import redirect_stdout
                 from io import StringIO
                 from unittest.mock import patch
-                from urllib.error import HTTPError
                 with patch.object(sys,'path',[str(brain.parent),*sys.path]):
                     from runtime_home import reopen_settings
                 (root/'url').unlink()
                 with patch.object(Path,'home',return_value=root),redirect_stdout(StringIO()) as events:
-                    self.assertTrue(reopen_settings(app='a'*64,embedded=True))
-                kind,port,ticket,app=events.getvalue().strip().split()
-                self.assertEqual((kind,int(port),app),('OMNI_SETTINGS',u.port,'a'*64))
-                endpoint=origin+'/?app='+app
-                self.assertFalse(u.fragment in urlopen(endpoint).read().decode())
-                req=Request(endpoint,headers={'X-Omni-Ticket':ticket})
-                self.assertTrue(u.fragment in urlopen(req).read().decode())
-                with self.assertRaises(HTTPError) as rejected:
-                    urlopen(req)
-                self.assertEqual(rejected.exception.code,403)
+                    self.assertTrue(reopen_settings(embedded=True))
+                self.assertEqual(events.getvalue().split(),['OMNI_SETTINGS',str(u.port)])
+                self.assertFalse(v.fragment)
+                html=urlopen(origin+'/').read().decode()
+                for old in ['Authorization','location.hash','复制只读令牌','重置令牌']:
+                    self.assertNotIn(old,html)
                 self.assertFalse((root/'url').exists())
             finally:
                 urlopen(Request(origin+'/quit',data=b'{}',headers=headers))

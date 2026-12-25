@@ -12,7 +12,7 @@ import threading
 import time
 import webbrowser
 
-from runtime_client import follow, app_identity
+from runtime_client import follow
 
 HERE=Path(__file__).resolve().parent
 MESSAGES={
@@ -26,30 +26,28 @@ MESSAGES={
 }
 
 
-def reopen_settings(source=None,app=None,embedded=False):
-    # Runtime opens its own privileged URL. The app never receives that URL.
+def reopen_settings(source=None,embedded=False):
     try:
         info=json.loads((Path.home()/'.quanyu-eeg/links/service.json').read_text())
-        conn=http.client.HTTPConnection('127.0.0.1',int(info['port']),timeout=3)
+        port=int(info['port'])
+        if not 0<port<=65535:
+            return False
+        conn=http.client.HTTPConnection('127.0.0.1',port,timeout=3)
         try:
-            import hmac
-            nonce=secrets.token_hex(16)
-            prefix='webview:' if embedded else 'open:'
-            proof=hmac.digest(info['boot'].encode(),(prefix+nonce).encode(),'sha256').hex()
-            conn.request('POST','/v1/native-settings' if embedded else '/v1/settings',json.dumps(dict(nonce=nonce,proof=proof,source=source,app=app)))
+            if info.get('protocol')!='omni.local.v2':
+                raise RuntimeError('发现旧版 Runtime，请结束采集并退出旧版，再打开设置。')
+            if embedded:
+                conn.request('GET','/v1/info')
+            else:
+                conn.request('POST','/v1/settings',json.dumps(dict(source=source)))
             response=conn.getresponse()
-            status=response.status
-            if embedded and status==429:
-                raise RuntimeError('设置页打开过于频繁，请稍等 15 秒后重试。')
-            if embedded and status!=200:
-                raise RuntimeError('当前 Runtime 不支持应用内设置。请在原设置页完成采集并退出旧版 Runtime，再点「设置」。')
-            if status==200:
+            if response.status==200:
                 if embedded:
-                    ticket=json.loads(response.read(512))['ticket']
-                    # Only the launcher's private pipe receives this single-use ticket.
-                    print('OMNI_SETTINGS '+str(int(info['port']))+' '+ticket+' '+(app or ''),flush=True)
+                    if json.loads(response.read(512)).get('protocol')!='omni.local.v2':
+                        return False
+                    print('OMNI_SETTINGS '+str(port),flush=True)
                 return True
-            if status==503:
+            if response.status==503:
                 raise RuntimeError('浏览器未能打开，请检查默认浏览器后重试。')
         finally:
             conn.close()
@@ -58,10 +56,10 @@ def reopen_settings(source=None,app=None,embedded=False):
     return False
 
 
-def open_settings(source=None,app=None,embedded=False):
+def open_settings(source=None,embedded=False):
     if os.environ.get('OMNI_CLIENT_FILE'):
         raise ValueError('只读客户端不能控制设备')
-    if reopen_settings(source,app,embedded):
+    if reopen_settings(source,embedded):
         return 'reused'
     candidates=[HERE/'runtime'/'runtime_direct.py',HERE/'runtime_direct.py',
                 Path.home()/'.workbuddy/skills/omni-eeg/scripts/runtime_direct.py',
@@ -69,7 +67,9 @@ def open_settings(source=None,app=None,embedded=False):
     script=next((p for p in candidates if p.is_file()),None)
     if not script:
         raise ValueError('缺少 Runtime，请使用包含运行组件的完整应用包。')
-    py=script.parent.parent/'.eeg-env'/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
+    # Preserve application-local dependencies (including BrainFlow).
+    root=script.parent.parent if script.parent.name=='runtime' else script.parent
+    py=root/'.eeg-env'/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
     # Redirect all inherited handles so an OpenCode run can finish on Windows.
     options=({'creationflags':subprocess.CREATE_NEW_PROCESS_GROUP | 0x00000008}
              if os.name=='nt' else {'start_new_session':True})
@@ -79,7 +79,7 @@ def open_settings(source=None,app=None,embedded=False):
     proc=subprocess.Popen(cmd,stdin=subprocess.DEVNULL,stdout=subprocess.DEVNULL,
                           stderr=subprocess.DEVNULL,close_fds=True,**options)
     for _ in range(100):
-        if reopen_settings(source,app,embedded):
+        if reopen_settings(source,embedded):
             return 'started' if proc.poll() is None else 'reused'
         if proc.poll() is not None:
             break
@@ -183,7 +183,7 @@ class Page(http.server.BaseHTTPRequestHandler):
             return self.send_error(403)
         if self.path=='/settings':
             try:
-                open_settings(app=app_identity(self.server.app.name,HERE)[1],embedded=self.server.embedded)
+                open_settings(embedded=self.server.embedded)
             except (ValueError,OSError,RuntimeError) as exc:
                 return self.reply(dict(error=str(exc)))
         elif self.path in ('/disconnect','/connect'):
