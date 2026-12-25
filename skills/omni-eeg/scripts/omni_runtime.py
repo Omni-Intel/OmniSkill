@@ -101,7 +101,7 @@ def main(argv):
     model = sub.add_parser('model')
     model.add_argument('action',choices=['check','install','recommend'])
     mode=model.add_argument_group('model selection')
-    mode.add_argument('--use')
+    mode.add_argument('--use',help='raw, bandpower, motor-imagery, ssvep, erp, emotion, attention, fatigue, classification, encoder')
     mode.add_argument('--commercial',action='store_true')
     model.add_argument('--wheels',type=Path)
     model.add_argument('--bundle',type=Path)

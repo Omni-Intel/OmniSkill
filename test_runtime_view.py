@@ -69,3 +69,24 @@ class ViewTests(unittest.TestCase):
                 self.assertNotIn('wave',manager.snapshot('',0))
             finally:
                 manager.close()
+
+    def test_board_candidates_confirm_unplug_and_rescan(self):
+        manager=Sources('real')
+        with patch('runtime_sources.serial_candidates',return_value={'COM8':'USB'}) as ports, patch('runtime_view.serve',side_effect=lambda rt:rt.done.wait(3)):
+            try:
+                for board in ('cyton','ganglion','daisy'):
+                    target=manager.scan(board)['devices'][0]['id']
+                    request=dict(mode='real',id=target)
+                    self.assertIsNone(manager.runtime)
+                    self.assertRaises(ValueError,manager.change,request)
+                    ports.return_value={}
+                    self.assertRaises(ValueError,manager.change,dict(request,confirm=True))
+                    ports.return_value={'COM8':'USB'}
+                    fresh=manager.scan(board)['devices'][0]['id']
+                    self.assertRaises(ValueError,manager.change,dict(request,confirm=True))
+                    manager.change(dict(mode='real',id=fresh,confirm=True))
+                    self.assertEqual((manager.runtime.board,manager.runtime.port),(board,'COM8'))
+                    self.assertEqual(manager.runtime.stream.source,'brainflow')
+                    manager.change(dict(mode='stop'))
+            finally:
+                manager.close()

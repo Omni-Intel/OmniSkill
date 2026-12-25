@@ -61,8 +61,6 @@ def check(project):
         try:
             if not reopen_settings('virtual') or src.runtime:raise RuntimeError('复用失败')
             app=launch()
-            wait(lambda:app.snapshot()['mode']=='pending')
-            ident=src.links.listing()[0]['id']
             src.change({'mode':'virtual'})
             def live():
                 wait(lambda:app.snapshot()['mode']=='live')
@@ -75,12 +73,11 @@ def check(project):
             app=launch()
             src.change({'mode':'virtual'})
             live()
-            if src.links.records:raise RuntimeError('模拟写入了真机权限')
-            src.links.decide(ident,'denied')
-            live()
+            second=launch()
+            wait(lambda:second.snapshot()['mode']=='live' and app.snapshot()['mode']=='live')
             src.change({'mode':'stop'})
-            wait(lambda:app.snapshot()['mode']=='denied')
-            return dict(source='virtual',isolated=True,reused=True,live_batches_min=2,stop=True,restart=True,virtual_without_grant=True,real_denial_preserved=True)
+            wait(lambda:all(a.snapshot()['mode']!='live' for a in apps))
+            return dict(source='virtual',isolated=True,reused=True,live_batches_min=2,stop=True,restart=True,virtual_without_grant=True,concurrent_readers=True)
         finally:
             for app in apps:app.change(False)
             srv.shutdown()

@@ -11,7 +11,7 @@ import runtime_view
 
 
 class Pairing(unittest.TestCase):
-    def test_restart_switch_revoke(self):
+    def test_restart_and_automatic_access(self):
         with tempfile.TemporaryDirectory() as folder,patch.object(Path,'home',return_value=Path(folder)):
             owner=Path(folder)
             ident=_identity('demo',owner/'project')
@@ -32,15 +32,10 @@ class Pairing(unittest.TestCase):
                     try:
                         _,status,key=_discover('demo',ident)
                         links=self.server.sources.links
-                        if status=='pending':
-                            self.assertFalse(links.allows(key))
-                            links.decide(ident,'allowed')
-                            self.assertTrue(links.allows(key))
-                        else:
-                            self.assertEqual(status,'allowed')
-                            links.decide(ident,'denied')
-                            self.assertFalse(links.allows(key))
-                            self.assertEqual(_discover('demo',ident)[1],'denied')
+                        self.assertEqual(status,'allowed')
+                        self.assertTrue(links.allows(key))
+                        self.assertFalse(links.allows(''))
+                        self.assertFalse(links.allows('x'*43))
                         return status,key
                     finally:
                         self.server.shutdown()
@@ -57,5 +52,5 @@ class Pairing(unittest.TestCase):
             with patch.object(runtime_links,'publish',local):
                 a=run()
                 b=run()
-            self.assertEqual((a[0],b[0]),('pending','allowed'))
+            self.assertEqual((a[0],b[0]),('allowed','allowed'))
             self.assertNotEqual(a[1],b[1])

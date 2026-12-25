@@ -17,8 +17,8 @@ from runtime_client import follow, app_identity
 HERE=Path(__file__).resolve().parent
 MESSAGES={
     'offline':'点击「设置」打开 Runtime，选择设备并开始采集。',
-    'pending':'打开「设置」即可开始模拟，首次连接真机时一并确认读取。',
-    'denied':'真机读取已撤销，可在「设置」中重新允许。虚拟设备仍可使用。',
+    'pending':'检测到旧版 Runtime，采集结束后请退出旧版并重开设置。',
+    'denied':'旧版 Runtime 拒绝读取，请检查服务版本。',
     'waiting':'等待 Runtime 开始采集或恢复信号。',
     'disabled':'已暂停应用读取。Runtime 仍可独立运行。',
     'connecting':'正在查找本机 Runtime…',

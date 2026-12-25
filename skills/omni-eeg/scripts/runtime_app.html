@@ -2,7 +2,7 @@
 <title>脑电应用</title><style>
 body{background:#eef4f7;color:#15334b;font:16px/1.6 system-ui;margin:0}main{margin:8vh auto;max-width:680px;padding:22px}header{display:flex;align-items:center;justify-content:space-between;gap:15px}section{background:white;padding:30px;border-radius:18px;margin-top:20px}button{border:none;background:#146254;color:white;border-radius:10px;padding:12px 22px;font:inherit;cursor:pointer}b{display:block;font-size:36px}small{color:#5d7386}
 </style><main><header><h2 id="name">脑电应用</h2><button id="settings">⚙ 设置</button></header>
-<section><small id="source">Omni Runtime</small><b id="value">—</b><p id="note"></p><small id="id"></small></section><p id="error"></p></main>
+<section><small id="source">Omni Runtime</small><b id="value">—</b><p id="note"></p></section><p id="error"></p></main>
 <script>
 const $=id=>document.getElementById(id),headers={'X-Night':'__APP_KEY__'}
 $('settings').onclick=async()=>{
@@ -12,7 +12,7 @@ $('settings').onclick=async()=>{
 async function refresh(){
  try{
  const s=await (await fetch('/state',{headers,signal:AbortSignal.timeout(2000)})).json()
- document.title=$('name').textContent=s.name;$('id').textContent=s.mode==='pending'&&s.fingerprint?'应用编号 · '+s.fingerprint:''
+ document.title=$('name').textContent=s.name
  $('source').textContent=s.source||'Omni Runtime';$('value').textContent=s.value||'—';$('note').textContent=s.note
  }catch{$('value').textContent='—';$('note').textContent='应用已断开，请重新打开。'}
  setTimeout(refresh,400)

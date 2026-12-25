@@ -61,7 +61,7 @@ OutFile "OmniAppLocal.exe"
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\OmniApps\@ID@"
 SetCompressor /SOLID lzma
-!define MUI_WELCOMEPAGE_TEXT "将为当前用户安装 @NAME@、Omni Runtime 和八导设备驱动接口。无需单独安装开发工具。$\r$\n$\r$\n启动后点击设置，虚拟设备无需授权。首次连接真机时核对应用与设备，点击「连接并允许读取」。"
+!define MUI_WELCOMEPAGE_TEXT "将为当前用户安装 @NAME@、Omni Runtime 和八导设备驱动接口。无需单独安装开发工具。$\r$\n$\r$\n启动后点击设置，核对设备后点击「连接并采集」。同一系统账户的所有本机应用均可读取原始脑电。"
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION LaunchApp
 !insertmacro MUI_PAGE_WELCOME

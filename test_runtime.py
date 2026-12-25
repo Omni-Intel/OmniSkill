@@ -266,21 +266,26 @@ class Contract(unittest.TestCase):
     def test_third_party_stream(self):
         from types import SimpleNamespace
         from unittest.mock import Mock
-        shim=Mock()
-        board=shim.return_value
-        shim.get_sampling_rate.return_value=250
-        shim.get_eeg_channels.return_value=[0,1]
-        shim.get_timestamp_channel.return_value=2
-        board.get_board_data_count.return_value=500
-        board.get_board_data.return_value=[list(range(500))]*2+[[i/250 for i in range(500)]]
-        module=SimpleNamespace(BoardShim=shim,BrainFlowInputParams=SimpleNamespace)
-        with patch.dict(sys.modules,{'brainflow.board_shim':module}):
-            source=src.brainflow_windows('cyton','test',4)
-            self.assertEqual(next(source)['gaps'],0)
-            with self.assertRaises(ValueError):
-                next(source)
-            board.stop_stream.assert_called_once()
-            board.release_session.assert_called_once()
+        for device,bid,hz,n in [('cyton',0,250,8),('ganglion',1,200,4),('daisy',2,125,16)]:
+            with self.subTest(device=device):
+                shim=Mock()
+                board=shim.return_value
+                shim.get_sampling_rate.return_value=hz
+                shim.get_eeg_channels.return_value=list(range(n))
+                shim.get_timestamp_channel.return_value=n
+                board.get_board_data_count.return_value=2*hz
+                board.get_board_data.return_value=[list(range(2*hz))]*n+[[i/hz for i in range(2*hz)]]
+                module=SimpleNamespace(BoardShim=shim,BrainFlowInputParams=SimpleNamespace)
+                with patch.dict(sys.modules,{'brainflow.board_shim':module}):
+                    source=src.brainflow_windows(device,'test',4)
+                    block=next(source)
+                    self.assertEqual((block['gaps'],block['hz'],len(block['channels'])),(0,hz,n))
+                    self.assertEqual(shim.call_args.args[0],bid)
+                    self.assertEqual(shim.call_args.args[1].serial_port,'test')
+                    with self.assertRaises(ValueError):
+                        next(source)
+                    board.stop_stream.assert_called_once()
+                    board.release_session.assert_called_once()
 
     def test_trigger_dedup_and_cooldown(self):
         from runtime_policy import Trigger

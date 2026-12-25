@@ -22,7 +22,7 @@ def profile(project,name=None,idea='',app_id=None,rename=False):
     if not project.is_dir() or label.is_symlink() or identity.is_symlink():
         raise ValueError('请检查应用项目目录和配置文件')
     if rename and not identity.exists():
-        raise ValueError('旧项目没有 App ID，请先升级模板，首次使用真机需要重新确认')
+        raise ValueError('旧项目没有 App ID，请先升级模板')
     old=label.read_text(encoding='utf8').strip() if label.exists() else None
     if name is None:
         name=old or suggest(idea)

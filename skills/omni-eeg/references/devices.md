@@ -10,6 +10,12 @@
 
 ### 第 04–07 步 · 端侧实时应用
 
+第三方硬件先核对 [BrainFlow 型号与连接要求](https://brainflow.readthedocs.io/en/stable/SupportedBoards.html)。桌面 Runtime 支持试接 Cyton、Cyton + Daisy 和 Ganglion 旧款串口接收器。仅 Cyton 跑过串口协议模拟，三者均待实物验证。原生 BLE、Muse、手机及独立安装包暂不在本次覆盖范围。
+
+1. 按 `brain env plan --need board` 准备 BrainFlow 和 pyserial，无需全域 SDK。经同意安装后用同一项目启动 [Runtime](runtime.md)。旧服务须等采集结束再重启。
+2. 打开真实设备页，按实际板型选 BrainFlow。插入接收器前后分别扫描，比较新增端口。列表只读系统串口，不探测、不自动识别板型，不自动连接。没有新增端口检查驱动、数据线和系统权限。无法确认时不要试开其他设备。
+3. 核对接收器、板型及端口，关闭占用该端口的软件，由本人确认采集。核对来源 brainflow、计数持续增长、通道和采样率（Cyton 8×250 Hz，Daisy 16×125 Hz，旧 Ganglion 4×200 Hz）。CH 编号不代表电极位置。断流清空后重新扫描，不回退到模拟。
+
 04 只准备所选来源。虚拟用 `brain env plan --need demo`，真机用 `brain env plan --need omni`。缺少 SDK 先说明并经同意后按下方计划安装。真机支持 ESP32 八导。优先在 Runtime 自带页面选择设备，命令行模式仅在同意后用 `brain devices --transport ble --eight-only` 或 `brain devices --transport serial` 发现候选。蓝牙使用 SDK 实际返回的 ble:// 端点。串口列表也包含其他设备，不按第一个结果自动连接。工作站若仍占用该设备，先让用户停止录制并断开。不能擅自中断其他任务。
 
 05 确认来源、用途和主动停止方式后，按 [Runtime](runtime.md) 直接启动一次。已连接的会话检查 source、session_id 和 sequence 即可。由本人在本机页面确认真机，命令行模式在终端确认，SDK 自动开始采集。不要为步骤间的问答无限延长采集。
@@ -81,7 +87,7 @@
 | CSV 或已录制 TXT | replay | 核心 Python |
 | 模拟云评测或微调 | mock-cloud | 核心 Python |
 | 全域 ESP32 真机 | omni | 项目 Python、OmniBCI SDK |
-| BrainFlow 板卡直接采集 | board | 项目 Python、BrainFlow |
+| BrainFlow 板卡直接采集 | board | 项目 Python、BrainFlow、pyserial |
 | 仅打开 OpenBCI GUI 看录制 | viewer | OpenBCI GUI |
 | OpenBCI GUI 与 CLI 实时桥接 | stream | 项目 Python、BrainFlow、OpenBCI GUI |
 

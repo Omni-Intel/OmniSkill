@@ -40,11 +40,26 @@ def live_windows(port, seconds, active=None, monitor=None):
                 rows = []
 
 
-def brainflow_windows(device, port, seconds):
+BOARDS = {'cyton':0, 'ganglion':1, 'daisy':2}
+
+
+def serial_candidates(device):
+    """Enumerate only. USB metadata does not identify the paired board."""
+    try:
+        from serial.tools.list_ports import comports
+        from brainflow.board_shim import BoardShim
+        BoardShim.get_sampling_rate(BOARDS[device])
+    except (ImportError, OSError, RuntimeError) as exc:
+        raise ValueError('请在 Runtime 的 Python 环境准备 BrainFlow 和 pyserial，重启 Runtime 后再扫描') from exc
+    return {p.device: '候选串口 · '+p.device+' · '+(p.description or '未知设备')
+            for p in comports() if p.device and not p.device.endswith(('Bluetooth-Incoming-Port','debug-console'))}
+
+
+def brainflow_windows(device, port, seconds, active=None, monitor=None):
     """Optional third-party adapter. Read complete time-stamped blocks in order."""
     import time
     from brainflow.board_shim import BoardShim, BrainFlowInputParams
-    board_id = {'cyton':0, 'ganglion':1, 'daisy':2}[device]
+    board_id = BOARDS[device]
     params = BrainFlowInputParams()
     params.serial_port = port
     board = BoardShim(board_id,params)
@@ -56,10 +71,25 @@ def brainflow_windows(device, port, seconds):
     try:
         board.start_stream()
         try:
-            end = time.monotonic()+seconds
+            end = float("inf") if seconds is None else time.monotonic()+seconds
             last = None
-            while time.monotonic()<end:
+            received = time.monotonic()
+            while time.monotonic()<end and (active is None or active()):
                 count = board.get_board_data_count()
+                if monitor is not None:
+                    if count >= 4*hz or time.monotonic()-received > 5:
+                        raise ValueError('BrainFlow stream stalled')
+                    if not count:
+                        time.sleep(.02)
+                        continue
+                    data = board.get_board_data(count)
+                    for sample in zip(*(data[j] for j in indices)):
+                        values = list(map(float,sample))
+                        if not all(map(math.isfinite,values)):
+                            raise ValueError('Invalid EEG sample')
+                        monitor.push(hz,channels,values)
+                    received = time.monotonic()
+                    continue
                 if count < 2*hz:
                     time.sleep(.05)
                     continue

@@ -85,7 +85,7 @@ def install_dep(a,key):
                 path=a.wheelhouse/match_wheel([{'name':p.name} for p in a.wheelhouse.glob('omnibci-*.whl')],tags)['name']
             else:path=download(match_wheel(api_assets(REPO),tags),REPO,d)
             packages=[str(path)]
-        else:packages=['brainflow>=5.12,<6','setuptools<81']
+        else:packages=['brainflow>=5.12,<6','pyserial>=3.5,<4','setuptools<81']
         command(PY,'-m','pip','install',*opts,*packages,timeout=360)
         command(PY,'-m','pip','check')
 
@@ -135,7 +135,7 @@ def probe(k):
     scripts={
       'python':'import platform,sys;assert sys.version_info>=(3,11);print(platform.python_version(),platform.machine())',
       'sdk':'from omnibci import Board;import importlib.metadata as m;assert callable(Board.discover) and callable(Board.connect);print(m.version("omnibci"))',
-      'brainflow':'from brainflow.board_shim import BoardShim;import importlib.metadata as m;assert BoardShim.get_sampling_rate(0)==250;print(m.version("brainflow"))'}
+      'brainflow':'from serial.tools.list_ports import comports;from brainflow.board_shim import BoardShim;import importlib.metadata as m;assert BoardShim.get_sampling_rate(0)==250;print(m.version("brainflow"))'}
     return command(PY,'-c',scripts[k],timeout=20)
 
 def execute(a,selected=None):

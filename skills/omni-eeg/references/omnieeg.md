@@ -1,8 +1,40 @@
-# OmniEEG-0.1 本机编码
+# 按分析问题选模型或算法
 
 ## 统一准备
 
-应用开发第 08 步按需选用 [OmniEEG-0.1-Large](https://github.com/Omni-Intel/OmniEEG-0.1#model-overview)（282M）。先运行 `brain runtime model recommend`，旧参数 --use 只记录用途。reuse 直接继续，free_space 提示腾出空间后重查，ask_before_install 根据缺项询问一次。
+第 02 步直接用下表给建议，不运行命令。第 08 步用 `brain runtime model recommend --use 任务` 复核，商用追加 `--commercial`。候选算法需要另行实现或验证，命令不会下载或训练。优先核对用户已有模型的输入规范、目标人群、独立验证及许可。缺标签时不能把规则或模型向量当作已验证的状态。
+
+|目标与任务参数|首选及验证|
+|---|---|
+|看原始波形 raw|直接绘图，检查计数、采样率与断流，无需模型|
+|α 节律变化 bandpower|Welch 功率谱，比较后脑电极同条件下的频带占比|
+|左右手运动想象 motor-imagery|[CSP + LDA](https://mne.tools/1.8/auto_examples/decoding/decoding_csp_eeg.html)，运动区多通道、本人标注、跨场次留出验证|
+|已知频率刺激 ssvep|CCA，比较枕区信号与目标频率，测无目标误触|
+|事件相关电位 erp|正则化 LDA，核实事件标记、时序与目标试次标签|
+|感受分类 emotion|频带特征加线性 SVM，使用本人同步自评并跨场次验证|
+|走神 attention 或疲劳 fatigue|逻辑回归，先定义任务探针、反应时或自评标签，比较行为基线与加入脑电后的误报漏报|
+|片段特征比较 encoder|先用频带距离作对照，确需向量时可选 [OmniEEG-0.1-Large](https://github.com/Omni-Intel/OmniEEG-0.1#model-overview)。商用先核许可|
+
+## 推荐时必须随附下载地址
+
+每个首选和备选都要在当轮给出对应的可点击文件链接，不能只给论文、项目首页或安装命令。下表以外的模型先核实官方文件可下载、任务和许可匹配。无法提供有效权重地址时，不推荐为现成模型。现场无法联网验证须标明。下载地址不等于用户已同意安装。
+
+- 预训练编码器只输出向量，列出主权重和配套文件。仅非商业候选，商用未另获许可时不推荐。
+- 经典算法给出下表的实现源码下载，明确“无预训练权重”，说明是否需自训。源码不是即用模型或平台安装包，安装优先选适配 Python 和系统的发行包。用户限定开箱即用时，没有匹配权重就明确告知。
+- 原始展示无需下载。命令返回 download_urls 供复核，download=false 表示未发起下载。
+
+|任务|下载|
+|---|---|
+|bandpower|[scipy](https://files.pythonhosted.org/packages/ae/00/48c2f661e2816ccf2ecd77982f6605b2950afe60f60a52b4cbbc2504aa8f/scipy-1.13.1.tar.gz)|
+|motor-imagery|[mne](https://files.pythonhosted.org/packages/49/95/7f452591f863ca9d5a98b171ca6d2b3c357e94ca02e02a87149776a7db8e/mne-1.8.0.tar.gz)、[scikit-learn](https://files.pythonhosted.org/packages/9e/a5/4ae3b3a0755f7b35a280ac90b28817d1f380318973cff14075ab41ef50d9/scikit_learn-1.6.1.tar.gz)|
+|ssvep|[scikit-learn](https://files.pythonhosted.org/packages/9e/a5/4ae3b3a0755f7b35a280ac90b28817d1f380318973cff14075ab41ef50d9/scikit_learn-1.6.1.tar.gz)|
+|erp|[scikit-learn](https://files.pythonhosted.org/packages/9e/a5/4ae3b3a0755f7b35a280ac90b28817d1f380318973cff14075ab41ef50d9/scikit_learn-1.6.1.tar.gz)|
+|emotion|[scipy](https://files.pythonhosted.org/packages/ae/00/48c2f661e2816ccf2ecd77982f6605b2950afe60f60a52b4cbbc2504aa8f/scipy-1.13.1.tar.gz)、[scikit-learn](https://files.pythonhosted.org/packages/9e/a5/4ae3b3a0755f7b35a280ac90b28817d1f380318973cff14075ab41ef50d9/scikit_learn-1.6.1.tar.gz)|
+|attention|[scikit-learn](https://files.pythonhosted.org/packages/9e/a5/4ae3b3a0755f7b35a280ac90b28817d1f380318973cff14075ab41ef50d9/scikit_learn-1.6.1.tar.gz)|
+|fatigue|[scikit-learn](https://files.pythonhosted.org/packages/9e/a5/4ae3b3a0755f7b35a280ac90b28817d1f380318973cff14075ab41ef50d9/scikit_learn-1.6.1.tar.gz)|
+|encoder|[model.safetensors](https://huggingface.co/omni-intel/OmniEEG-0.1/resolve/4df0dc8eccec1e476e7a196f7846c6a89b6b9f7e/model.safetensors)、[brain_atlas_forward.safetensors](https://huggingface.co/omni-intel/OmniEEG-0.1/resolve/4df0dc8eccec1e476e7a196f7846c6a89b6b9f7e/brain_atlas_forward.safetensors)、[config.json](https://huggingface.co/omni-intel/OmniEEG-0.1/resolve/4df0dc8eccec1e476e7a196f7846c6a89b6b9f7e/config.json)、[brain_atlas_meta.json](https://huggingface.co/omni-intel/OmniEEG-0.1/resolve/4df0dc8eccec1e476e7a196f7846c6a89b6b9f7e/brain_atlas_meta.json)|
+
+只有 encoder 使用下方专用安装流程。reuse 直接复用，free_space 先检查空间，ask_before_install 先询问。
 
 可说「我们会在这台电脑上装一份全域脑电模型，以后做其他应用也能共用。它能提取波形特征，用来比较两段脑电。首次从官方 GitHub、Hugging Face 和 Python 软件源下载，权重约 1.38 GB，依赖另计，保存在个人目录 .quanyu-eeg/models/OmniEEG-0.1。脑电留在本机。公开许可限非商业使用。现在帮你安装并继续吗？」
 

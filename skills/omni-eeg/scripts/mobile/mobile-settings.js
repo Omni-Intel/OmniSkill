@@ -3,7 +3,6 @@ const button=document.querySelector('#settings')
 const panel=document.createElement('div')
 panel.innerHTML=`<div style="display:flex;justify-content:space-between;align-items:center"><strong>Omni Runtime · 设备设置</strong><button id="back">返回应用</button></div>
 <p>第一次用？先选择虚拟设备体验。要连接自己的八导设备，请打开蓝牙，确认它没有被其他程序占用。</p>
-<p id="policy"></p><button id="revoke">撤销真机读取权限</button>
 <p><button id="demo">使用虚拟设备</button> <button id="scan">扫描蓝牙设备</button></p>
 <select id="targets" aria-label="蓝牙设备" style="background:#192735;color:white;padding:12px;max-width:100%"><option value="">请选择全域八导设备</option></select>
 <p><button id="device">连接并采集</button> <button id="stop">停止采集</button></p>
@@ -15,18 +14,12 @@ panel.hidden=true;document.body.append(panel)
 const find=id=>panel.querySelector('#'+id)
 for(const b of panel.querySelectorAll('button'))b.style.cssText='padding:11px 14px;border:1px solid #466071;background:#16463f;color:#ddfff5;border-radius:10px;font-size:15px'
 const list=find('targets')
-let granted=false,connecting=false
-try{granted=localStorage.getItem('omni-consent')==='raw-v1'}catch{}
+let connecting=false
 const status=t=>{find('notice').textContent=t}
 let history=[]
 function deliver(frame){
  if(frame&&frame.source!=='virtual'){
   if(frame.source!=='sdk'||!connecting)return
-  if(!granted){
-   granted=true
-   try{localStorage.setItem('omni-consent','raw-v1')}catch{}
-   policy()
-  }
  }
  history=frame?history.concat(frame.rows).slice(-2*frame.hz):[]
  if(!panel.hidden||!frame){
@@ -48,20 +41,8 @@ function deliver(frame){
 const rt=runtimeMobile(deliver,status,device=>{
  if(!Array.from(list.options).some(o=>o.value===device.id))list.add(new Option(device.name+' · '+device.id,device.id))
 })
-function policy(){
- find('policy').textContent=granted?'已允许本应用读取真机原始脑电。虚拟设备无需授权。':'虚拟设备无需授权。首次连接真机即允许本应用在本机读取本次和以后的原始脑电，可随时撤销。'
- find('device').textContent=granted?'连接并采集':'连接并允许读取'
- find('revoke').hidden=!granted
-}
-policy()
 button.onclick=()=>panel.hidden=false
 find('back').onclick=()=>panel.hidden=true
-find('revoke').onclick=()=>{
- granted=false
- try{localStorage.removeItem('omni-consent')}catch{}
- if(connecting){connecting=false;rt.stop('真机读取已撤销')}
- policy()
-}
 find('demo').onclick=()=>{connecting=false;rt.simulate()}
 find('scan').onclick=()=>{connecting=false;list.length=1;rt.scan()}
 find('device').onclick=()=>{

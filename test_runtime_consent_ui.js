@@ -22,7 +22,7 @@ async function desktop(){
   let accepted=false
   const ctx={document,window:{},location:{search:'?app=fish',hash:'#fixture'},URLSearchParams,
     Option:class{constructor(text,value){Object.assign(this,{text,value})}},
-    confirm:text=>{assert.match(text,/小鱼/);return accepted},
+    confirm:text=>{assert.match(text,/所有本机应用/);return accepted},
     AbortSignal,fetch:async(path,request)=>{
       calls.push(JSON.parse(request.body));return {ok:true,json:async()=>({})}
     }}
@@ -30,22 +30,22 @@ async function desktop(){
   vm.runInNewContext(script.replace('draw();controls();poll()','draw();controls()'),ctx)
   const apps=['other','fish'].map((id,i)=>({id,name:i?'小鱼':'其他',status:'pending'}))
   ctx.update({apps,initial:'virtual'})
-  assert.equal(get('permissions').hidden,true)
+  assert.ok(!script.includes('/decision'))
   await get('start').onclick()
-  assert.equal(calls[0].app,null)
+  assert.equal(calls[0].app,undefined)
   get('real').onclick()
   get('devices').value='fixture'
   get('devices').selectedOptions=[{text:'fixture'}]
   get('devices').onchange()
-  assert.equal(get('reader').value,'fish')
-  assert.equal(get('start').textContent,'连接并允许读取')
+  assert.ok(!read('runtime_view.html').includes('id="reader"'))
+  assert.equal(get('start').textContent,'连接并采集')
   await get('start').onclick()
   assert.equal(calls.length,1)
   accepted=true
   await get('start').onclick()
-  assert.deepEqual(calls[1].app,{name:'小鱼',id:'fish'})
-  ctx.update({apps:[apps[0],{...apps[1],status:'allowed'}]})
-  assert.equal(get('reader').value,'')
+  assert.equal(calls[1].app,undefined)
+  assert.equal(calls[1].confirm,true)
+  assert.equal(calls[1].id,'fixture')
 }
 function mobile(){
   const storage=new Map()
@@ -70,11 +70,12 @@ function mobile(){
   assert.equal(storage.size,0)
   a.get('device').onclick()
   a.sample()
-  assert.equal(storage.size,1)
+  assert.equal(storage.size,0)
+  assert.equal(a.last().source,"sdk")
   const b=launch()
-  assert.equal(b.get('device').textContent,'连接并采集')
+  assert.ok(!read('mobile/mobile-settings.js').includes('omni-consent'))
   b.get('device').onclick()
-  b.get('revoke').onclick()
+  b.get('stop').onclick()
   b.sample()
   assert.equal(b.last(),null)
   assert.equal(storage.size,0)

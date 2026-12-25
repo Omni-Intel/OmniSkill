@@ -12,7 +12,7 @@ def on_samples(frame):
     if frame is None:
         print('信号不可用，清空旧数据并暂停反馈。',flush=True)
         return
-    source = '真机' if frame['source']=='sdk' else '虚拟'
+    source = {'sdk':'真机','virtual':'虚拟','brainflow':'BrainFlow'}[frame['source']]
     print(f"{source} · {frame['hz']} Hz · {len(frame['names'])} 通道 · "
           f"收到 {len(frame['rows'])} 行 · 游标 {frame['cursor']}",flush=True)
 
@@ -28,7 +28,7 @@ def run(address,token,consume=on_samples):
 class Analysis:
     def add(self,frame):
         # Replace this with the app's own processing. A fresh instance is made on gaps.
-        return dict(mode='live',source='虚拟设备' if frame['source']=='virtual' else '真实设备',
+        return dict(mode='live',source={'sdk':'真实设备','virtual':'虚拟设备','brainflow':'BrainFlow'}[frame['source']],
                     value=f"{frame['cursor']} 个样本",note=f"{frame['hz']} Hz · {len(frame['names'])} 通道")
 
 

@@ -138,7 +138,7 @@ class Runtime:
         attempts = 0
         while self.valid():
             try:
-                source = (src.brainflow_windows(self.board,self.port,self.duration) if self.board
+                source = (src.brainflow_windows(self.board,self.port,self.duration,self.valid,self.monitor) if self.board
                           else src.live_windows(self.port,self.duration,self.valid,self.monitor))
                 with contextlib.closing(source) as blocks:
                     for block in blocks:

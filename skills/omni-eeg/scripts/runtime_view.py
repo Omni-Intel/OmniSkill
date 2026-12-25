@@ -48,7 +48,6 @@ class Scope:
     def __init__(self):
         self.lock = threading.Lock()
         self.cursor = 0
-        self.on_first = None
         self.clear()
 
     def clear(self):
@@ -61,9 +60,6 @@ class Scope:
 
     def push(self,hz,names,values):
         with self.lock:
-            if self.on_first:
-                callback,self.on_first=self.on_first,None
-                callback()
             if not self.hz:
                 self.samples = deque(maxlen=5*hz)
                 self.hz,self.names = hz,names
@@ -117,9 +113,15 @@ class Sources:
         self.links=None
 
     def scan(self,kind):
-        if kind not in ('ble','serial') or not self.scanning.acquire(False):
+        if kind not in ('ble','serial',*runtime_sources.BOARDS) or not self.scanning.acquire(False):
             raise ValueError('已有扫描任务或连接方式错误')
         try:
+            self.candidates={}
+            if kind in runtime_sources.BOARDS:
+                pairs=runtime_sources.serial_candidates(kind)
+                self.candidates={secrets.token_urlsafe(12):(ep,'BrainFlow · '+kind+' · '+label,time.monotonic(),kind)
+                                 for ep,label in pairs.items()}
+                return dict(devices=[dict(id=k,label=v[1]) for k,v in self.candidates.items()])
             from omni_device import board_api
             devices=board_api().discover(transport=kind,timeout=10)
             pairs={}
@@ -142,7 +144,7 @@ class Sources:
         except BlockingIOError:
             self.message='另一个 Runtime 正在运行，请先结束原会话'
         except Exception:
-            self.message='连接失败，请检查设备、电量、权限或 Runtime 共享状态'
+            self.message=('BrainFlow 连接失败或断流，请核对板型、接收器、驱动和串口占用后重新扫描' if rt.board else '连接失败，请检查设备、电量、权限或 Runtime 共享状态')
         finally:
             rt.done.set()
             rt.monitor.clear()
@@ -164,27 +166,24 @@ class Sources:
             if mode=='stop':
                 self._stop()
                 return {}
+            board=None
             port,label=None,'内置虚拟八导'
-            grant=None
             if mode=='real':
                 item=self.candidates.get(data.get('id'))
                 if not item or time.monotonic()-item[2]>120 or data.get('confirm') is not True:
                     raise ValueError('请重新扫描并确认要采集的设备')
-                port,label,_=item
-                app=data.get('app')
-                if app is not None:
-                    if not isinstance(app,dict) or not all(isinstance(app.get(k),str) for k in ('id','name')):
-                        raise ValueError('无效的应用请求')
-                    grant=self.links.on_connected(app)
+                port,label,_=item[:3]
+                if len(item)>3:
+                    board=item[3]
+                    if port not in runtime_sources.serial_candidates(board):
+                        raise ValueError('串口已移除，请重新扫描')
             elif mode!='virtual':
                 raise ValueError('需要选择来源')
             self._stop()
-            rt=Runtime(port=port,seconds=None)
+            rt=Runtime(port=port,seconds=None,board=board)
             rt.read_key=secrets.token_urlsafe(32)
             rt.started=time.monotonic()
             rt.monitor=Scope()
-            if grant:
-                rt.monitor.on_first=lambda: rt.valid() and grant()
             self.runtime,self.label=rt,label
             self.message='正在接入'
             self.worker=threading.Thread(target=self._serve,args=(rt,))
@@ -217,7 +216,7 @@ class Sources:
 
     def authorized(self,token):
         rt=self.runtime
-        if not rt or not token.isascii() or (not secrets.compare_digest(rt.read_key,token) and not (self.links and self.links.allows(token,virtual=rt.stream.source=='virtual'))) or not rt.valid():
+        if not rt or not token.isascii() or (not secrets.compare_digest(rt.read_key,token) and not (self.links and self.links.allows(token))) or not rt.valid():
             raise PermissionError()
         return rt
 
@@ -277,6 +276,8 @@ class Page(BaseHTTPRequestHandler):
         try:
             after=int(args.get('after',['0'])[0])
             if url.path=='/v1/eeg':
+                if self.headers.get('Origin') is not None:
+                    return self.reply({},403)
                 return self.reply(self.server.sources.samples(bearer(self.headers),epoch,after))
             if not self.allowed():
                 return self.reply({},403)
@@ -284,7 +285,6 @@ class Page(BaseHTTPRequestHandler):
                 return self.reply({},404)
             body=self.server.sources.snapshot(epoch,after)
             body['ws']=self.server.ws
-            body['apps']=self.server.sources.links.listing()
             self.reply(body)
         except PermissionError:
             self.reply({},403)
@@ -358,10 +358,7 @@ class Page(BaseHTTPRequestHandler):
             if self.path=='/quit':
                 threading.Thread(target=self.server.shutdown,daemon=True).start()
                 return self.reply({})
-            if self.path=='/decision':
-                self.server.sources.links.decide(data['id'],data['status'])
-                result={}
-            elif self.path=='/access':
+            if self.path=='/access':
                 result=self.server.sources.access(data.get('rotate') is True)
             elif self.path=='/scan':
                 result=self.server.sources.scan(data.get('kind'))

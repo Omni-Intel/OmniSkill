@@ -24,7 +24,7 @@ class Names(unittest.TestCase):
         self.project=self.root/'project'
         self.project.mkdir()
 
-    def test_rename_move_revoke_and_same_name(self):
+    def test_legacy_clients_rename_move_and_same_name(self):
         root=self.root/'.quanyu-eeg/links'
         root.mkdir(parents=True)
         links=Links(root)
@@ -38,25 +38,20 @@ class Names(unittest.TestCase):
                 name,app_id=profile(self.project,idea='打字时让小鱼游起来')
                 self.assertEqual(name,'打字小鱼')
                 user=_identity(name,self.project)
-                self.assertEqual(_discover(name,user,app_id)[1],'pending')
-                links.decide(user,'allowed')
+                self.assertEqual(_discover(name,user,app_id)[1],'allowed')
                 moved=self.project.rename(self.root/'moved')
                 self.assertEqual(profile(moved,'月光小鱼',rename=True)[1],app_id)
                 self.assertEqual(user,_identity('月光小鱼',moved))
                 self.assertEqual(_discover('月光小鱼',user,app_id)[1],'allowed')
-                self.assertEqual(Links(root).records[user],dict(name='月光小鱼',status='allowed',app_id=app_id))
+                self.assertFalse((root/'grants.json').exists())
                 self.project.mkdir()
                 _,other=profile(self.project,'月光小鱼')
                 self.assertNotEqual(app_id,other)
                 second=_identity('月光小鱼',self.project)
                 self.assertNotEqual(second,user)
-                self.assertEqual(_discover('月光小鱼',second,other)[1],'pending')
+                self.assertEqual(_discover('月光小鱼',second,other)[1],'allowed')
                 self.assertRaises(ConnectionError,_discover,'冒名',user,other)
                 self.assertRaises(ConnectionError,_discover,'冒名',user)
-                links.decide(user,'denied')
-                profile(moved,'小鱼',rename=True)
-                self.assertEqual(_discover('小鱼',user,app_id)[1],'denied')
-                self.assertEqual(Links(root).records[user]['name'],'小鱼')
                 with patch.object(Path,'home',return_value=self.root/'other-user'):
                     self.assertNotEqual(_identity('小鱼',moved),user)
             finally:

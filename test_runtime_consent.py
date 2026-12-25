@@ -27,7 +27,7 @@ class Consent(unittest.TestCase):
         self.src.candidates['test']=('ble://fixture','fixture',time.monotonic())
         self.a=dict(name='Fish',id='a'*64)
         self.b=dict(name='Other',id='b'*64)
-        self.real=dict(mode='real',confirm=True,id='test',app=self.a)
+        self.real=dict(mode='real',confirm=True,id='test')
 
     def key(self,app):
         return hmac.digest(self.links.boot.encode(),('read:'+app['id']).encode(),hashlib.sha256).hex()
@@ -38,43 +38,69 @@ class Consent(unittest.TestCase):
     def push(self):
         self.src.runtime.monitor.push(250,['CH1'],[2.0])
 
-    def test_only_chosen_reader_on_first_sample(self):
+    def test_two_apps_switch_stop_and_restart(self):
+        old=self.root/'grants.json'
+        old.write_text('{"old":{"status":"denied"}}')
+        self.links=self.src.links=Links(self.root)
         self.src.change(dict(mode='virtual'))
         for app in (self.a,self.b):
             self.assertEqual(self.request(app,True),'allowed')
             self.assertEqual(self.src.samples(self.key(app),'',0)['source'],'virtual')
-        self.assertFalse(self.links.path.exists())
         self.src.change(self.real)
-        for app in (self.a,self.b):
-            self.assertRaises(PermissionError,self.src.samples,self.key(app),'',0)
         self.push()
-        self.assertEqual(self.src.samples(self.key(self.a),'',0)['rows'],[[2.0]])
-        self.assertRaises(PermissionError,self.src.samples,self.key(self.b),'',0)
-        self.src.change(dict(mode='virtual'))
-        self.src.change(dict(mode='real',confirm=True,id='test'))
-        self.links=self.src.links=Links(self.root)
-        self.assertEqual(self.request(self.a),'allowed')
-        self.assertEqual(self.request(self.b),'pending')
-        self.push()
-        self.assertEqual(self.src.samples(self.key(self.a),'',0)['source'],'sdk')
-        self.links.decide(self.a['id'],'denied')
-        self.assertRaises(PermissionError,self.src.samples,self.key(self.a),'',0)
-        self.src.change(dict(mode='virtual'))
-        self.assertEqual(self.request(self.a,True),'allowed')
-        self.assertEqual(self.src.samples(self.key(self.a),'',0)['source'],'virtual')
-        self.assertEqual(self.request(self.a),'denied')
-        self.assertRaises(ValueError,self.src.change,self.real)
-
-    def test_cancel_failure_and_revocation_during_connect(self):
-        self.request(self.a)
-        self.assertRaises(ValueError,self.src.change,dict(self.real,confirm=False))
-        self.assertRaises(ValueError,self.src.change,dict(self.real,app=self.b))
-        self.assertRaises(ValueError,self.src.change,dict(self.real,app=dict(self.a,name='Other')))
-        self.src.change(self.real)
+        keys=[self.key(self.a),self.key(self.b),self.links.read_token]
+        for key in keys:
+            self.assertEqual(self.src.samples(key,'',0)['rows'],[[2.0]])
+        self.assertRaises(PermissionError,self.src.samples,'invalid','',0)
         self.src.change(dict(mode='stop'))
-        self.assertFalse(self.links.path.exists())
+        for key in keys:
+            self.assertRaises(PermissionError,self.src.samples,key,'',0)
+        self.links=self.src.links=Links(self.root)
         self.src.change(self.real)
-        self.links.decide(self.a['id'],'denied')
         self.push()
-        self.assertEqual(self.request(self.a),'denied')
-        self.assertRaises(PermissionError,self.src.samples,self.key(self.a),'',0)
+        for key in keys:
+            self.assertRaises(PermissionError,self.src.samples,key,'',0)
+        self.assertEqual(self.src.samples(self.links.read_token,'',0)['source'],'sdk')
+        self.assertEqual(old.read_text(),'{"old":{"status":"denied"}}')
+
+    def test_device_confirmation_still_required(self):
+        self.assertRaises(ValueError,self.src.change,dict(self.real,confirm=False))
+        self.assertIsNone(self.src.runtime)
+        self.src.change(self.real)
+        self.push()
+        self.assertEqual(self.request(self.b),'allowed')
+        self.assertEqual(self.src.samples(self.key(self.b),'',0)['rows'],[[2.0]])
+        self.assertFalse((self.root/'grants.json').exists())
+
+    def test_loopback_reader_cannot_control_or_read_from_web_origin(self):
+        from http.client import HTTPConnection
+        from http.server import ThreadingHTTPServer
+        from runtime_view import Page
+        import threading
+        self.src.change(self.real)
+        self.push()
+        with ThreadingHTTPServer(('127.0.0.1',0),Page) as server:
+            server.host='127.0.0.1:'+str(server.server_port)
+            server.sources=self.src
+            server.auth=b'Bearer owner-fixture'
+            worker=threading.Thread(target=server.serve_forever,daemon=True)
+            worker.start()
+            try:
+                headers={'Authorization':'Bearer '+self.links.read_token}
+                def status(path='/v1/eeg',options=headers,method='GET'):
+                    conn=HTTPConnection('127.0.0.1',server.server_port,timeout=3)
+                    try:
+                        conn.request(method,path,headers=options)
+                        return conn.getresponse().status
+                    finally:
+                        conn.close()
+                self.assertEqual(status(),200)
+                self.assertEqual(status(options={}),403)
+                self.assertEqual(status(options=dict(headers,Origin='https://example.org')),403)
+                self.assertEqual(status(options=dict(headers,Host='example.org')),403)
+                self.assertEqual(status('/source',dict(headers,Origin='http://'+server.host),'POST'),403)
+                self.src.change({'mode':'stop'})
+                self.assertEqual(status(),403)
+            finally:
+                server.shutdown()
+                worker.join(3)

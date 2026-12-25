@@ -28,7 +28,7 @@ def batches(address, token, stop=None):
             data = json.loads(response.read(8388608))
         finally:
             conn.close()
-        if data.get('schema')!='omni.eeg.v1' or data.get('unit')!='uV' or data.get('source') not in ('sdk','virtual'):
+        if data.get('schema')!='omni.eeg.v1' or data.get('unit')!='uV' or data.get('source') not in ('sdk','virtual','brainflow'):
             raise ValueError('不支持的 Runtime 数据格式')
         identity = (data['session_id'],data['source'],data['epoch'],data['hz'],data['names'])
         reset = data['gap'] or (previous is not None and
@@ -91,12 +91,18 @@ def _identity(name,installation):
     return hashlib.sha256(token.encode()).hexdigest()
 
 
-def _discover(name,ident,app_id=None):
+def _discover(name,ident,app_id=None,installation=None):
     import hmac
     import secrets
     from pathlib import Path
     service=json.loads((Path.home()/'.quanyu-eeg/links/service.json').read_text())
     port=int(service['port'])
+    if not 0<port<=65535:
+        raise ValueError('无效端口')
+    if 'read_token' in service:
+        return 'http://127.0.0.1:%d/v1/eeg'%port,'allowed',service['read_token']
+    if ident is None:
+        name,ident=app_identity(name,installation)
     nonce=secrets.token_hex(16)
     conn=http.client.HTTPConnection('127.0.0.1',port,timeout=2)
     try:
@@ -129,9 +135,8 @@ def app_identity(name,installation):
 
 
 def follow(name,installation,consume,notify,stop):
-    """Wait for consent once, then rediscover on service, device or session changes."""
+    """Read automatically under the current OS account. Keep support for older services."""
     app_id=project_id(installation)
-    name,ident=app_identity(name,installation)
     last=None
     def report(status):
         nonlocal last
@@ -139,11 +144,11 @@ def follow(name,installation,consume,notify,stop):
             if last=='live' and status!='live':
                 consume(None)
             last=status
-            notify(status,ident[:8])
+            notify(status,'')
     try:
         while not stop.is_set():
             try:
-                address,status,token=_discover(name,ident,app_id)
+                address,status,token=_discover(name,None,app_id,installation)
                 if status!='allowed':
                     report(status)
                 else:

@@ -5,20 +5,14 @@
 .api{margin:16px 0}.endpoint{display:flex;align-items:center;gap:14px;margin:10px 0;background:#f2f6fa;padding:6px 10px;border-radius:9px;flex-wrap:wrap}.endpoint strong{width:96px;color:#376076}.endpoint code{flex:1;min-width:170px;color:#115d54;overflow-wrap:anywhere}.endpoint button{min-height:30px;padding:4px 10px}#feedback{color:#106f64}summary{cursor:pointer;color:#12695d;margin-top:10px}pre{overflow:auto;padding:14px;background:#102436;color:#e5f3ff;border-radius:10px}
 #actions{flex-wrap:nowrap;gap:10px}#devices{min-width:0;max-width:min(100%,510px)}#selectrow{align-items:center}
 @media(max-width:760px){#devices{flex:1 1 100%;width:100%}#actions{width:100%}#actions button{flex:1}}
-#permissions .bar.app{margin-top:12px;border-top:1px solid #e0e8ef;padding-top:12px}
-#permissions.pending{border-color:#51ad9c}#apps .allow{background:#106f64;color:white}
 </style>
 <main>
 <header><div class="row"><svg width="35" height="35" viewBox="0 0 28 28"><path d="M1 14H6L10 5L15 23L20 9L23 14H27" fill="none" stroke="white" stroke-linejoin="round" stroke-width="2.5"/></svg><strong>Omni Runtime</strong></div><div class="row"><small>仅本机访问 · 不保存脑电文件</small><span id="badge">未采集</span><button id="quit">退出 Runtime</button></div></header>
-<aside id="permissions" hidden><div class="bar"><h2>真机读取权限</h2><small>仅允许你认识的本机应用</small></div>
-<p class="muted">模拟数据无需授权。真机权限只允许应用读取当前及以后采集的原始脑电，不能控制设备。换设备或重启后仍有效，可随时撤销。</p>
-<div id="apps"></div></aside>
 <aside><div class="bar"><h2>数据来源</h2><small id="active">当前未连接设备</small></div>
 <div class="controls"><nav><button id="virtual">虚拟设备</button><button id="real">真实设备</button></nav>
 </div>
-<div id="selectrow" class="row"><select id="kind" aria-label="连接方式"><option value="ble">蓝牙 BLE</option><option value="serial">USB 串口</option></select><button id="scan">扫描设备</button>
+<div id="selectrow" class="row"><select id="kind" aria-label="连接方式"><option value="ble">全域 · 蓝牙 BLE</option><option value="serial">全域 · USB 串口</option><option value="cyton">BrainFlow · Cyton</option><option value="daisy">BrainFlow · Cyton + Daisy</option><option value="ganglion">BrainFlow · Ganglion 串口接收器</option></select><button id="scan">扫描设备</button>
 <select id="devices" aria-label="选择真实设备"><option value="">请先扫描</option></select>
-<label id="readerRow" hidden>首次读取真机数据的应用 <select id="reader"></select></label>
 <div class="row" id="actions"><button id="start">开始模拟</button><button id="stop" disabled>停止采集</button></div></div>
 <p id="hint" class="muted"></p><p id="problem" role="alert"></p></aside>
 <section><div class="bar"><div class="row"><h1>实时波形</h1><small id="meta"></small></div>
@@ -30,7 +24,7 @@
 <div class="endpoint"><strong>WebSocket</strong><code id="ws">等待服务</code><button id="copyws">复制地址</button></div>
 <div class="endpoint"><strong>HTTP GET</strong><code id="http"></code><button id="copyhttp">复制地址</button></div>
 <p id="feedback" role="status"></p>
-<small>Skill 应用会自动发现 Runtime，模拟直接读取，首次连接真机时一并确认。手动调试时，在请求头中添加 <code>Authorization: Bearer &lt;只读令牌&gt;</code>。停止、切换来源或重置后，手动令牌失效，不影响已授权应用。</small>
+<small>Skill 应用会自动发现 Runtime，模拟和真机均自动接入。手动调试时，在请求头中添加 <code>Authorization: Bearer &lt;只读令牌&gt;</code>。停止、切换来源或重置后，手动令牌失效，不影响自动接入的应用。</small>
 <details><summary>如何读取数据 · Python 示例</summary>
 <p>WebSocket 持续推送，HTTP 返回最近 5 秒内的样本。每行是一个采样点，列顺序见 names，单位为微伏，hz 为采样率。stale 为真时暂停使用数据。epoch 变化或 gap 为真时清空旧缓存。限本机应用后端调用。</p>
 <pre id="example"></pre><button id="copycode">复制示例</button></details></aside>
@@ -46,14 +40,9 @@ $('quit').onclick=async()=>{
   $('quit').disabled=true;alert('Runtime 已退出。可以关闭此页面，之后可从应用「设置」再次打开。')
  }
 }
-const caller=new URLSearchParams(location.search).get('app')
-let applicants=[],realLive=false
-function selectedApp(){return applicants.find(a=>a.id===$('reader').value)}
+function thirdParty(){return ['cyton','daisy','ganglion'].includes($('kind').value)}
 function controls(){
  const real=mode==='real'
- $('readerRow').hidden=!real||!applicants.length
- $('reader').disabled=busy
- $('permissions').hidden=!$('apps').childElementCount
  for(const k of ['virtual','real']){
   $(k).classList.toggle('on',mode===k);$(k).setAttribute('aria-pressed',String(mode===k))
   $(k).disabled=busy
@@ -64,8 +53,7 @@ function controls(){
  $('kind').disabled=$('scan').disabled=busy||scanning
  $('devices').disabled=busy||scanning
  put('start',started?(real?'切换到所选设备':($('active').textContent.includes('内置虚拟')?'重新开始模拟':'切换到虚拟设备')):(real?'连接并采集':'开始模拟'))
- if(real&&selectedApp())put('start','连接并允许读取')
- put('hint',(real?'仅支持全域 ESP32 八导。扫描后请核对设备标识；串口列表可能包含其他设备。':'内置八导模拟信号，不反映你的睁闭眼或专注程度。')+(started?' 确认切换前当前来源继续运行。':''))
+ put('hint',(real?'采集时同一系统账户的所有本机应用均可读取原始脑电。'+(thirdParty()?'插入对应 USB 接收器，扫描只列出候选串口。拔插对比并核对板型后再连接。Ganglion 仅支持旧款串口接收器。':'仅支持全域 ESP32 八导。扫描后请核对设备标识，串口列表可能包含其他设备。'):'内置八导模拟信号，不反映你的睁闭眼或专注程度。')+(started?' 确认切换前当前来源继续运行。':''))
 }
 function choose(k){mode=k;first=false;put('problem','');controls()}
 $('virtual').onclick=()=>choose('virtual');$('real').onclick=()=>choose('real')
@@ -82,7 +70,7 @@ $('scan').onclick=async()=>{
  scanning=true;put('scan','扫描中…');put('problem','');resetOptions('正在查找设备…')
  try{
   const {devices}=await api('/scan',{kind:$('kind').value})
-  resetOptions(devices.length?'请选择设备':'未发现设备，请检查供电和权限')
+  resetOptions(devices.length?'请选择设备':thirdParty()?'未找到串口，请检查 USB 接收器与驱动':'未发现设备，请检查供电和权限')
   for(const d of devices)$('devices').add(new Option(d.label,d.id))
  }catch(e){resetOptions('请重新扫描');put('problem',e.message)}
  finally{scanning=false;put('scan','重新扫描');controls()}
@@ -93,30 +81,35 @@ function clear(msg){
 }
 async function change(stop){
  const id=$('devices').value
- const reader=mode==='real'&&selectedApp()
- const app=reader?{id:reader.id,name:reader.name}:null
- const consent=app?'\n同时允许「'+app.name+'」在本机读取本次和以后采集的原始脑电，换设备仍有效，可随时撤销。':''
  if(!stop){
-  if(mode==='real'&&!confirm('确认连接并持续采集，直到手动停止？\n'+$('devices').selectedOptions[0].text+consent+'\n不保存脑电文件。持有本次只读令牌的本机应用可以读取原始波形。通信异常时最多重试原端点两次。'+(started?'\n将停止当前来源并清空旧波形。':'')))return
+  if(mode==='real'&&!confirm('确认连接并持续采集，直到手动停止？\n'+$('devices').selectedOptions[0].text+'\n不保存脑电文件。当前系统账户下的所有本机应用都能读取原始脑电，包括以前拒绝过的应用。停止采集即停止共享。'+(thirdParty()?'请确认串口属于该设备。断流后请手动重连。':'通信异常时最多重试原端点两次。')+(started?'\n将停止当前来源并清空旧波形。':'')))return
  }
  revision++;busy=true;controls();clear(stop?'正在停止…':'正在切换来源…');put('problem','')
- try{await api('/source',stop?{mode:'stop'}:{mode,id,app,confirm:mode==='real'})}
+ try{await api('/source',stop?{mode:'stop'}:{mode,id,confirm:mode==='real'})}
  catch(e){put('problem',e.message)}
  finally{busy=false;controls()}
 }
 put('http',location.origin+'/v1/eeg')
-put('example',`# Python 3，无需安装依赖
-import json, getpass, time, urllib.request, urllib.parse
-url = "${location.origin}/v1/eeg"
-key = getpass.getpass("粘贴只读令牌：")
+put('example',`# Python 3，自动发现本机 Runtime。停止采集或退出时结束。
+import http.client, json, time, urllib.parse
+from pathlib import Path
+service = json.loads((Path.home()/".quanyu-eeg/links/service.json").read_text())
+headers = {"Authorization": "Bearer " + service["read_token"]}
 query = {}
 while True:
-    req = urllib.request.Request(url + "?" + urllib.parse.urlencode(query),
-        headers={"Authorization": "Bearer " + key})
-    with urllib.request.urlopen(req, timeout=3) as res:
+    conn = http.client.HTTPConnection("127.0.0.1", int(service["port"]), timeout=3)
+    try:
+        conn.request("GET", "/v1/eeg?" + urllib.parse.urlencode(query), headers=headers)
+        res = conn.getresponse()
+        if res.status == 403:
+            break
+        if res.status != 200:
+            raise ConnectionError(res.status)
         data = json.load(res)
+    finally:
+        conn.close()
     if not data["stale"] and data["rows"]:
-        print(data["hz"], data["names"], data["rows"][-1])
+        print(data["source"], data["hz"], len(data["names"]), data["cursor"])
     query = {"epoch": data["epoch"], "after": data["cursor"]}
     time.sleep(0.1)`)
 async function copy(value,label){
@@ -135,7 +128,7 @@ $('key').onclick=async()=>{
  catch(e){put('feedback',e.message)}
 }
 $('rotate').onclick=async()=>{
- if(!confirm('重置后，已接入的应用将断开，需要重新复制令牌。'))return
+ if(!confirm('仅手动调试令牌会失效。自动接入的应用继续读取。'))return
  try{await api('/access',{rotate:true});put('feedback','旧令牌已失效，请复制新令牌')}
  catch(e){put('feedback',e.message)}
 }
@@ -169,48 +162,10 @@ function draw(){
  }
 }
 window.onresize=$('span').onchange=$('gain').onchange=draw
-let shownApps=''
-function showApps(items){
- const id=JSON.stringify([items,realLive])
- if(id===shownApps)return
- shownApps=id
- const previous=$('reader').value
- applicants=items.filter(a=>a.status==='pending')
- const list=$('reader')
- list.replaceChildren(new Option('不新增授权',''))
- for(const a of applicants)list.add(new Option(a.name+' · '+a.id.slice(0,8),a.id))
- if(applicants.some(a=>a.id===previous))list.value=previous
- else if(!list.dataset.chosen&&applicants.some(a=>a.id===caller))list.value=caller
- else if(!caller&&!list.dataset.chosen&&items.length===1&&applicants.length===1)list.value=applicants[0].id
- list.onchange=()=>{list.dataset.chosen='yes';controls()}
- $('permissions').classList.toggle('pending',items.some(i=>i.status==='pending'))
- $('apps').replaceChildren()
- for(const item of items){
-  if(item.status==='pending'&&!realLive)continue
-  const row=document.createElement('div'),buttons=document.createElement('div'),label=document.createElement('strong')
-  row.className='bar app';buttons.className='row'
-  label.textContent=item.name+' · '+item.id.slice(0,8)+'　'+({allowed:'已授权',denied:'已禁止',pending:'请求读取原始脑电'})[item.status]
-  const action=(status,title)=>{
-   const b=document.createElement('button')
-   b.textContent=title;b.className=status==='allowed'?'allow':''
-   b.onclick=async()=>{
-    b.disabled=true
-    try{await api('/decision',{id:item.id,status})}
-    catch(e){put('problem',e.message);b.disabled=false}
-   }
-   buttons.append(b)
-  }
-  if(item.status!=='allowed')action('allowed',item.status==='pending'?'接入当前真机':'重新允许')
-  if(item.status!=='denied')action('denied',item.status==='pending'?'拒绝':'撤销授权')
-  row.append(label,buttons);$('apps').append(row)
- }
-}
 function update(s){
- realLive=s.source==='sdk'&&!!s.wave?.hz
- showApps(s.apps||[])
  if(s.ws)put('ws',s.ws)
  if(started!==!!s.wave)put('feedback','')
- if(first){const requested=new URLSearchParams(location.search).get('source');mode=s.wave?(s.source==='sdk'?'real':'virtual'):(['virtual','real'].includes(requested)?requested:(s.initial||'virtual'));first=false}
+ if(first){const requested=new URLSearchParams(location.search).get('source');mode=s.wave?(s.source==='virtual'?'virtual':'real'):(['virtual','real'].includes(requested)?requested:(s.initial||'virtual'));first=false}
  started=!!s.wave;controls()
  $('badge').classList.toggle('live',started)
  if(!started){
@@ -218,7 +173,7 @@ function update(s){
  }
  const v=s.wave
  put('active','当前 · '+s.label);controls()
- put('badge',(s.source==='virtual'?'模拟':'真机')+' · 已采集 '+[Math.floor(s.elapsed/3600),Math.floor(s.elapsed/60)%60,s.elapsed%60].map(v=>String(v).padStart(2,'0')).join(':'))
+ put('badge',(s.source==='virtual'?'模拟':s.source==='brainflow'?'BrainFlow':'真机')+' · 已采集 '+[Math.floor(s.elapsed/3600),Math.floor(s.elapsed/60)%60,s.elapsed%60].map(v=>String(v).padStart(2,'0')).join(':'))
  if(epoch!==v.epoch||cursor+v.rows.length!==v.cursor)rows=[]
  epoch=v.epoch;cursor=v.cursor;hz=v.hz;names=v.names
  if(v.stale){clear(s.reason==='reconnecting'?'连接中断，正在重连原设备':'等待新样本…');return}
