@@ -21,11 +21,11 @@ python3 -IB scripts/brain platform pack garden --out garden.omniapp
 python3 -IB scripts/brain platform check garden.omniapp
 ```
 
-包上限 96 KiB，五文件。platform publish 仅写本机目录。确认公开授权后执行以下命令，指定玩家用 beta。一次提交最多八款，每款一个版本，账号普通额度三款、每款三版、总计 384 KiB。平台保留 cn.omni.*，第一方需另验受邀身份与固定包摘要。
+包上限 96 KiB，五文件。platform publish 仅写本机目录。确认公开授权后执行以下命令，开放内测将下方的 `--channel public` 换成 `--channel beta --confirm-open-beta`。两种渠道上架后均可被所有访客看到，须先取得作者对所有访客开放的授权。兼容旧版私有内测的服务不可按新版开放内测处理。一次提交最多八款，每款一个版本，账号普通额度三款、每款三版、总计 384 KiB。平台保留 cn.omni.*，第一方需另验受邀身份与固定包摘要。
 
 ```sh
 python3 -IB scripts/brain platform submit garden.omniapp --channel public --confirm-rights
 python3 -IB scripts/brain platform remote
 ```
 
-仅在固定官网由开发者本人完成配对。普通自定义场景进入人工审核，核查来源、封面、权限、内容与实测。未上架时不得声称发布完成。断网先查 platform pilot status，再用原包重试。比对 ID、版本、摘要、public 渠道和空白玩家下载。旧星图可选 platform pilot journey sky。
+使用 `python3 -IB scripts/brain platform pilot login` 可单独验证授权，会话不会保留。投稿时再次配对。仅在固定官网由开发者本人完成配对。普通自定义场景进入人工审核，核查来源、封面、权限、内容与实测。未上架时不得声称发布完成。断网先查 platform pilot status，再用原包重试。比对 ID、版本、摘要、public 渠道和空白玩家下载。若旧站拒绝配对，确认服务版本，暂停自动投稿。仅在官网明确提供手动送审且支持当前包时，可由本人登录开发者账号，在「我的应用」上传同一验过的包，核对摘要、声明与范围。旧星图可选 platform pilot journey sky。

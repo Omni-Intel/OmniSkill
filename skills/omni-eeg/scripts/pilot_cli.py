@@ -16,9 +16,12 @@ def main(argv):
             item.add_argument('--version',default='1.0.0',required=op=='revise')
         else:item.add_argument('--email',help=argparse.SUPPRESS)
         if op=='publish':
-            item.add_argument('--channel',choices=['beta','public'],required=True)
+            item.add_argument('--channel',choices=['beta','public'],required=True,help='beta 开放内测和 public 均面向所有访客')
             item.add_argument('--confirm-rights',action='store_true',required=True)
+            item.add_argument('--confirm-open-beta',action='store_true',help='确认开放内测上架后所有访客可见')
     x=cmd.parse_args(argv)
+    if x.action=='publish' and x.channel=='beta' and not x.confirm_open_beta:
+        cmd.error('开放内测对所有访客可见。取得公开授权后添加 --confirm-open-beta')
     if x.action in ('create','revise'):
         import contextlib,io
         if x.action=='create':
@@ -47,7 +50,7 @@ def journey(args):
     print(info['name'],info['author'],info['version'],board['style'],'本地路径预览 · 桌面使用触发事件，真机未测')
     for i in range(0,25,5):
         print(' '.join('%2d'%(board['points'].index(n)+1) if n in board['points'] else ' ·' for n in range(i,i+5)))
-    channel=input('确认拥有发布权后输入 public 公开或 beta 指定玩家，回车仅保存：').strip()
+    channel=input('确认拥有发布权后输入 public 公开或 beta 开放内测（两者上架后均对所有访客可见），回车仅保存：').strip()
     if channel not in ('beta','public'):return
     return online('publish',target,channel,data)
 
@@ -69,12 +72,19 @@ def online(action,path,channel,expected=None):
     verifier=secrets.token_urlsafe(32)
     def request(sid,op,csrf='',**fields):
         res=call(sid,dict(op=op,**fields),csrf)
+        if op=='pair' and res['status']==400:
+            sys.exit('官网拒绝 Skill 配对（HTTP 400），尚未上传。请检查服务版本和权限：'+transport.server+'/store')
         if res['status']!=200:sys.exit(res['data']['error'])
         return res
     pair=request('','pair',challenge=hashlib.sha256(verifier.encode()).hexdigest())['data']
+    import webbrowser
     pin=pair['pin']
+    if not os.environ.get('OMNI_QA_CA') and transport.server==transport.DEFAULT:
+        webbrowser.open(transport.server+'/store#connect/skill/'+pair['requestId'])
     print('核对官网标识',pair['requestId'][:8],'并确认。若未打开，请手动授权。')
-    print('打开',transport.server+'/store#device','授权码',pin,'（3 分钟，仅自己输入，不要分享）',flush=True)
+    if sys.stdout.isatty() or os.getenv('OMNI_QA_CA'):
+        print('打开',transport.server+'/store#device','授权码',pin,'（3 分钟，仅自己输入，不要分享）',flush=True)
+    else:print('请在本机浏览器完成授权。未打开请在交互终端重试。',flush=True)
     for i in range(60):
         time.sleep(3)
         sid=request('','exchange',verifier=verifier)['session']
@@ -88,24 +98,27 @@ def online(action,path,channel,expected=None):
         view=request(sid,'view')['data']
         if view['user']!=user:sys.exit('账号状态已改变，请重新授权')
         if action=='publish':
+            if channel=='beta' and view.get('openBeta') is not True:
+                sys.exit('官网尚不支持开放内测，未上传。')
             for raw,info in batch:
                 def matches(v):
                     return next((b for b in v['builds'] if (b['app'],b['version'],b['digest'])==(info['id'],info['version'],info['digest'])),None)
                 if not matches(view):
                     try:
-                        request(sid,'upload',csrf,app=info['id'],digest=info['digest'],package=base64.b64encode(raw).decode(),confirm=True,confirmPublic=channel=='public',**r.metadata(info,channel))
+                        request(sid,'upload',csrf,app=info['id'],digest=info['digest'],package=base64.b64encode(raw).decode(),confirm=True,confirmPublic=True,**r.metadata(info,channel))
                     except OSError:print('提交未确认，正在回读')
                 view=request(sid,'view')['data']
                 row=matches(view)
                 if not row:sys.exit('未发现回执，网络恢复后用同一工程重试')
                 print(json.dumps({k:row[k] for k in ('app','version','digest','channels','state','report')},ensure_ascii=False))
-                if channel not in row['channels']:
+                if channel not in row['channels'] or (channel=='beta' and not row.get('openBeta')):
                     print('待处理，尚未在所选范围上架。请查看审核意见。')
                     continue
                 print(info['name'],'已上架',channel)
-                if channel=='public':
+                if channel in ('public','beta'):
                     key='/'.join((info['id'],info['version'],info['digest']))
                     print(transport.server+'/store#play/'+key,'omniwave://play/'+key)
+        elif action=='login':print('官网登录授权已验证，本次会话即将退出。')
         else:print(json.dumps([{k:b[k] for k in ('app','id','version','digest','channels','state','report')} for b in view['builds']],ensure_ascii=False))
     finally:
         if csrf:

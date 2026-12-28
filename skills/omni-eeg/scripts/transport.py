@@ -5,13 +5,12 @@ def origin(value):
     u=urllib.parse.urlsplit(value)
     if not u.hostname or u.port==0:raise ValueError('地址无效')
     return 'https://'+u.netloc.lower()
-DEFAULT=''
+DEFAULT='https://64.188.6.42:19443'
 server=DEFAULT
 if os.getenv('OMNI_QA_CA'):
     server=origin(os.environ['OMNI_SERVER'])
     if urllib.parse.urlsplit(server).hostname not in ('localhost','127.0.0.1'):raise ValueError('QA 仅限回环')
 def call(sid,data,csrf='',endpoint=None):
-    if not os.getenv('OMNI_QA_CA'):raise ValueError('试用候选仅支持本地验证')
     u=urllib.parse.urlsplit(origin(endpoint or server))
     ca=os.getenv('OMNI_QA_CA')
     if ca and u.hostname not in ('localhost','127.0.0.1'):raise ValueError('测试 CA 仅限回环')

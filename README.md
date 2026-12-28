@@ -1,12 +1,14 @@
 # Omni EEG · 全域脑电（omni-eeg）
 
-> **试用候选，尚未正式发布。** 本次仅试用主工具的本地虚拟创作。主工具已关闭公网投稿，真机、Windows 和客户端内完整流程待验。下方商店预发布为另一独立工具。
+**完整功能候选，尚未正式发布。** [下载一个 omni-eeg.zip](https://raw.githubusercontent.com/Omni-Intel/OmniSkill/refs/heads/review/omniskill-public-20261228/omni-eeg.zip) 即可使用内置 Runtime、虚拟源、真机接入、官网授权和商店投稿。真机依赖按设备另装，须本人确认采集。客户端具备入口不保证目标服务器已升级。
 
-## OmniWave 商店 Skill 5.0 · 预发布
+## OmniWave 商店
 
-[商店开发与投稿指南](skills/omni-eeg-store-pilot/references/omni-app.md) · [示例场景](skills/omni-eeg-store-pilot/references/example.html) · [独立下载](https://github.com/Omni-Intel/OmniSkill/releases/tag/omniwave-store-v5.0.0-rc.1)
+[创建、编译、验包与投稿](skills/omni-eeg/references/omni-app.md) · [自定义场景示例](skills/omni-eeg/references/example.html)
 
-在 `skills/omni-eeg-store-pilot` 目录使用 Python 3.9+ 创建、编译和检查自定义场景。下载包解压后进入 `skill` 目录。投稿需要支持 `scene/1.0` 的服务和相应桌面客户端。旧版 `constellation/1.0` 无法接收自定义场景。第三方场景需人工审核，公开前须本人授权。独立商店包不包含设备 Runtime，真机控制需单独验收。
+主包直接运行 `scripts/brain platform`。选择开放内测 beta 或公开 public 前核实作者授权，两个渠道上架后均面向全体访客。自定义场景需要 scene/1.0 服务与兼容客户端，第三方场景需人工审核。旧 constellation/1.0 只支持星图。官网须支持 Skill 配对，投稿后核对回执和匿名目录。
+
+[原独立商店预发布](skills/omni-eeg-store-pilot/SKILL.md) 保留供旧用户参考，不含设备 Runtime。使用主包无需另装。
 
 ## Omni EEG 主工具
 
