@@ -6,9 +6,9 @@ WIN={
 'python-3.12.10-embed-amd64.zip':'4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3',
 'numpy-2.5.5-cp312-cp312-win_amd64.whl':'919eb420662b0b4ba34889df503f3d5329775b0c1d5f7e5f5af4fba8315b1e30',
 'omnibci-0.3.6-cp311-abi3-win_amd64.whl':'4eecbf673046766f8b85a4bcfccee5c297ab1e00e2619e6e70a511a322739c56'}
-RUNTIME="""runtime_direct.py runtime_view.py runtime_links.py runtime_view.html runtime_panel.py
+RUNTIME="""runtime_direct.py runtime_view.py runtime_control.py eeg_input.py runtime_signal.py runtime_links.py runtime_view.html runtime_panel.py
 runtime_live.html runtime_core.py runtime_transport.py runtime_sources.py emotion_studio.py emotion_archive.py emotion_plan.py runtime_policy.py
-runtime_decoder.py brain_reference.py signal_io.py omni_device.py neural_state.py neural_memory.py starter.py
+runtime_decoder.py brain_reference.py signal_io.py omni_device.py layout_protocol.py runtime_apps.py neural_state.py neural_memory.py starter.py
 vendor/websockets-15.0.1-py3-none-any.whl vendor/websockets-LICENSE.txt""".split()
 ROOT=Path(__file__).parent.resolve()
 
@@ -20,8 +20,30 @@ def app_files(a,dest):
         if not source.is_file() or source.is_symlink() or source.parent.resolve()!=a.project.resolve():
             raise ValueError('只接受项目根目录内的入口文件')
         shutil.copyfile(source,dest/name)
-    for name in ['runtime_client.py','runtime_home.py']:
+    builtin=a.project/'builtin'
+    if builtin.is_dir() and not builtin.is_symlink():
+        from runtime_apps import check,read
+        (dest/'builtin').mkdir()
+        for path in builtin.glob('*.omniapp'):
+            data=read(path)
+            check(data)
+            (dest/'builtin'/path.name).write_bytes(data)
+    import eeg_input
+    spec=a.project/'eeg-input.json'
+    if spec.exists() or spec.is_symlink() or 'eeg_input' in (a.project/a.entry).read_text(encoding='utf8'):
+        eeg_input.load(spec)
+        shutil.copyfile(spec,dest/spec.name)
+    for name in ['runtime_client.py','runtime_home.py','eeg_input.py']:
         shutil.copyfile(ROOT/name,dest/name)
+    if (a.project/'control.json').exists() or 'runtime_control import' in (a.project/a.entry).read_text(encoding='utf8'):
+        from runtime_control import declaration
+        path=a.project/'control.json'
+        if not path.is_file() or path.is_symlink():
+            raise ValueError('缺少控制声明')
+        controls=json.loads(path.read_text(encoding='utf8'))
+        if not controls or any(declaration(v['kind'])!=v for v in controls.values()):
+            raise ValueError('控制声明无效')
+        shutil.copyfile(path,dest/'control.json')
     (dest/'app-id.txt').write_text(a.app_id,encoding='ascii')
     (dest/'app-name.txt').write_text(a.name,encoding='utf8')
     extra=['omni-ble-address','vendor/corebluetooth-address-LICENSE.txt'] if a.target=='mac' else []
@@ -61,7 +83,7 @@ OutFile "OmniAppLocal.exe"
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\OmniApps\@ID@"
 SetCompressor /SOLID lzma
-!define MUI_WELCOMEPAGE_TEXT "将为当前用户安装 @NAME@、Omni Runtime 和八导设备驱动接口。无需单独安装开发工具。$\r$\n$\r$\n启动后点击设置，核对设备后点击「连接并采集」。同一系统账户的所有本机应用均可读取原始脑电。"
+!define MUI_WELCOMEPAGE_TEXT "将为当前用户安装 @NAME@、Omni Runtime 和八导设备驱动接口。无需单独安装开发工具。$\r$\n$\r$\n启动后点击设置，核对设备后点击「连接并采集」。请在设备页核对应用并允许本次读取。"
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION LaunchApp
 !insertmacro MUI_PAGE_WELCOME

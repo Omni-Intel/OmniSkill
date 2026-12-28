@@ -6,7 +6,11 @@ import shutil
 
 ROOT=Path(__file__).resolve().parent/'mobile'
 
-def export(html,dest,name,app_id):
+def export(html,dest,name,app_id,project=None):
+    import json,eeg_input
+    spec_path=(project or html.parent)/'eeg-input.json'
+    spec=eeg_input.load(spec_path) if project or spec_path.exists() else eeg_input.DEFAULT
+    declaration=json.dumps(spec,ensure_ascii=True).replace('<',r'\u003c').replace('@',r'\u0040')
     if not re.fullmatch(r'[\w·-][\w ·-]{0,47}',name) or not re.fullmatch(r'[a-z][a-z0-9]*(?:\.[a-z][a-z0-9]*){2,}',app_id):
         raise ValueError('请检查应用名称和包名')
     source=html.read_text(encoding='utf8')
@@ -17,7 +21,9 @@ def export(html,dest,name,app_id):
         path=dest/file
         path.parent.mkdir(parents=True,exist_ok=True)
         path.write_text(text.replace('@NAME@',name).replace('@ID@',app_id),encoding='utf8')
-    scripts=''.join('<script>'+ (ROOT/f).read_text(encoding='utf8')+'</script>' for f in ('mobile-runtime.js','mobile-settings.js'))
+    (dest/'eeg-input.json').write_text(declaration,encoding='utf8')
+    scripts='<script>window.omniInputSpec='+declaration+';</script>'
+    scripts+=''.join('<script>'+ (ROOT/f).read_text(encoding='utf8')+'</script>' for f in ('mobile-runtime.js','mobile-input.js','mobile-settings.js'))
     page=source.replace('</body>',scripts+'</body>')
     write('iOS/index.html',page)
     write('iOS/OmniApp.xcodeproj/project.pbxproj',(ROOT/'project.pbxproj').read_text(encoding='utf8'))
@@ -62,4 +68,4 @@ if __name__=='__main__':
         a.name,a.id=profile(a.project,a.name,app_id=a.id)
     elif not (a.name and a.id):
         p.error('请用 --project 指向应用项目，或指定 --name 和 --id')
-    export(a.html,a.out,a.name,a.id)
+    export(a.html,a.out,a.name,a.id,a.project)

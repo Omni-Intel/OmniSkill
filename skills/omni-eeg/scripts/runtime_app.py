@@ -5,6 +5,11 @@ from pathlib import Path
 if __name__=='__main__':
     sys.path.insert(0,str(Path(__file__).resolve().parent))
 from runtime_client import batches
+import eeg_input
+
+
+def get_eeg_requirements():
+    return eeg_input.load(Path(__file__).with_name('eeg-input.json'))
 
 
 def on_samples(frame):
@@ -18,14 +23,30 @@ def on_samples(frame):
 
 
 def run(address,token=None,consume=on_samples):
+    adapter=eeg_input.Input(get_eeg_requirements())
     try:
         for frame in batches(address,token):
-            consume(frame)
+            adapter.accept(frame,consume)
     finally:
         consume(None)
 
 
 class Analysis:
+    def __init__(self):
+        self.input=eeg_input.Input(get_eeg_requirements())
+        self.processor=Processor()
+
+    def add(self, frame):
+        return self.input.accept(frame, self.on_input)
+
+    def on_input(self, frame):
+        if frame is None:
+            self.processor=Processor()
+            return dict(mode='waiting',note=self.input.reason or '映射变更，重新校准')
+        return self.processor.add(frame)
+
+
+class Processor:
     def add(self,frame):
         # Replace this with the app's own processing. A fresh instance is made on gaps.
         if frame.get('segment'):

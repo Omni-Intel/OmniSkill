@@ -3,13 +3,13 @@ from pathlib import Path
 import sys,hashlib,json,shutil,tempfile,os,datetime
 ROOT=Path(__file__).resolve().parent
 FILES='''workstation.py starter.py starter.html python-windows.cmd vendor/websockets-15.0.1-py3-none-any.whl vendor/websockets-LICENSE.txt
-neural_memory.py model_manager.py omni_encoder.py runtime_core.py runtime_mcp.py runtime_policy.py runtime_decoder.py runtime_transport.py runtime_gui.py runtime_panel.py runtime_direct.py runtime_view.py runtime_links.py runtime_view.html runtime_client.py runtime_app.py virtual_check.py emotion_archive.py emotion_plan.py emotion_studio.py runtime_app.html runtime_home.py app_profile.py app_package.py mac_webview.m mobile_project.py mobile/mobile-runtime.js mobile/mobile-settings.js mobile/mobile.html mobile/App.swift mobile/project.pbxproj mobile/AndroidManifest.xml mobile/MainActivity.java omni-ble-address vendor/corebluetooth-address-LICENSE.txt runtime_live.html omni_runtime.py runtime_sources.py runtime_check.py neural_state.py runtime_demo.html
+neural_memory.py model_manager.py omni_encoder.py runtime_core.py runtime_mcp.py runtime_policy.py runtime_decoder.py runtime_transport.py runtime_gui.py runtime_panel.py runtime_direct.py runtime_view.py runtime_control.py runtime_play.py runtime_play.html eeg-input.json eeg_input.py runtime_signal.py runtime_links.py runtime_view.html runtime_client.py runtime_app.py virtual_check.py emotion_archive.py emotion_plan.py emotion_studio.py runtime_app.html runtime_home.py app_profile.py app_package.py mac_webview.m mobile_project.py mobile/mobile-input.js mobile/mobile-runtime.js mobile/mobile-settings.js mobile/mobile.html mobile/App.swift mobile/project.pbxproj mobile/AndroidManifest.xml mobile/MainActivity.java omni-ble-address vendor/corebluetooth-address-LICENSE.txt runtime_live.html omni_runtime.py runtime_sources.py runtime_check.py neural_state.py runtime_demo.html
 brain brain_work.py work_design.py work.html 我的最佳工作状态.command brain_study.py brain_access.py study.html study_test.cjs StudyVisionMac StudyVision.m 七天学习助手.command brain_journey.py journey_cli.py journey_goal.py 继续我的实验.command 语音实验助手.command
 journey-skills/qy-experiment/guide.md journey-skills/qy-training/guide.md journey-skills/qy-voice/guide.md
 brain_hooks.py brain_context.py brain_panel.py brain_panel.html
 强制参考虚拟脑电.command 切换自动参考.command 切换强制参考.command 查看脑电参考模式.command 体验跨对话感知.command 停止跨对话感知.command 查看模拟实验步骤.command
  brain_events.py mcp_events.cjs mcp_demo.cjs 体验Codex事件提醒.command MCP-Events-LICENSES.txt background_monitor.py MonitorPanel MonitorPanel.m 开启全域后台提醒.command 停止全域后台提醒.command 查看全域后台状态.command brain_reference.py brain_insights.py MCP工具清单.json brain_lab.py 个人实验助手.md
-体验个人实验助手.command 开始纸笔实验.command brain_journal.py brain_agent.py rest_prompt.py 测试休息提醒.command Agent接入.md 暂停所有助手读取.command cli.py windows_gui.py omni_gui.py omni_launch.html signal_io.py models.py monitor.py environment.py env_plan.py openbci_bridge.py omni_device.py cloud_mock.py cloud_demo.py release_check.py app.html studio.html music_test.py dialogue.py label_session.py fit.html hardware.html collection.html services.html adult-acceptance.md heart.py heart.html labels_lite.html 打开本地标注.command label.html mock_review.py review.html personal_svm.py readiness.py 开发环境与云端演练.md'''.split()
+体验个人实验助手.command 开始纸笔实验.command brain_journal.py brain_agent.py rest_prompt.py 测试休息提醒.command Agent接入.md 暂停所有助手读取.command cli.py windows_gui.py omni_gui.py omni_launch.html signal_io.py models.py monitor.py environment.py env_plan.py openbci_bridge.py omni_device.py layout_protocol.py runtime_apps.py scene.py recipe.py cover.jpg releases.json transport.py pilot_cli.py cloud_mock.py cloud_demo.py release_check.py app.html studio.html music_test.py dialogue.py label_session.py fit.html hardware.html collection.html services.html adult-acceptance.md heart.py heart.html labels_lite.html 打开本地标注.command label.html mock_review.py review.html personal_svm.py readiness.py 开发环境与云端演练.md'''.split()
 MARKER='.omni-eeg-manifest.json'
 LEGACY_NAME='quanyu-eeg'
 LEGACY_MARKER='.quanyu-manifest.json'
@@ -32,7 +32,10 @@ def install(target='.agents'):
         source=ROOT/'skills/omni-eeg'
         for folder,pattern in [('agents','*.yaml'),('references','*.md')]:
             (stage/folder).mkdir()
-            for path in (source/folder).glob(pattern):
+            paths=list((source/folder).glob(pattern))
+            if folder=='references':
+                paths.extend([source/folder/'layout.example.json',source/folder/'example.html'])
+            for path in paths:
                 if path.is_symlink():raise ValueError('不安装链接文件')
                 shutil.copy2(path,stage/folder/path.name)
         expected=manifest(stage)

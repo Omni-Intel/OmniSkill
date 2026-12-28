@@ -17,8 +17,8 @@ from runtime_client import follow, desktop_service
 HERE=Path(__file__).resolve().parent
 MESSAGES={
     'offline':'点击「设置」打开 Runtime，选择设备并开始采集。',
-    'pending':'检测到旧版 Runtime，采集结束后请退出旧版并重开设置。',
-    'denied':'旧版 Runtime 拒绝读取，请检查服务版本。',
+    'pending':'请在 Runtime 设备页确认当前应用的脑电读取请求。',
+    'denied':'未获授权，请检查设备页或更新 Runtime。',
     'waiting':'等待 Runtime 开始采集或恢复信号。',
     'disabled':'已暂停应用读取。Runtime 仍可独立运行。',
     'connecting':'正在查找本机 Runtime…',
@@ -32,26 +32,27 @@ def device_page(source=None):
         raise ValueError('只读客户端不能控制设备')
     try:
         info=desktop_service()
-        if info.get('protocol')!='omni.local.v2':
+        if info.get('protocol')!='omni.local.v3':
             return None
         port=int(info['port'])
         if not 0<port<=65535:
             return None
         conn=http.client.HTTPConnection('127.0.0.1',port,timeout=2)
         try:
-            conn.request('GET','/v1/info')
+            conn.request('GET','/v1/info',headers={'X-Discovery':info['discovery']})
             res=conn.getresponse()
             if res.status!=200:
                 return None
             state=json.loads(res.read(1024))
-            if state.get('protocol')!='omni.local.v2':
+            if state.get('protocol')!='omni.local.v3':
                 return None
             if state.get('playback'):
                 raise RuntimeError('当前为专用回放页，请先结束回放并退出，再打开设备选择页。')
             if source not in (None,'real','virtual'):
                 raise ValueError('无效来源')
             url=f'http://127.0.0.1:{port}/'+('?source='+source if source else '')
-            return dict(url=url,port=port,selected=state.get('selected'),active=state.get('active'))
+            return dict(url=url,port=port,selected=state.get('selected'),active=state.get('active'),
+                        progress=state.get('progress'))
         finally:
             conn.close()
     except (OSError,ValueError,KeyError,http.client.HTTPException):
@@ -69,7 +70,7 @@ def reopen_settings(source=None,embedded=False,link_only=False):
         return True
     conn=http.client.HTTPConnection('127.0.0.1',page['port'],timeout=3)
     try:
-        conn.request('POST','/v1/settings',json.dumps(dict(source=source)))
+        conn.request('POST','/v1/settings',json.dumps(dict(source=source)),{'X-Discovery':desktop_service()['discovery']})
         response=conn.getresponse()
         if response.status!=200:
             raise RuntimeError('浏览器未能打开，请用 runtime view --link 获取本机入口。')

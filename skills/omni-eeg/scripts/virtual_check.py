@@ -30,7 +30,50 @@ def measure():
                 holdout_windows=len(checks),correct=sum(checks),flat_rejected=rejected,human=False,model=False)
 
 
+def check_control(project):
+    import runtime_app
+    from types import SimpleNamespace
+    from runtime_view import Sources
+    src=Sources()
+    src.embedded=True
+    spec=runtime_app.get_eeg_requirements()
+    game=runtime_app.Session(SimpleNamespace(sources=src),spec)
+    events=set()
+    triggers=0
+    try:
+        game.switch('virtual')
+        rt=src.active()
+        limit=time.monotonic()+18
+        while not rt.monitor.names and time.monotonic()<limit:
+            time.sleep(.05)
+        sites=[s for group in spec['regions'] for s in group['sites']]
+        if len(sites)>len(rt.monitor.names) or spec['min_hz']>rt.monitor.hz:
+            raise ValueError('内置模拟设备不符合输入要求')
+        src.set_montage(dict(session=rt.stream.session,epoch=rt.monitor.epoch,
+            sites=dict(zip(sites,rt.monitor.names)),reference=spec['reference']))
+        while time.monotonic()<limit:
+            e=game.snapshot()
+            if e.get('source')!='virtual' or 'rows' in e:
+                raise RuntimeError('控制事件来源异常')
+            if e.get('value') is not None and e['event_id'] not in events:
+                events.add(e['event_id'])
+                if e['state']=='trigger':triggers+=1
+            if len(events)>=3 and triggers:break
+            time.sleep(.075)
+        game.switch('stop')
+        if game.snapshot()['state']!='unavailable' or not triggers:
+            raise RuntimeError('未看到控制触发或停止失败')
+        return dict(schema='omni.assessment.v1',level='L0',source='virtual',events=len(events),
+                    triggers=triggers,stop=True,human=False,model=False,scope='control-pipeline-only',
+                    controls=list(json.loads((project/'control.json').read_text(encoding='utf8'))),
+                    app_id=(project/'app-id.txt').read_text(encoding='utf8').strip())
+    finally:
+        src.close()
+
+
 def check(project):
+    if (project/'control.json').exists():
+        return check_control(project)
     from unittest.mock import patch
     import runtime_view
     from runtime_home import Home, reopen_settings
@@ -58,10 +101,24 @@ def check(project):
             app=Home('isolated QA',Analysis)
             apps.append(app)
             return app
+        def start_virtual():
+            src.change({'mode':'virtual'})
+            path=project/'eeg-input.json'
+            if not path.exists():return
+            import eeg_input
+            spec=eeg_input.load(path)
+            sites=[s for g in spec['regions'] for s in g['sites']]
+            if not sites and not spec['reference']:return
+            wait(lambda:bool(src.runtime.monitor.names))
+            rt=src.runtime
+            if len(sites)>len(rt.monitor.names) or spec['min_hz']>rt.monitor.hz:
+                raise ValueError('内置模拟设备无法满足此输入声明')
+            src.set_montage(dict(session=rt.stream.session,epoch=rt.monitor.epoch,
+                sites=dict(zip(sites,rt.monitor.names)),reference=spec['reference']))
         try:
             if not reopen_settings('virtual') or src.runtime:raise RuntimeError('复用失败')
             app=launch()
-            src.change({'mode':'virtual'})
+            start_virtual()
             def live():
                 wait(lambda:app.snapshot()['mode']=='live')
                 t=app.updated
@@ -71,7 +128,7 @@ def check(project):
             wait(lambda:app.snapshot()['mode']!='live')
             app.change(False)
             app=launch()
-            src.change({'mode':'virtual'})
+            start_virtual()
             live()
             second=launch()
             wait(lambda:second.snapshot()['mode']=='live' and app.snapshot()['mode']=='live')

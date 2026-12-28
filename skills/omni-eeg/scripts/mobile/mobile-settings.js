@@ -16,6 +16,9 @@ for(const b of panel.querySelectorAll('button'))b.style.cssText='padding:11px 14
 const list=find('targets')
 let connecting=false
 const status=t=>{find('notice').textContent=t}
+const deliverInput=window.omniInputSpec
+ ? omniInput(window.omniInputSpec,panel,frame=>window.onOmniSamples(frame),status)
+ : frame=>window.onOmniSamples(frame)
 let history=[]
 function deliver(frame){
  if(frame&&frame.source!=='virtual'){
@@ -36,7 +39,7 @@ function deliver(frame){
   }
   if(frame)status((frame.source==='sdk'?'蓝牙真机':'虚拟设备')+' · '+frame.hz+' Hz · '+frame.cursor+' 样本')
  }
- window.onOmniSamples(frame)
+ deliverInput(frame)
 }
 const rt=runtimeMobile(deliver,status,device=>{
  if(!Array.from(list.options).some(o=>o.value===device.id))list.add(new Option(device.name+' · '+device.id,device.id))

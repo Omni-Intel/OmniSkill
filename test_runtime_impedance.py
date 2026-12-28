@@ -111,16 +111,16 @@ class Impedance(unittest.TestCase):
             th.start()
             base='http://'+server.host
             try:
-                for headers,data,status in [({},dict(id='x'),400),({'Origin':'https://example.org'},self.req,403)]:
+                for headers,data,status in [({'X-Settings':self.src.access.owner},dict(id='x'),400),({'Origin':'https://example.org'},self.req,403)]:
                     with self.assertRaises(HTTPError) as err:
                         urlopen(Request(base+'/impedance',json.dumps(data).encode(),headers))
                     self.assertEqual(err.exception.code,status)
                 self.board.connect.assert_not_called()
-                with urlopen(Request(base+'/impedance',json.dumps(self.req).encode())) as res:
+                with urlopen(Request(base+'/impedance',json.dumps(self.req).encode(),{'X-Settings':self.src.access.owner})) as res:
                     self.assertEqual(json.load(res)['state'],'running')
                 self.finish()
                 self.board.connect.assert_called_once_with('serial://COM8',timeout=20)
-                with urlopen(base+'/scope') as res:
+                with urlopen(Request(base+'/scope',headers={'X-Settings':self.src.access.owner})) as res:
                     self.assertEqual(len(json.load(res)['impedance']['channels']),8)
             finally:
                 server.shutdown()

@@ -85,6 +85,8 @@ def main(argv):
     app=sub.add_parser('app',help='创建有独立 App ID 的实时应用')
     app.add_argument('--out',required=True,type=Path)
     app.add_argument('--name')
+    app.add_argument('--input-spec',type=Path,help='omni.input.v1 应用采集位置声明')
+    app.add_argument('--control',choices=['trigger','continuous','scan4'],help='生成只消费控制事件的桌面应用')
     app.add_argument('--idea',default='')
     app.add_argument('--id')
     rename=sub.add_parser('rename',help='修改应用显示名，保留 App ID')
@@ -166,22 +168,31 @@ def main(argv):
         elif cmd == 'app':
             from app_profile import profile
             import shutil
+            import eeg_input,runtime_control
+            spec=eeg_input.load(args.input_spec) if args.input_spec else (runtime_control.POSTERIOR if args.control else eeg_input.DEFAULT)
+            if args.control and (spec['mode']!='sites' or spec['min_hz']<100):
+                raise ValueError('控制应用须声明位置，采样率至少 100 Hz')
             args.out.mkdir(parents=True,exist_ok=False)
+            (args.out/'eeg-input.json').write_text(json.dumps(spec,ensure_ascii=False,indent=2),encoding='utf8')
             title,app_id=profile(args.out,args.name,args.idea,args.id)
-            for name in ('runtime_client.py','runtime_app.py','runtime_app.html','runtime_home.py'):
+            for name in ('eeg_input.py','runtime_client.py','runtime_app.py','runtime_app.html','runtime_home.py'):
                 shutil.copyfile(Path(__file__).with_name(name),args.out/name)
+            if args.control:
+                for suffix in ('py','html'):
+                    shutil.copyfile(BRAIN.parent/('runtime_play.'+suffix),args.out/('runtime_app.'+suffix))
+                (args.out/'control.json').write_text(json.dumps(dict(default=runtime_control.declaration(args.control)),indent=2),encoding='utf8')
             runtime_dir=args.out/'runtime'
             runtime_dir.mkdir()
-            for filename in ('runtime_direct.py','runtime_view.py','runtime_links.py','runtime_view.html',
+            for filename in ('runtime_direct.py','runtime_view.py','runtime_control.py','eeg_input.py','runtime_signal.py','runtime_links.py','runtime_view.html',
                     'omni-ble-address','vendor/corebluetooth-address-LICENSE.txt','runtime_panel.py',
                     'runtime_live.html','runtime_core.py','runtime_transport.py','runtime_sources.py','emotion_studio.py','emotion_archive.py','emotion_plan.py',
                     'runtime_policy.py','runtime_decoder.py','brain_reference.py','signal_io.py',
-                    'omni_device.py','neural_state.py','neural_memory.py','starter.py',
+                    'omni_device.py','layout_protocol.py','runtime_apps.py','neural_state.py','neural_memory.py','starter.py',
                     'vendor/websockets-15.0.1-py3-none-any.whl','vendor/websockets-LICENSE.txt'):
                 dest=runtime_dir/filename
                 dest.parent.mkdir(exist_ok=True)
                 shutil.copy2(BRAIN.parent/filename,dest)
-            result=dict(name=title,app_id=app_id,entry=str(args.out/'runtime_app.py'),schema='omni.eeg.v1',source='runtime')
+            result=dict(name=title,app_id=app_id,entry=str(args.out/'runtime_app.py'),schema='omni.control.v1' if args.control else 'omni.eeg.v1',source='runtime')
         elif cmd == 'view':
             from runtime_home import open_settings,device_page
             status='checked' if args.status else open_settings(args.source,link_only=args.link)

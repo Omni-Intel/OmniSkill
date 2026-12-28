@@ -97,7 +97,7 @@ flowchart TB
 
 ## 从进程接入
 
-桌面设备查看页的原始数据与控制接口仅监听 127.0.0.1，无需令牌。能访问端口的本机程序均可读取和控制采集，包括其他系统账户的程序。详见[桌面 Runtime 接入](skills/omni-eeg/references/runtime.md)。下文的限时授权适用于独立的 Agent 摘要和书签服务。
+桌面设备页使用本机一次性入口。应用须在设备页逐项获准，不能代替设备页启停采集。详见[桌面 Runtime 接入](skills/omni-eeg/references/runtime.md)。下文的限时授权适用于独立的 Agent 摘要和书签服务。
 
 执行方式见[快速体验](README-p0.md)。以下命令是 brain runtime 后面的参数。
 

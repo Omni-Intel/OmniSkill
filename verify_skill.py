@@ -35,7 +35,7 @@ def verify(archive=None):
         assert list(skill.rglob('SKILL.md')) == [skill/'SKILL.md']
         refs = set((skill/'references').glob('*.md'))
         links = re.findall(r'\]\((references/[^)]+)\)',(skill/'SKILL.md').read_text(encoding='utf8'))
-        assert refs and refs == {skill/path for path in links}
+        assert refs and refs == {skill/path.partition('#')[0] for path in links}
         source = ROOT/'skills/omni-eeg'
         manifest = json.loads((skill/'.omni-eeg-manifest.json').read_text())
         assert {Path(k).as_posix() for k in manifest} == {p.relative_to(source).as_posix() for p in source.rglob('*')

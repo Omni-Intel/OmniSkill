@@ -2,12 +2,14 @@
 
 ## 实时应用
 
+桌面游戏先按[控制层](eeg-input.md#桌面游戏控制层)选择 --control。事件模板使用 runtime_app.html 的 onOmniControl，跳过下文样本模板的 Analysis 和 Processor 步骤。
+
 设计时就预留应用内返回路径。把首页所需字体、脚本和图片随包交付，不依赖外部网页。桌面入口沿用 runtime_home.launch 和原有设置接口，不自行调用浏览器或新开标签页。
 
-1. 先问交付的设备和系统。AI 根据用户的创意拟名，无须为命名增加一轮。用户给过名字时优先用它。用 `brain runtime app --out work/my-app --name "打字小鱼"` 创建项目，移动端也可复用这个项目的元数据。可选 --id 指定自有包名。直接调用 CLI 时可传 --idea 作简单兜底。保留 runtime_home.py、runtime_client.py、runtime 目录和首页的设置按钮。runtime_app.py 的 Analysis.add 接收原始批次，处理后只把应用必需的数据交给 runtime_app.html。生成的计数示例须继续替换成用户需要的应用。移动端按[跨平台打包](delivery.md)生成内置 Runtime 工程。
+1. 先问交付的设备和系统。AI 根据用户的创意拟名，无须为命名增加一轮。用户给过名字时优先用它。按[输入规范](eeg-input.md)准备声明，用 `brain runtime app --out work/my-app --name "打字小鱼" --input-spec 需求.json` 创建项目，移动端也可复用这个项目的元数据。可选 --id 指定自有包名。直接调用 CLI 时可传 --idea 作简单兜底。保留 runtime_home.py、runtime_client.py、runtime 目录和首页的设置按钮。保留 eeg-input.json、eeg_input.py 和 Analysis.add，应用逻辑写入 Processor.add，默认接收按声明取列的原始批次，处理后只把应用必需的数据交给 runtime_app.html。生成的计数示例须继续替换成用户需要的应用。移动端按[跨平台打包](delivery.md)生成内置 Runtime 工程。
    项目根目录的 app-name.txt 保存可修改的显示名，app-id.txt 保存不可随改名改变的公开 App ID。用户说「改叫月光小鱼」时运行 `brain runtime rename --project work/my-app --name "月光小鱼"`。用运行时的 name 渲染首页和标题，修改定制界面的旧文案，退出旧应用后重开，检查首页与设置显示。重新交付时用新名称打包。不要修改已签名应用。另做一款应用要新建项目，不能复制原 ID。
-2. 桌面端 follow 自动发现本机 Runtime，无需逐个授权。服务未启动时点设置启动。桌面 Runtime 只监听 127.0.0.1，读取和控制都无需令牌。能连接本机端口的程序（包括其他系统账户的程序）均可读取采集中的原始脑电、启动或停止采集、切换设备和退出服务。页面的真机确认弹窗不限制直接调用。停流后清空，恢复后自动续接。
-3. 应用不重开 SDK、不找文件、不自行产生信号。/v1/eeg 的 rows 逐行是原始样本，列为 names，单位微伏，hz 为采样率。source 为 sdk 或 virtual。收到 None 或遇到过期、间断、来源变化、断开、撤权时清空缓冲和旧反馈。不同场次的样本不混窗。home 模板会在断流时重建 Analysis。信号质量、模型推理和交互按应用需求实现。
+2. 桌面端 follow 自动发现本机 Runtime，须逐个授权。服务未启动时点设置启动。桌面 Runtime 只监听 127.0.0.1。请在设备页核对自己刚启动的应用和用途，分别允许原始脑电或控制事件。授权最长 15 分钟，可随时撤销，停止采集或换设备后须重新授权。应用名称由客户端提供，不代表签名认证。停流后清空，恢复后重新授权。
+3. 应用不重开 SDK、不找文件、不自行产生信号。/v1/eeg 的 rows 默认逐行是原始样本，列为 names，单位微伏，hz 为采样率。source 可为 sdk、brainflow、virtual 或 replay。桌面端需要滤波或伪迹抑制时按[实时样本接口](runtime.md#实时样本接口)配置 follow 并修改 Analysis 处理无效样本。收到 None 或遇到过期、间断、来源变化、断开、撤权时清空缓冲和旧反馈。不同场次的样本不混窗。home 模板会在断流时重建 Analysis。信号质量、模型推理和交互按应用需求实现。
 4. 验证两个应用同时读取、设备切换、停止和重启。不得将控制地址、凭据或原始数据写入日志或分发包。
 
 ## 离线回放
@@ -22,7 +24,7 @@
 
 - 前端写入一次 `const D=/*SESSION*/null;`。D.blocks 每项包含 t（秒）、bands（δ、θ、α、β、γ 相对功率）、spectrum、label。D.pred 与完整两秒窗对齐，来自第一个模型。D.source、D.name、D.model 标明来源。模板额外包含 `/*COMPARE*/` 时，D.comparisons 提供各组合的 device、model、outputs、score、reason。仅在需要时嵌入。用 textContent 显示文件名和标签，不引入外部服务。
 - check.py 从标准输入读 JSON 数组，每项含 device、model、t、bands、prediction。标准输出只能是等长 JSON 数组，每项必须带布尔 ok。测试用户目标、边界和异常，尽量直接执行应用实际逻辑，避免重写同一计算当作验证。检查界面实际使用的数据，另测交互。测试替身无法验证浏览器画面和声音。
-- 非零退出先查错误和 app-tests.json。修复根因后换输出目录重试，不放宽断言来求通过。检查 app.html 的数据注入与交互，第 12 步获准交付后必须运行 `./brain release work/trial-01`。它校验结果与制品后再发布。旧版本没有 release 时，先核对测试数量、每条 ok 以及输出与输入一致，再执行 `./brain deploy work/trial-01 --target local`。核对 dist/index.html。勿分享整个工作目录，里面有原始数据。发布页仍可能含特征和标签。
+- 非零退出先查错误和 app-tests.json。修复根因后换输出目录重试，不放宽断言来求通过。检查 app.html 的数据注入与交互，第 11 步获准交付后必须运行 `./brain release work/trial-01`。它校验结果与制品后再发布。旧版本没有 release 时，先核对测试数量、每条 ok 以及输出与输入一致，再执行 `./brain deploy work/trial-01 --target local`。核对 dist/index.html。勿分享整个工作目录，里面有原始数据。发布页仍可能含特征和标签。
 - 只报告实测结果、可打开文件和未验证范围。云端为模拟回执，只有用户要演练时才用 --target cloud，不给出虚假线上地址。
 
 ## 联动中断与证据

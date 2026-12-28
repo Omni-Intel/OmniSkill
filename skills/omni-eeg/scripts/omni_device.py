@@ -30,22 +30,34 @@ def discover(kind,eight_only=False,target=None):
     if not devices:print('未发现设备。检查串口占用、供电及蓝牙权限。')
 
 @contextmanager
-def source(port,seconds,active=lambda: True):
+def source(port,seconds,active=lambda: True,on_layout=None):
     check(port,'先用 ./brain devices 获取端点，再指定 --port')
     uri='serial://'+port if port.startswith('/dev/') or port.upper().startswith('COM') else port
     check(uri.startswith(('ble://','serial://')),'当前支持 ESP32 八导 USB 串口或 BLE 发现的 endpoint')
     with board_api().connect(uri,timeout=20) as board:
         if not active():
             raise RuntimeError('授权已结束')
+        from layout_protocol import negotiate,require_layout
+        profile=negotiate(board) if uri.startswith('ble://') else None
+        if not active():
+            raise RuntimeError('采集已取消')
         board.start()
         try:
             first=board.read(1,timeout=5)
             hz=int(first.sample_rate_hz)
             check(hz in (250,500,1000),'采样率不在已支持范围')
             channels=['CH%d'%(i+1) for i in range(8)]
+            if profile:
+                require_layout(profile['hz']==hz)
+            if on_layout:
+                on_layout(profile)
             def samples():
                 n=0;batch=first;previous=None
                 while (seconds is None or n<hz*seconds) and active():
+                    if profile:
+                        require_layout(getattr(batch,'layout_id',None)==profile['layout_id']
+                                       and getattr(batch,'revision',None)==profile['revision']
+                                       and batch.sample_rate_hz==profile['hz'])
                     size=len(batch.eeg_uv)
                     check(int(batch.sample_rate_hz)==hz and 0<size and (seconds is None or size<=hz*seconds-n),'采样率或批次长度异常')
                     for j in range(size):

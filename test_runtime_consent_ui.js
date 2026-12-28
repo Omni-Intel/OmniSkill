@@ -22,7 +22,7 @@ async function desktop(){
   let accepted=false
   const ctx={document,window:{},location:{search:'?app=fish',hash:'#fixture'},URLSearchParams,
     Option:class{constructor(text,value){Object.assign(this,{text,value})}},
-    confirm:text=>{assert.match(text,/所有本机应用/);return accepted},
+    confirm:text=>{assert.match(text,/应用必须单独申请读取/);return accepted},
     AbortSignal,fetch:async(path,request)=>{
       if(path==="/v1/selection"){choices.push(JSON.parse(request.body).source);return {ok:true,json:async()=>({})}}
       calls.push(JSON.parse(request.body));return {ok:true,json:async()=>({})}

@@ -40,7 +40,7 @@
     self.window.title = self.title;
     self.window.delegate = self;
     self.window.releasedWhenClosed = NO;
-    self.window.contentMinSize = NSMakeSize(560,430);
+    self.window.contentMinSize = NSMakeSize(830,580);
     self.message = [NSTextField wrappingLabelWithString:@"正在启动本机服务…"];
     self.message.frame = NSInsetRect(rect,32,rect.size.height/2-44);
     self.message.alignment = NSTextAlignmentCenter;
@@ -114,11 +114,12 @@
             [self.home loadRequest:[NSURLRequest requestWithURL:url]];
         } else if (self.home && [line hasPrefix:@"OMNI_SETTINGS "] && !self.settings) {
             NSArray<NSString *> *parts = [line componentsSeparatedByString:@" "];
-            if (parts.count!=2) continue;
+            if (parts.count!=2 && parts.count!=3) continue;
             NSInteger port = parts[1].integerValue;
             if (port<=0 || port>65535 || port==self.homePort.integerValue) continue;
             self.settingsPort = @(port);
             NSString *target = [NSString stringWithFormat:@"http://127.0.0.1:%ld/",(long)port];
+            if (parts.count==3) target=[target stringByAppendingFormat:@"?access=%@",parts[2]];
             NSMutableURLRequest *req = [NSMutableURLRequest requestWithURL:[NSURL URLWithString:target]];
             self.home.hidden = YES;
             self.window.title = @"Omni Runtime · 设备设置";
@@ -146,12 +147,24 @@
     self.message.hidden = self.backend.running;
     [self.window makeFirstResponder:self.home];
 }
+- (void)webView:(WKWebView *)web runOpenPanelWithParameters:(WKOpenPanelParameters *)parameters
+    initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(NSArray<NSURL *> *))reply {
+    if (web!=self.home || !frame.mainFrame) { reply(nil); return; }
+    NSOpenPanel *panel=[NSOpenPanel openPanel];
+    panel.canChooseDirectories=NO;
+    panel.allowsMultipleSelection=NO;
+    [panel beginSheetModalForWindow:web.window completionHandler:^(NSModalResponse result){
+        reply(result==NSModalResponseOK ? panel.URLs : nil);
+    }];
+}
 - (void)webView:(WKWebView *)web decidePolicyForNavigationAction:(WKNavigationAction *)action
     decisionHandler:(void (^)(WKNavigationActionPolicy))reply {
     NSURL *url = action.request.URL;
     NSNumber *port = web==self.home ? self.homePort : self.settingsPort;
     BOOL allow = action.targetFrame.mainFrame && [url.scheme isEqual:@"http"] &&
         [url.host isEqual:@"127.0.0.1"] && [url.port isEqual:port] && [url.path isEqual:@"/"];
+    if (web==self.home && action.targetFrame && !action.targetFrame.mainFrame &&
+        [url.absoluteString isEqual:@"about:srcdoc"]) allow=YES;
     reply(allow ? WKNavigationActionPolicyAllow : WKNavigationActionPolicyCancel);
 }
 - (void)webView:(WKWebView *)web didFailProvisionalNavigation:(WKNavigation *)nav withError:(NSError *)error {

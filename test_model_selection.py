@@ -7,6 +7,21 @@ import model_manager as mm
 
 
 class Selection(unittest.TestCase):
+    def test_indicator_before_method(self):
+        root=Path(__file__).resolve().parent
+        skill=(root/'skills/omni-eeg/SKILL.md').read_text(encoding='utf-8')
+        guide=(root/'新手指南.md').read_text(encoding='utf-8')
+        indicators=skill.split('\n02 ',1)[1].split('\n03 ',1)[0]
+        example=guide.split('### 02',1)[1].split('\n##',1)[0].split('\n',1)[1].strip()
+        self.assertEqual(len(example.splitlines()),2)
+        self.assertIn(example,indicators)
+        for field in ('脑电指标','采集位置'):
+            self.assertIn(field,example)
+        self.assertNotRegex(indicators,'模型|算法|下载|omnieeg.md|runtime model|https?://')
+        methods=skill.split('\n07 ',1)[1].split('\n08 ',1)[0]
+        for item in ('模型或算法','runtime model recommend','下载直链','实现源码'):
+            self.assertIn(item,methods)
+
     def test_task_routes(self):
         with patch.object(mm,'inspect',side_effect=AssertionError('unexpected weight inspection')):
             for task,expected in [('raw',None),('bandpower','Welch PSD'),('motor-imagery','CSP + LDA'),

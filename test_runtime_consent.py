@@ -52,7 +52,7 @@ class Consent(unittest.TestCase):
         self.assertEqual(self.src.samples('',0)['rows'],[[2.0]])
         self.assertFalse((self.root/'grants.json').exists())
 
-    def test_loopback_open_but_foreign_origins_denied(self):
+    def test_loopback_closed_and_foreign_origins_denied(self):
         from http.client import HTTPConnection
         from http.server import ThreadingHTTPServer
         from runtime_view import Page
@@ -66,7 +66,7 @@ class Consent(unittest.TestCase):
             worker=threading.Thread(target=server.serve_forever,daemon=True)
             worker.start()
             try:
-                headers={}
+                headers={'X-Settings':self.src.access.owner}
                 def status(path='/v1/eeg',options=headers,method='GET'):
                     conn=HTTPConnection('127.0.0.1',server.server_port,timeout=3)
                     try:
@@ -74,15 +74,39 @@ class Consent(unittest.TestCase):
                         return conn.getresponse().status
                     finally:
                         conn.close()
+                for route in ('/scope','/v1/info','/v1/eeg','/v1/control','/v1/capabilities'):
+                    self.assertEqual(status(route,{}),403)
+                for route in ('/source','/v1/selection','/v1/montage','/quit','/v1/grant'):
+                    self.assertEqual(status(route,{},'POST'),403)
                 self.assertEqual(status(),200)
                 self.assertEqual(status('/scope'),200)
                 self.assertEqual(status(options=dict(headers,Origin='https://example.org')),403)
                 self.assertEqual(status(options=dict(headers,Host='example.org')),403)
                 self.assertEqual(status('/quit',{'Origin':'https://example.org'},'POST'),403)
                 self.assertEqual(status('/scope',{'Sec-Fetch-Site':'cross-site'}),403)
-                self.assertEqual(status('/access',{},'POST'),404)
+                self.assertEqual(status('/access',{},'POST'),403)
                 self.src.change({'mode':'stop'})
                 self.assertEqual(status(),409)
             finally:
                 server.shutdown()
                 worker.join(3)
+
+    def test_access_expiry_and_scope(self):
+        from email.message import Message
+        self.src.change(self.real)
+        self.push()
+        access=self.src.access
+        headers=Message()
+        headers['Authorization']='Bearer '+'A'*43
+        body=dict(name='fixture',scope='raw')
+        self.assertRaises(PermissionError,access.request,self.src,headers,body)
+        headers['X-Discovery']=access.discovery
+        self.assertEqual(access.request(self.src,headers,body)['status'],'pending')
+        row=access.listing(self.src)[0]
+        access.decide(self.src,dict(id=row['id'],allow=True))
+        self.assertTrue(access.permits(self.src,headers,'raw'))
+        self.assertFalse(access.permits(self.src,headers,'control'))
+        self.assertRaises(PermissionError,access.request,self.src,headers,dict(body,name='other'))
+        with patch('runtime_links.time.monotonic',return_value=time.monotonic()+901):
+            self.assertFalse(access.permits(self.src,headers,'raw'))
+            self.assertFalse(access.listing(self.src))

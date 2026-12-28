@@ -58,9 +58,20 @@ class Recording(unittest.TestCase):
     def test_flow(self):
         text=(ROOT/'SKILL.md').read_text(encoding='utf8')
         import re
-        self.assertEqual(re.findall(r'^(\d\d) ',text,re.M),[f'{n:02}' for n in range(1,13)])
+        self.assertEqual(re.findall(r'^(\d\d) ',text,re.M),[f'{n:02}' for n in range(1,12)])
         self.assertNotIn('/5 步',text)
+        guide=(ROOT.parents[1]/'新手指南.md').read_text(encoding='utf8')
+        headings=re.findall(r'^### (\d\d)　(.+)$',guide,re.M)
+        self.assertEqual(len(headings),11)
+        for number,title in headings:
+            self.assertIn(number+' '+title,text)
+        acquisition=text.split('\n03 ',1)[1].split('\n04 ',1)[0]
+        for term in ('runtime view --link','连接并采集','开始模拟','开始回放','runtime view --status','跳过安装'):
+            self.assertIn(term,acquisition)
+        mapping=text.split('\n04 ',1)[1].split('\n05 ',1)[0]
+        for term in ('O1=CH__','O2=CH__','不能从编号','原始波形免问'):
+            self.assertIn(term,mapping)
         self.assertIn('references/devices.md',text)
         self.assertIn('OmniBCI-DEMO',(ROOT/'references/devices.md').read_text(encoding='utf8'))
         self.assertIn('runtime view --source virtual',text)
-        self.assertGreater(text.index('runtime model install'),text.index('\n08 '))
+        self.assertGreater(text.index('runtime model install'),text.index('\n07 '))

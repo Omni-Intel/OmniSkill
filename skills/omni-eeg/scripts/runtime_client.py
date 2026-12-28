@@ -1,4 +1,4 @@
-"""Read raw EEG from an existing local Omni Runtime. No device or file fallback."""
+"""Read EEG from an existing local Omni Runtime. No device or file fallback."""
 import http.client
 import json
 import math
@@ -7,7 +7,7 @@ import time
 from urllib.parse import urlencode
 
 
-def batches(address, token=None, stop=None):
+def batches(address, token=None, stop=None, *, mode='raw', mains=50):
     """Yield validated batches. None means discard all buffered data and pause."""
     match = re.fullmatch(r'http://127\.0\.0\.1:([0-9]{1,5})/v1/eeg', address)
     if not match or not 1 <= int(match[1]) <= 65535:
@@ -15,7 +15,10 @@ def batches(address, token=None, stop=None):
     if token is not None and not re.fullmatch(r'[a-zA-Z0-9_-]{32,128}',token):
         raise ValueError('旧版服务凭据格式错误')
     previous = None
-    params = {}
+    if mode not in ('raw','filtered','cleaned') or mains not in (50,60):
+        raise ValueError('不支持的处理选项')
+    options = {} if mode=='raw' else dict(mode=mode,mains=mains)
+    params = options
     while stop is None or not stop.is_set():
         conn = http.client.HTTPConnection('127.0.0.1',int(match[1]),timeout=2)
         try:
@@ -30,17 +33,20 @@ def batches(address, token=None, stop=None):
             conn.close()
         if data.get('schema')!='omni.eeg.v1' or data.get('unit')!='uV' or data.get('source') not in ('sdk','virtual','brainflow','replay'):
             raise ValueError('不支持的 Runtime 数据格式')
+        if data.get('mode','raw')!=mode or (options and data['rows'] and
+                (data.get('processing') or {}).get('mains_hz')!=mains):
+            raise ValueError('Runtime 未提供所请求的处理模式')
         identity = (data['session_id'],data['source'],data['epoch'],data['hz'],data['names'])
         reset = data['gap'] or (previous is not None and
                 (identity != previous or data['start'] != params['after']))
-        params = {'epoch':data['epoch'],'after':data['cursor']}
+        params = {**options,'epoch':data['epoch'],'after':data['cursor']}
         previous = identity
         if reset or data['stale']:
             yield None
         rows = data['rows']
         if rows and not data['stale']:
             if (not data['names'] or data['hz']<=0 or data['start']+len(rows)!=data['cursor']
-                    or any(len(row)!=len(data['names']) or not all(map(math.isfinite,row)) for row in rows)):
+                    or any(len(row)!=len(data['names']) or not all((options and x is None) or math.isfinite(x) for x in row) for row in rows)):
                 raise ValueError('样本数或通道数据异常')
             if not data.get('segments'):
                 yield data
@@ -50,7 +56,11 @@ def batches(address, token=None, stop=None):
                     hi=min(data['cursor'],seg['start']+seg['seconds']*data['hz'])
                     if lo==seg['start'] and lo:
                         yield None  # do not combine independent trials
-                    yield dict(data,start=lo,cursor=hi,segment=seg,segments=[seg],
+                    extra = {}
+                    if mode=='cleaned':
+                        # Keep the conservative whole-response quality summary.
+                        extra['flags']=data['flags'][lo-data['start']:hi-data['start']]
+                    yield dict(data,**extra,start=lo,cursor=hi,segment=seg,segments=[seg],
                                rows=rows[lo-data['start']:hi-data['start']])
         time.sleep(.1)
 
@@ -120,37 +130,22 @@ def _discover(name,ident,app_id=None,installation=None):
     port=int(service['port'])
     if not 0<port<=65535:
         raise ValueError('无效端口')
-    if service.get('protocol')=='omni.local.v2':
-        return 'http://127.0.0.1:%d/v1/eeg'%port,'allowed',None
-    # Compatibility only for services already running an earlier release.
-    if 'read_token' in service:
-        return 'http://127.0.0.1:%d/v1/eeg'%port,'allowed',service['read_token']
-    if ident is None:
-        name,ident=app_identity(name,installation)
-    nonce=secrets.token_hex(16)
-    conn=http.client.HTTPConnection('127.0.0.1',port,timeout=2)
+    address='http://127.0.0.1:%d/v1/eeg'%port
+    if service.get('protocol')!='omni.local.v3':return address,'denied',None
+    token=ident or secrets.token_urlsafe(32)
+    state=request_access(service,name+((' · '+app_id) if app_id else ''),'raw',token)
+    return address,state,token
+
+
+def request_access(service,name,scope,token):
+    conn=http.client.HTTPConnection('127.0.0.1',int(service['port']),timeout=2)
     try:
-        payload=dict(name=name,id=ident,nonce=nonce)
-        if app_id:
-            import hashlib
-            key_id=hashlib.sha256(('app-id:'+app_id).encode()).hexdigest()
-            key=(Path.home()/'.quanyu-eeg/app-keys'/(key_id+'.key')).read_text()
-            message=':'.join((service['boot'],nonce,app_id,name))
-            payload.update(app_id=app_id,signature=hmac.digest(key.encode(),message.encode(),'sha256').hex())
-        conn.request('POST','/v1/link',json.dumps(payload),
-                     {'Content-Type':'application/json'})
+        conn.request('POST','/v1/link',json.dumps(dict(name=name,scope=scope)),
+                     {'X-Discovery':service['discovery'],'Authorization':'Bearer '+token})
         response=conn.getresponse()
-        if response.status!=200:
-            raise ConnectionError()
-        result=json.loads(response.read(2048))
-    finally:
-        conn.close()
-    state=result['status']
-    expected=hmac.digest(service['boot'].encode(),(nonce+ident+state).encode(),'sha256').hex()
-    if not hmac.compare_digest(result['proof'],expected):
-        raise ConnectionError()
-    token=hmac.digest(service['boot'].encode(),('read:'+ident).encode(),'sha256').hex()
-    return 'http://127.0.0.1:%d/v1/eeg'%port,state,token
+        if response.status!=200:raise PermissionError()
+        return json.loads(response.read(2048))['status']
+    finally:conn.close()
 
 
 def app_identity(name,installation):
@@ -158,8 +153,9 @@ def app_identity(name,installation):
     return name,_identity(name,installation)
 
 
-def follow(name,installation,consume,notify,stop):
-    """Read automatically under the current OS account. Keep support for older services."""
+def follow(name,installation,consume,notify,stop,*,mode='raw',mains=50):
+    import secrets
+    token=secrets.token_urlsafe(32)
     app_id=project_id(installation)
     last=None
     def report(status):
@@ -172,12 +168,12 @@ def follow(name,installation,consume,notify,stop):
     try:
         while not stop.is_set():
             try:
-                address,status,token=_discover(name,None,app_id,installation)
+                address,status,credential=_discover(name,token,app_id,installation)
                 if status!='allowed':
                     report(status)
                 else:
                     try:
-                        for frame in batches(address,token,stop):
+                        for frame in batches(address,credential,stop,mode=mode,mains=mains):
                             if stop.is_set():
                                 break
                             report('live' if frame else 'waiting')

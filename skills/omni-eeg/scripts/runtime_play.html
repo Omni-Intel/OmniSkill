@@ -1,0 +1,69 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>__APP_TITLE__</title>
+<style>body{font:18px system-ui;background:#112331;color:white;margin:10%}button{background:#78ebc4;padding:12px 20px;border-radius:12px;border:none;font:inherit}output{display:block;margin:24px 0}</style>
+<h1>__APP_TITLE__</h1><p>仅节律反馈，不代表意图。退出原生应用停止本地采集，网页请先点停止。</p>
+<button id="manual">键鼠试玩</button> <button id="settings">设备设置</button> <button id="virtual">观看脑控演示</button> <button id="stop">停止采集</button>
+<button id="pause" hidden>暂停</button>
+<section id="practice" hidden><p>键鼠练习 · 点击或按空格完成 5 次操作</p>
+<button id="tap">触发一次</button> <progress max="5" value="0"></progress> <span id="count"></span></section>
+<p id="source"></p><output id="reading"></output><div id="message"></div>
+<script>
+const spec=__CONTROL_SPEC__.default,headers={'X-Night':'__APP_KEY__'}
+window.addEventListener('pagehide',()=>fetch('/leave/__PAGE_ID__',{method:'POST',headers,keepalive:true}).catch(()=>{}))
+let hand=false,paused=false,taps=0,revision=0
+const el=id=>document.getElementById(id)
+function renderPractice(){
+ el('practice').hidden=!hand
+ el('manual').textContent=hand?'退出键鼠试玩':'键鼠试玩'
+ el('pause').hidden=!hand&&!last
+ el('pause').textContent=paused?'继续':'暂停'
+ el('tap').disabled=paused
+ document.querySelector('progress').value=taps
+ el('count').textContent=taps===5?'练习完成':taps+' / 5'
+ el('tap').textContent=taps===5?'再练一次':'触发一次'
+ el('reading').hidden=hand
+}
+el('manual').onclick=()=>{revision++;hand=!hand;paused=armed=false;at=total=taps=0;last='';renderPractice()}
+el('tap').onclick=()=>{if(hand&&!paused){taps=(taps+1)%6;renderPractice()}}
+document.addEventListener('keydown',e=>{if(hand&&e.code==='Space'&&!e.repeat&&!paused&&!e.target.closest('button:not(#tap)')){e.preventDefault();el('tap').click()}})
+el('pause').onclick=()=>{revision++;paused=!paused;at=0;armed=false;renderPractice()}
+for(const b of document.querySelectorAll('#virtual,#settings,#stop'))b.onclick=async()=>{
+ revision++;armed=false;at=0
+ if(b.id==='virtual'){hand=paused=false;last='';renderPractice()}
+ const d=await (await fetch('/'+b.id,{method:'POST',headers})).json()
+ document.querySelector('#message').textContent=d.error||''
+}
+let last='',armed=false,total=0,until=0,selection=0,elapsed=0,at=0
+function onOmniControl(event){
+ document.querySelector('#reading').textContent=event?(spec.kind==='continuous'?'跟随信号':event.state==='trigger'?'已触发':event.armed?'已准备':'等待回落')+' · 有效动作 '+total+(spec.kind==='scan4'?' · 轮选 '+['↑','→','↓','←'][selection]:''):'暂停反馈'
+}
+async function poll(){
+ const t=performance.now(),stamp=revision
+ try{
+  const e=await (await fetch('/state',{headers,signal:AbortSignal.timeout(600)})).json()
+  if(stamp!==revision){setTimeout(poll,80);return}
+  const live=!!(e.source||e.shared)
+  document.querySelector('#stop').hidden=!live
+  document.querySelector('#stop').textContent=e.shared?'断开读取':e.source==='virtual'?'停止演示':'停止采集'
+  document.querySelector('#virtual').hidden=live
+  document.querySelector('#source').textContent=e.shared?'共享读取中':e.source==='virtual'?'模拟演示中':e.source==='replay'?'回放中':live?'设备采集中':'未连接'
+  if(hand||paused)throw Error(paused?'已暂停':'手动练习')
+  if(['needs_layout','incompatible'].includes(e.readiness))throw Error('当前设备暂时无法控制。请检查设备设置或停止采集后观看演示。')
+  const key=JSON.stringify([e.source,!!e.shared,e.session,e.epoch,e.generation])
+  if(e.readiness!=='ready'||e.schema!=='omni.control.v1'||!Number.isSafeInteger(e.event_id)||!Number.isFinite(e.value)||e.value<0||e.value>1||e.remaining_ms>450||!(e.remaining_ms>performance.now()-t)||e.value==null||document.hidden)throw Error(e.reason||'等待有效信号')
+  if(last!==key){armed=false;total=0;last=key;until=0;elapsed=0;at=0}
+  el('pause').hidden=false
+  if(e.event_id>until){
+   until=e.event_id
+   const trigger=e.state==='trigger'&&armed
+   if(at)elapsed+=Math.min(450,t-at)
+   at=t
+   selection=Math.floor(elapsed/2000)%4
+   if(trigger&&spec.kind!=='continuous')total++
+   armed=e.armed
+   onOmniControl({...e,direction:spec.kind==='scan4'&&trigger?selection:null,state:trigger?'trigger':e.state==='trigger'?'idle':e.state})
+  }
+ }catch(err){at=0;armed=false;onOmniControl(null);document.querySelector('#reading').textContent+=' · '+err.message}
+ setTimeout(poll,80)
+}
+poll()
+</script></html>

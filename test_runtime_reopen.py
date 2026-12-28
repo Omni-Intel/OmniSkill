@@ -20,11 +20,15 @@ class Reopen(unittest.TestCase):
                 for _ in range(40):
                     if (root/'url').exists() and mode in (root/'url').read_text():break
                     time.sleep(.05)
-                self.assertEqual(page['url'],(root/'url').read_text().strip())
+                opened=(root/'url').read_text().strip()
+                self.assertEqual(page['url'],opened.split('#')[0])
+                with urlopen(Request(page['url'].split('?')[0]+'v1/console',data=json.dumps(dict(ticket=urlsplit(opened).fragment)).encode())) as r:
+                    headers['X-Settings']=json.load(r)['key']
                 return page['settings'],urlsplit(page['url'])
+            headers={}
             status,u=launch('virtual')
             origin='http://'+u.netloc
-            headers={'Origin':origin}
+            headers['Origin']=origin
             self.assertFalse(u.fragment)
             try:
                 self.assertEqual(status,'started')
@@ -44,7 +48,7 @@ class Reopen(unittest.TestCase):
                 self.assertEqual(events.getvalue().split(),['OMNI_SETTINGS',str(u.port)])
                 self.assertFalse(v.fragment)
                 html=urlopen(origin+'/').read().decode()
-                for old in ['Authorization','location.hash','复制只读令牌','重置令牌']:
+                for old in ['无需令牌','复制只读令牌','重置令牌']:
                     self.assertNotIn(old,html)
                 self.assertFalse((root/'url').exists())
             finally:
@@ -61,17 +65,27 @@ class Reopen(unittest.TestCase):
             service=old/'service.json'
             legacy='{"port":1,"read_token":"fixture"}'
             service.write_text(legacy)
+            b=Path(tmp)/'browser'
+            b.write_text('#!/bin/sh\necho "$1" > "$HOME/url"\n')
+            b.chmod(0o700)
             def run(flag):
                 return json.loads(subprocess.check_output(
                     [sys.executable,'-IB',brain,'runtime','view',flag],cwd=tmp,
-                    env=dict(os.environ,HOME=tmp,BROWSER='/usr/bin/false'),timeout=14))
+                    env=dict(os.environ,HOME=tmp,BROWSER=str(b)),timeout=14))
             with (old/'owner.lock').open('a+b') as lock:
                 fcntl.flock(lock,fcntl.LOCK_EX)
                 page=run('--link')
                 url=page['url']
+                info=json.loads((base/'links-v2/service.json').read_text())
+                urlopen(Request(url+'v1/settings',data=b'{}',headers={'X-Discovery':info['discovery']}))
+                for _ in range(50):
+                    if (Path(tmp)/'url').exists():break
+                    time.sleep(.05)
+                ticket=urlsplit((Path(tmp)/'url').read_text().strip()).fragment
+                owner=json.load(urlopen(Request(url+'v1/console',data=json.dumps(dict(ticket=ticket)).encode())))['key']
                 def post(path,**kwargs):
                     with urlopen(Request(url+path,data=json.dumps(kwargs).encode(),
-                                         headers={'Origin':url.rstrip('/')}),timeout=4) as res:
+                                         headers={'Origin':url.rstrip('/'),'X-Settings':owner}),timeout=4) as res:
                         return json.load(res)
                 try:
                     self.assertRegex(url,r'^http://127\.0\.0\.1:\d+/$')
@@ -84,11 +98,24 @@ class Reopen(unittest.TestCase):
                         status=run('--status')
                         self.assertEqual(status['selected'],choice)
                         self.assertIsNone(status['active'])
-                        self.assertNotIn('wave',json.load(urlopen(url+'scope')))
+                        self.assertNotIn('wave',json.load(urlopen(Request(url+'scope',headers={'X-Settings':owner}))))
                     post('source',mode='virtual')
-                    self.assertEqual(run('--status')['active'],'virtual')
+                    first=run('--status')
+                    self.assertEqual(first['active'],'virtual')
+                    for _ in range(10):
+                        time.sleep(.15)
+                        current=run('--status')['progress']
+                        if current['cursor']>first['progress']['cursor'] and not current['stale']:
+                            break
+                    self.assertGreater(current['cursor'],first['progress']['cursor'])
+                    self.assertEqual(current['epoch'],first['progress']['epoch'])
+                    self.assertEqual(current['channels'],8)
+                    self.assertFalse(current['stale'])
+                    self.assertNotIn('rows',current)
                     post('source',mode='stop')
-                    self.assertIsNone(run('--status')['active'])
+                    stopped=run('--status')
+                    self.assertIsNone(stopped['active'])
+                    self.assertIsNone(stopped['progress'])
                 finally:
                     post('quit')
                 self.assertEqual(service.read_text(),legacy)

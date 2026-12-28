@@ -31,7 +31,7 @@
 #ohmNote{display:block;margin-top:8px}#ohmStatus{font-size:13px;color:#33635f}
 @media(max-width:950px){#contacts{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:500px){#contacts{grid-template-columns:repeat(2,minmax(0,1fr))}}
-</style>
+#layoutFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}#layoutFields input{width:105px}#layoutBox summary{cursor:pointer}#layoutStatus{display:block}</style>
 <main>
 <header><div class="row"><svg width="35" height="35" viewBox="0 0 28 28"><path d="M1 14H6L10 5L15 23L20 9L23 14H27" fill="none" stroke="white" stroke-linejoin="round" stroke-width="2.5"/></svg><strong>Omni Runtime</strong></div><div class="row"><small id="storage">仅本机访问 · 不保存脑电文件</small><span id="badge">未采集</span><button id="quit">退出 Runtime</button></div></header>
 <aside><div class="bar"><h2>数据来源</h2><small id="active">当前未连接设备</small></div>
@@ -50,7 +50,7 @@
 <option value="MUSMET">MUSMET · 8 通道</option>
 <option value="GamER">GamER · 1 通道</option>
 </optgroup></select>
-<div id="originInfo"></div></div>
+<label id="gameOption"><input type="checkbox" id="gameDemo">游戏测试 · α / β 交替</label><div id="originInfo"></div></div>
 <div id="editClip" hidden><div class="row">
 <label id="requestLabel" for="request">回放计划</label>
 <input id="request" maxlength="350" autocomplete="off" aria-label="通道、采样率和情绪时长">
@@ -61,9 +61,15 @@
 <select id="devices" aria-label="选择真实设备"><option value="">请先扫描</option></select>
 <div class="row" id="actions"><button id="start">开始模拟</button><button id="stop" disabled>停止采集</button></div></div>
 <p id="hint" class="muted"></p><p id="problem" role="alert"></p>
+<details id="layoutBox" hidden><summary>电极位置与通道</summary>
+<p id="layoutHelp"></p><div id="layoutFields"></div>
+<label>参考方式 <input id="refName" maxlength="64" placeholder="未知可留空"></label>
+<button id="saveLayout">确认本次映射</button><small id="layoutStatus" role="status"></small>
+</details>
 <div id="ohms" hidden>
 <div class="bar"><div class="row"><h2>通道阻抗</h2><span id="ohmStatus" role="status"></span></div>
 <button id="measure" disabled>检测阻抗</button></div>
+
 <div id="contacts"></div><small id="ohmNote"></small>
 </div></aside>
 <section><div class="bar"><div class="row"><h1>实时波形</h1><small id="meta"></small></div>
@@ -72,17 +78,49 @@
 <label>量程 <select id="gain"><option value="0">自动 · 分通道</option><option value="50">±50 μV</option><option value="100" selected>±100 μV</option><option value="200">±200 μV</option><option value="250">±250 μV</option><option value="500">±500 μV</option></select></label></div></div>
 <div id="quality"></div><div class="plot"><canvas id="waves" aria-label="各通道脑电波形"></canvas><div id="empty"><span id="emptytext">选择数据来源后开始采集</span></div></div>
 <div class="bar"><span id="status">等待数据</span><small id="displayNote">显示减去各通道均值 · 不改变分析输入</small></div></section>
-<aside class="api"><div class="bar"><h2>开发者接口 · 原始脑电</h2><small>本机直连 · 无需令牌</small></div>
+<aside class="api"><div class="bar"><h2>应用授权</h2><small>仅本次采集 · 最长 15 分钟</small></div>
+<div id="grants" aria-live="polite"></div><small id="audit"></small>
 <div class="endpoint"><strong>WebSocket</strong><code id="ws">等待服务</code><button id="copyws">复制地址</button></div>
+<div class="endpoint"><strong>控制事件</strong><code id="controlURL"></code></div>
+<small>实验性 α 节律联动 · O1、O2，最低 250 Hz。游戏测试的 CH7、CH8 仅是虚拟位置。真机请先确认实际接线。信号触发不表示主动意图。</small>
 <div class="endpoint"><strong>HTTP GET</strong><code id="http"></code><button id="copyhttp">复制地址</button></div>
 <p id="feedback" role="status"></p>
-<small>使用本机应用或脚本直接连接以上地址。能连接本机端口的程序可读取原始脑电、启动或停止采集、切换设备和退出服务。限制外部网页访问。使用后请退出 Runtime。</small>
+<small>仅授权自己刚刚启动的应用。应用名由客户端提供。原始脑电和控制事件分别授权，撤销后停止新数据，已读取的数据无法收回。</small>
 <details><summary>如何读取数据 · Python 示例</summary>
 <p>WebSocket 持续推送，HTTP 返回最近 5 秒内的样本。每行是一个采样点，列顺序见 names，单位为微伏，hz 为采样率。stale 为真时暂停使用数据。epoch 变化或 gap 为真时清空旧缓存。限本机应用后端调用。</p>
+<p>HTTP 和 WebSocket 地址可加 ?mode=filtered 或 ?mode=cleaned，默认 50 Hz 工频，可追加 &amp;mains=60。Cleaned 使用启发式抑制，可能误伤真实信号。检查 quality，跳过 null 和无效通道。</p>
 <pre id="example"></pre><button id="copycode">复制示例</button></details></aside>
 <footer>采集持续到手动停止或设备连接失败。关闭网页不会停止采集，请先点「停止采集」。请用页面的退出按钮关闭服务。服务端缓冲 5 秒，真机页面最多显示 10 秒。页面准备的记录临时存放在本机，正常退出时清理，接入的应用可自行处理收到的数据。</footer>
 </main>
 <script>
+let ownerKey='',lastGrants=''
+function grants(s){
+ if(!s.grants)return
+ const signature=JSON.stringify([s.grants,s.audit])
+ if(lastGrants===signature)return
+ lastGrants=signature
+ const list=$('grants')
+ list.replaceChildren()
+ if(!s.grants.length)list.textContent='暂无应用读取请求'
+ for(const request of s.grants){
+  const line=document.createElement('p')
+  line.style.overflowWrap='anywhere'
+  const pending=request.status==='pending'
+  const scope=request.scope==='raw'?'原始脑电':'仅控制事件'
+  line.textContent=request.name+' · '+scope+' · '+(pending?'等待确认':'已授权')+' '
+  for(const allow of pending?[true,false]:[false]){
+   const button=document.createElement('button')
+   button.textContent=allow?'允许本次':pending?'拒绝':'撤销'
+   button.onclick=async()=>{
+    if(allow&&!confirm('允许 '+request.name+' 读取 '+scope+'？仅限当前采集，最长 15 分钟。'))return
+    try{await api('/v1/grant',{id:request.id,allow})}catch{put('feedback','请求失效，请重新申请')}
+   }
+   line.append(button)
+  }
+  list.append(line)
+ }
+ put('audit',(s.audit||[]).map(x=>x.name+' '+({pending:'请求',allowed:'授权',denied:'终止',expired:'失效'}[x.status])).join(' · '))
+}
 const $=id=>document.getElementById(id), put=(id,t)=>$(id).textContent=t
 let playback='',segment=-1,mode='',busy=false,scanning=false,started=false,first=true,epoch='',cursor=0,rows=[],hz=0,names=[],revision=0
 $('quit').onclick=async()=>{
@@ -105,6 +143,7 @@ function resetClip(){
  prepared=null;put('prepared','');put('problem','');controls()
 }
 function selectClip(){
+ $('gameOption').hidden=selection()!=='default'
  const k=selection(),[info,example,record,authors]=presets[k]
  put('originInfo',info)
  if(record)$('originInfo').innerHTML=info+'<br><a href="https://zenodo.org/records/'+record+'" target="_blank" rel="noreferrer">'+authors+'</a> · <a href="https://creativecommons.org/licenses/by/4.0/" target="_blank" rel="noreferrer">CC BY 4.0</a>'
@@ -128,7 +167,7 @@ $('prepare').onclick=async()=>{
    const files=Array.from($('files').files),meta=files.find(f=>f.name==='manifest.json'),eeg=files.find(f=>f.name==='eeg.csv')
    if(!meta||!eeg||files.length!==2)throw Error('请同时选择一份 manifest.json 和一份 eeg.csv')
    if(meta.size+eeg.size>512*1024*1024)throw Error('文件合计不能超过 512 MB')
-   const response=await fetch('/import-recording',{method:'POST',headers:{'X-Manifest-Size':String(meta.size)},body:new Blob([meta,eeg])})
+   const response=await fetch('/import-recording',{method:'POST',headers:{'X-Settings':ownerKey,'X-Manifest-Size':String(meta.size)},body:new Blob([meta,eeg])})
    res=await response.json()
    if(!response.ok)throw Error(res.error||'记录导入失败')
   }else res=await api('/prepare',{source:k,text:$('request').value,download:pub})
@@ -234,10 +273,50 @@ $('devices').onchange=controls
 function resetOptions(t){$('devices').replaceChildren(new Option(t,''));controls()}
 $('kind').onchange=()=>resetOptions('请先扫描')
 async function api(path,data){
- const res=await fetch(path,{method:data?'POST':'GET',headers:{'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(path==='/prepare'?480000:data?55000:2000)})
+ const res=await fetch(path,{method:data?'POST':'GET',headers:{'X-Settings':ownerKey,'Content-Type':'application/json'},body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(path==='/prepare'?480000:data?55000:2000)})
  const json=await res.json()
  if(!res.ok)throw Error(json.error||'请求失败，请检查 Runtime 版本和本机地址')
  return json
+}
+let layoutKey=''
+function showLayout(s,v){
+ const box=$('layoutBox')
+ box.hidden=!v.names.length||v.stale||s.source==='replay'
+ if(box.hidden)return
+ const key=JSON.stringify([s.session,v.epoch,v.names])
+ if(key===layoutKey)return
+ layoutKey=key
+ const virtual=s.source==='virtual',fields=$('layoutFields')
+ fields.replaceChildren()
+ const fixed=v.montage?.evidence==='fixed'
+ $('saveLayout').hidden=fixed
+ $('refName').disabled=fixed
+ put('layoutHelp',fixed?'已自动读取设备通道表。更换帽型后请重新连接。':virtual?'仅模拟位置，不能验证真人佩戴。':'按实际接线填写位置，未知留空。确认后同步到所有本机应用，旧数据将清空。')
+ const inputs=v.names.map(name=>{
+  const label=document.createElement('label'),input=document.createElement('input')
+  label.textContent=name+' '
+  input.disabled=fixed
+  input.placeholder='位置（如 O1）'
+  input.value=Object.keys(v.montage?.sites||{}).find(site=>v.montage.sites[site]===name)||''
+  label.append(input);fields.append(label)
+  return input
+ })
+ $('refName').value=v.montage?.reference||''
+ put('layoutStatus',v.montage?'本次映射已生效':'位置未确认')
+ const session=s.session,epoch=v.epoch,columns=v.names
+ $('saveLayout').onclick=async()=>{
+  try{
+   const sites=Object.create(null)
+   inputs.forEach((input,i)=>{
+    const site=input.value.trim()
+    if(!site)return
+    if(site in sites)throw Error('同一位置不能重复填写')
+    sites[site]=columns[i]
+   })
+   await api('/v1/montage',{session,epoch,sites,reference:$('refName').value.trim()||null})
+   put('layoutStatus','已提交，等待新样本')
+  }catch(e){put('layoutStatus',e.message)}
+ }
 }
 $('scan').onclick=async()=>{
  scanning=true;put('scan','扫描中…');put('problem','');resetOptions('正在查找设备…')
@@ -258,22 +337,42 @@ async function change(stop){
  if(!stop){
   if(custom&&!prepared)return
   if(mode==='virtual'&&started&&!confirm('将停止当前来源并清空旧波形，确认切换？'))return
-  if(mode==='real'&&!confirm('确认连接并持续采集，直到手动停止？\n'+$('devices').selectedOptions[0].text+'\n不保存脑电文件。所有本机应用只要能连接端口就可读取原始脑电，也可直接控制采集。停止采集会停流，退出 Runtime 才会关闭接口。'+(thirdParty()?'请确认串口属于该设备。断流后请手动重连。':'通信异常时最多重试原端点两次。')+(started?'\n将停止当前来源并清空旧波形。':'')))return
+  if(mode==='real'&&!confirm('确认连接并持续采集，直到手动停止？\n'+$('devices').selectedOptions[0].text+'\n不保存脑电文件。应用必须单独申请读取。停止采集后授权失效。'+(thirdParty()?'请确认串口属于该设备。断流后请手动重连。':'通信异常时最多重试原端点两次。')+(started?'\n将停止当前来源并清空旧波形。':'')))return
  }
  revision++;busy=true;controls();clear(stop?'正在停止…':'正在切换来源…');put('problem','')
- try{await api('/source',stop?{mode:'stop'}:custom?{mode,prepared}:{mode,id,confirm:mode==='real'})}
+ try{await api('/source',stop?{mode:'stop'}:custom?{mode,prepared}:{mode,id,confirm:mode==='real',profile:mode==='virtual'&&$('gameDemo').checked?'game':undefined})}
  catch(e){put('problem',e.message)}
  finally{busy=false;controls()}
 }
+put('controlURL',location.origin+'/v1/control')
 put('http',location.origin+'/v1/eeg')
 put('example',`# Python 3，连接当前 Runtime。停止采集或退出时结束。
 import http.client, json, time, urllib.parse
 port = ${Number(location.port)}
-query = {}
+import secrets, pathlib
+info = next(json.loads(p.read_text()) for d in ('links-v2','links')
+            if (p := pathlib.Path.home()/'.quanyu-eeg'/d/'service.json').exists()
+            and json.loads(p.read_text())['port']==port)
+token = secrets.token_urlsafe(32)
+headers = {'Authorization':'Bearer '+token}
+for attempt in range(60):
+    with_http = http.client.HTTPConnection("127.0.0.1",port,timeout=3)
+    try:
+        with_http.request("POST","/v1/link",json.dumps(dict(name="Python 示例",scope="raw")),
+                          {**headers,"X-Discovery":info["discovery"]})
+        state = json.load(with_http.getresponse())["status"]
+    finally:
+        with_http.close()
+    if state=="allowed":break
+    if state=="denied":raise PermissionError()
+    time.sleep(1)
+else:raise TimeoutError("请在 Runtime 中确认读取")
+mode = "raw"  # raw / filtered / cleaned
+query = {"mode": mode}
 while True:
     conn = http.client.HTTPConnection("127.0.0.1", port, timeout=3)
     try:
-        conn.request("GET", "/v1/eeg?" + urllib.parse.urlencode(query))
+        conn.request("GET", "/v1/eeg?" + urllib.parse.urlencode(query),headers=headers)
         res = conn.getresponse()
         if res.status == 409:
             break
@@ -282,9 +381,13 @@ while True:
         data = json.load(res)
     finally:
         conn.close()
+    if data.get("mode", "raw") != mode:
+        raise ValueError("请更新 Runtime")
     if not data["stale"] and data["rows"]:
+        if mode == "cleaned":
+            print(data["quality"])
         print(data["source"], data["hz"], len(data["names"]), data["cursor"])
-    query = {"epoch": data["epoch"], "after": data["cursor"]}
+    query = {"mode": mode, "epoch": data["epoch"], "after": data["cursor"]}
     time.sleep(0.1)`)
 async function copy(value,label){
  try{await navigator.clipboard.writeText(value);put('feedback',label+'已复制')}
@@ -408,6 +511,7 @@ function draw(){
 window.onresize=draw
 $('filter').onchange=$('span').onchange=$('gain').onchange=()=>{axes=[];draw()}
 function update(s){
+ grants(s)
  playback=s.playback||'';isClip=!!s.wave?.level
  if(s.ws)put('ws',s.ws)
  if(started!==!!s.wave)put('feedback','')
@@ -425,6 +529,7 @@ function update(s){
  started=!!s.wave;controls()
  $('badge').classList.toggle('live',started)
  if(!started){
+  $('layoutBox').hidden=true
   $('filterLabel').hidden=true
   if(measuring()){
    put('badge','阻抗检测中');put('active',impedance.label);clear('正在检测通道阻抗，脑电采集已停止');return
@@ -432,6 +537,7 @@ function update(s){
   put('badge',playback?'未播放':'未采集');put('active',playback?'本地记录':'当前未连接设备');clear(!playback&&mode==='virtual'&&selection()!=='default'&&s.message==='请选择数据来源'?(prepared?'点击「开始回放」':'请先准备数据'):playback&&s.message==='请选择数据来源'?'点击「开始回放」':s.message==='请选择数据来源'?!mode?'请先在上方选择虚拟设备或真实设备':(mode==='virtual'?'已选虚拟设备，点击「开始模拟」查看波形':($('devices').value?'核对设备后点击「'+$('start').textContent+'」':'选择连接方式，点击「扫描设备」')):s.message);return
  }
  const v=s.wave
+ showLayout(s,v)
  $('filterLabel').hidden=s.source!=='sdk'
  if(sdkLive!==(s.source==='sdk')){
   sdkLive=s.source==='sdk'
@@ -471,5 +577,28 @@ async function poll(){
  }catch(e){if(r===revision){started=false;impedance=null;liveDevice=null;impAvailable=false;impKey='';clear('本机服务已断开');put('active','无连接');put('badge','已离线');controls()}}
  setTimeout(poll,started?100:350)
 }
-selectClip();draw();controls();poll()
+async function openConsole(){
+ if(location.search.startsWith('?access=')){selectClip();draw();controls();poll();return}
+ const ticket=location.hash.slice(1)
+ history.replaceState(null,'',location.pathname+location.search)
+ if(ticket){
+  try{ownerKey=(await api('/v1/console',{ticket})).key}catch{}
+ }
+ if(!ownerKey){
+  const button=document.createElement('button')
+  button.textContent='在本机打开受保护的设备页'
+  button.onclick=async()=>{
+   try{
+    const source=new URLSearchParams(location.search).get('source')
+    const res=await fetch('/v1/settings',{method:'POST',headers:{'X-Open':'console'},body:JSON.stringify({source})})
+    button.textContent=res.ok?'已在本机浏览器打开，可关闭此页':'请稍后重试'
+   }catch{button.textContent='请重新打开 Runtime'}
+  }
+  document.body.replaceChildren(button)
+  return
+ }
+ selectClip();draw();controls();poll()
+}
+if(typeof history!=='undefined')openConsole()
+else selectClip()
 </script></html>

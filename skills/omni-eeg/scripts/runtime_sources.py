@@ -27,7 +27,10 @@ def window(preset, scene, seed):
 
 def live_windows(port, seconds, active=None, monitor=None):
     from omni_device import source
-    with source(port, seconds, **({} if active is None else {"active":active})) as (hz, channels, samples):
+    kwargs={} if active is None else {'active':active}
+    if monitor is not None and hasattr(monitor,'device_layout'):
+        kwargs['on_layout']=monitor.device_layout
+    with source(port, seconds, **kwargs) as (hz, channels, samples):
         rows = []
         for t, values in samples:
             if monitor is not None:

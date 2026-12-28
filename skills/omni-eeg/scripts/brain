@@ -20,6 +20,26 @@ if sys.argv[1:]==['agent','serve','--runtime']:
     import omni_runtime
     omni_runtime.mcp()
     sys.exit(0)
+if cmd==['platform']:
+    if sys.argv[2:3]==['submit']:
+        import pilot_cli
+        pilot_cli.main(['publish',*sys.argv[3:]])
+        sys.exit(0)
+    if sys.argv[2:3]==['remote']:
+        import transport,json
+        reply=transport.call('',dict(op='view'))
+        if reply['status']!=200:sys.exit('远端目录读取失败')
+        print(json.dumps([{k:x[k] for k in ('id','name','version','digest','channel')} for x in reply['data']['store']],ensure_ascii=False))
+        sys.exit(0)
+    if sys.argv[2:3]==['pilot']:
+        import pilot_cli
+        pilot_cli.main(sys.argv[3:])
+        sys.exit(0)
+    if sys.argv[2:3] and sys.argv[2] not in ('check','pack','create','publish','list'):
+        sys.exit('内测仅支持 pilot、create、check 和 pack，请使用 platform pilot publish')
+    import runtime_apps
+    runtime_apps.main(sys.argv[2:])
+    sys.exit(0)
 if cmd==['recording']:
     import workstation
     sys.argv.pop(1)

@@ -1,0 +1,22 @@
+{
+  "schema": "omni.layout.v1",
+  "nonce": "0123456789abcdef0123456789abcdef",
+  "model": "OmniBCI-8CH",
+  "layout_id": "test-only-cap-A",
+  "revision": "3",
+  "wiring": "identified",
+  "system": "10-10",
+  "reference": "M1",
+  "hz": 250,
+  "unit": "uV",
+  "channels": [
+    {"channel":"CH1", "site":"F3", "enabled":true},
+    {"channel":"CH2", "site":"O2", "enabled":true},
+    {"channel":"CH3", "site":"F4", "enabled":true},
+    {"channel":"CH4", "site":"C3", "enabled":true},
+    {"channel":"CH5", "site":"C4", "enabled":true},
+    {"channel":"CH6", "site":"O1", "enabled":true},
+    {"channel":"CH7", "site":"P3", "enabled":true},
+    {"channel":"CH8", "site":"P4", "enabled":true}
+  ]
+}

@@ -1,5 +1,7 @@
 # Omni EEG · 全域脑电（omni-eeg）
 
+> **试用候选，尚未正式发布。** 本次仅试用主工具的本地虚拟创作。主工具已关闭公网投稿，真机、Windows 和客户端内完整流程待验。下方商店预发布为另一独立工具。
+
 ## OmniWave 商店 Skill 5.0 · 预发布
 
 [商店开发与投稿指南](skills/omni-eeg-store-pilot/references/omni-app.md) · [示例场景](skills/omni-eeg-store-pilot/references/example.html) · [独立下载](https://github.com/Omni-Intel/OmniSkill/releases/tag/omniwave-store-v5.0.0-rc.1)
@@ -8,13 +10,13 @@
 
 ## Omni EEG 主工具
 
-[新手指南](新手指南.md) · 开发应用按五阶段十二步进行。实时通过 Runtime 直连 SDK 或使用内置虚拟源，工作站可用于调试或离线录制。第 02 步根据问题推荐算法，第 08 步核对数据后决定是否使用模型，第 09 步验证效果并按需补采或微调。规则演示无需下载权重。
+[新手指南](新手指南.md) · 开发应用按五阶段十一步进行。实时通过 Runtime 直连 SDK 或使用内置虚拟源，工作站可用于调试或离线录制。第 02 步只给脑电指标和头皮采集位置，第 07 步核对数据后推荐模型或算法并附下载链接，第 08 步验证效果并按需补采或微调。规则演示无需下载权重。
 
 [两类用户验收标准](ACCEPTANCE.md) · [五层架构与首次安装流程](ARCHITECTURE.md) · [三层应用用例](APP-LEVELS.md) · [共享设备和三端验收指南](README-p0.md) · Windows / macOS，运行时需要 Python 3.9+
 
 第一次做脑电应用可以先试虚拟设备。原始波形无需模型，左右手运动想象可先评估 CSP + LDA，比较片段时才考虑编码器。[各方案下载地址](skills/omni-eeg/references/omnieeg.md)区分权重与算法源码。桌面端可按[接入说明](skills/omni-eeg/references/devices.md)试接 BrainFlow 串口板卡，实物待验证。
 
-桌面 Runtime 只监听 127.0.0.1，读取和控制都无需令牌。能连接本机端口的程序（包括其他系统账户的程序）均可读取采集中的原始脑电、启动或停止采集、切换设备和退出服务。页面的真机确认弹窗不限制直接调用。点「停止采集」结束所有应用的数据流。关闭单个应用不会停止设备。移动端仍使用应用内 Runtime 和系统蓝牙权限。
+桌面 Runtime 只监听 127.0.0.1。请在设备页核对自己刚启动的应用和用途，分别允许原始脑电或控制事件。授权最长 15 分钟，可随时撤销，停止采集或换设备后须重新授权。应用名称由客户端提供，不代表签名认证。点「停止采集」结束所有应用的数据流。关闭单个应用不会停止设备。移动端仍使用应用内 Runtime 和系统蓝牙权限。
 
 ## 用自然语言指定模拟数据
 
@@ -24,7 +26,7 @@
 
 ## 安装入口
 
-[Codex 安装命令](#install) · [下载 omni-eeg.zip](https://github.com/Omni-Intel/OmniSkill/releases/latest/download/omni-eeg.zip) · [发布记录](https://github.com/Omni-Intel/OmniSkill/releases)
+[Codex 安装命令](#install) · [下载 omni-eeg.zip](https://raw.githubusercontent.com/Omni-Intel/OmniSkill/refs/heads/review/omniskill-public-20261228/omni-eeg.zip) · [发布记录](https://github.com/Omni-Intel/OmniSkill/releases)
 
 ## 第一次使用
 
@@ -69,7 +71,7 @@ Windows 使用 py -3.12 或已核实的 Python 3.12 x64 解释器完整路径。
 
 > 我没有编程经验，想做一个脑电应用。请用 $omni-eeg 从第一步带我做。
 
-第一轮应先展示五阶段十二步总览，只询问创意。等到用得上设备或依赖时，再说明原因并征得同意。
+第一轮应先展示五阶段十一步总览，只询问创意。等到用得上设备或依赖时，再说明原因并征得同意。
 
 <a id="install"></a>
 
@@ -80,7 +82,7 @@ Windows 使用 py -3.12 或已核实的 Python 3.12 x64 解释器完整路径。
 **macOS**
 
 ```sh
-git clone --depth 1 https://github.com/Omni-Intel/OmniSkill.git omni-eeg
+git clone --depth 1 --branch review/omniskill-public-20261228 https://github.com/Omni-Intel/OmniSkill.git omni-eeg
 cd omni-eeg
 python3 -IB install_global.py --skill-only
 ```
@@ -88,14 +90,14 @@ python3 -IB install_global.py --skill-only
 **Windows PowerShell**
 
 ```powershell
-git clone --depth 1 https://github.com/Omni-Intel/OmniSkill.git omni-eeg
+git clone --depth 1 --branch review/omniskill-public-20261228 https://github.com/Omni-Intel/OmniSkill.git omni-eeg
 cd omni-eeg
 py -3 -IB -X utf8 install_global.py --skill-only
 ```
 
 如果没有 py 启动器，可用 Python 3.9+ 的 python 命令替换 py -3。安装完成后重启 Codex，新开对话输入「我要开发一个脑电应用。」
 
-**WorkBuddy** 用户可直接[下载 omni-eeg.zip](https://github.com/Omni-Intel/OmniSkill/releases/latest/download/omni-eeg.zip)并在添加技能时导入。
+**WorkBuddy** 用户可直接[下载 omni-eeg.zip](https://raw.githubusercontent.com/Omni-Intel/OmniSkill/refs/heads/review/omniskill-public-20261228/omni-eeg.zip)并在添加技能时导入。
 
 Codex 安装位置为 `~/.agents/skills/omni-eeg`。重复安装会校验文件，遇到本地修改会保留原目录并停止。只安装 Skill 不修改 Codex 的 MCP 和 Hook 配置。
 
@@ -116,3 +118,7 @@ Codex 安装位置为 `~/.agents/skills/omni-eeg`。重复安装会校验文件�
 - 仅对话时无需运行脚本。脑电应用通过 `brain runtime app --out 新目录` 生成客户端，统一从 Runtime 读取原始样本。run 和 release 仅用于离线预览与验证。
 - WorkBuddy 导入单独的技能 ZIP，根目录须含 SKILL.md。Windows 使用原生 Python 的 UTF-8 模式。Windows 已验证上一版桌面引导、八导连接与 EXE 安装，改名后请另做桌面验收。共享状态只读 MCP 可独立运行。work 的命令行支持个人实验，Windows 实机待验。旧版实验界面、监测、Agent 扩展和 Mac 工作站在 Windows 上不启用。
 - 在仓库根目录运行 `python3 -IB verify_skill.py`，使用临时用户目录检查重复安装、入口、文件完整性、模拟应用生成、离线交付与修改后拒绝发布。命令后可追加一个不存在的 ZIP 路径打包。维护新增脚本时更新 install_global.py 的 FILES 清单。
+
+## OmniCloud 统一账号
+
+通过官网账号授权 Skill，先核对标识再确认。使用 `brain platform remote` 浏览公开目录，投稿通过 `brain platform submit` 明确范围和权利确认。短期授权只存内存，完成后退出。旧令牌和 18443 接口停用。本地 HTML 宿主只读取内置与本机作品，云端应用在 OmniWave 验证运行。离线演练不计为云端投稿。

@@ -50,11 +50,20 @@ def main():
     for flags in [[], ['--commercial']] + [['--use', use] for use in
             ('simulation','bands','bookmarks','classification','embeddings','agent','experiment')]:
         answer=json.loads(run(brain,'runtime','model','recommend',*flags))
-        assert not answer['download'] and answer['supported']==['Large']
-        assert answer['model']=='OmniEEG-0.1-Large' and not answer['ready']
-        assert answer['install_required'] and answer['action']=='ask_before_install'
-        if '--commercial' in flags: assert '授权' in answer['reason']
-        if 'classification' in flags: assert '下游' in answer['reason']
+        assert answer['action']=='clarify' and answer['model'] is None
+        assert not answer['ready'] and not answer['install_required'] and not answer['supported']
+        assert not answer['download'] and not answer['download_urls']
+        if 'classification' in flags: assert '标签' in answer['reason']
+    for task,action in [('raw','display'),('bandpower','signal_processing'),('encoder','ask_before_install')]:
+        answer=json.loads(run(brain,'runtime','model','recommend','--use',task))
+        assert answer['action']==action and not answer['download'] and not answer['ready']
+        assert answer['install_required']==(task=='encoder')
+        if task=='encoder':
+            assert answer['model']=='OmniEEG-0.1-Large' and answer['supported']==['Large']
+            assert answer['download_urls'] and set(answer['download_urls'])==set(answer['download_sha256'])
+    commercial=json.loads(run(brain,'runtime','model','recommend','--use','encoder','--commercial'))
+    assert commercial['action']=='check_license' and '许可' in commercial['reason']
+    assert not commercial['install_required'] and not commercial['download'] and not commercial['download_urls']
     assert not (home/'.quanyu-eeg/models').exists()
     assert not json.loads(run(brain,'runtime','model','check'))['ready']
     run(brain,'runtime','model','install',deny=True)

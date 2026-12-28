@@ -26,7 +26,7 @@ class Names(unittest.TestCase):
         private_file(root/'service.json',dict(port=18000,protocol='omni.local.v2'))
         name,app_id=profile(self.project,idea='打字时让小鱼游起来')
         self.assertEqual(name,'打字小鱼')
-        expected=('http://127.0.0.1:18000/v1/eeg','allowed',None)
+        expected=('http://127.0.0.1:18000/v1/eeg','denied',None)
         with patch('runtime_client.http.client.HTTPConnection') as conn:
             self.assertEqual(_discover(name,None,app_id,self.project),expected)
             moved=self.project.rename(self.root/'moved')
