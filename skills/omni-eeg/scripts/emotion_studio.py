@@ -92,21 +92,26 @@ class Recording:
         if digest(self.file)!=p['sha256']:
             raise ValueError('回放文件在打开后被更改')
         with self.file.open(encoding='utf8',newline='') as f:
-            reader=csv.reader(f)
-            if next(reader)!=['time',*p['names'],'label','marker']:
-                raise ValueError('CSV 头不符')
             start=time.monotonic()
-            for i,row in enumerate(reader):
-                if i%max(1,hz//50)==0:
-                    rt.done.wait(max(0,start+i/hz-time.monotonic()))
-                    if not rt.valid():return
-                values=list(map(float,row[1:-2]))
-                if len(values)!=p['channels'] or not all(map(math.isfinite,values)) or i>=p['samples']:
-                    raise ValueError('CSV 数据异常')
-                scope.push(hz,p['names'],values)
-            if scope.cursor!=p['samples']:raise ValueError('CSV 长度不符')
-            # Allow the polling clients to drain the last batch without adding samples.
-            rt.done.wait(max(0,start+p['seconds']+.45-time.monotonic()))
+            # Rewind the verified file, keeping one stream clock and bounded memory.
+            while rt.valid():
+                f.seek(0)
+                reader=csv.reader(f)
+                if next(reader,None)!=['time',*p['names'],'label','marker']:
+                    raise ValueError('CSV 头不符')
+                base=scope.cursor
+                for i,row in enumerate(reader):
+                    if i%max(1,hz//50)==0:
+                        rt.done.wait(max(0,start+(base+i)/hz-time.monotonic()))
+                        if not rt.valid():return
+                    values=list(map(float,row[1:-2]))
+                    if len(values)!=p['channels'] or not all(map(math.isfinite,values)) or i>=p['samples']:
+                        raise ValueError('CSV 数据异常')
+                    scope.push(hz,p['names'],values)
+                if scope.cursor-base!=p['samples']:raise ValueError('CSV 长度不符')
+                if not scope.loop_playback:
+                    rt.done.wait(max(0,start+p['seconds']+.45-time.monotonic()))
+                    return
 
 
 def main(args):

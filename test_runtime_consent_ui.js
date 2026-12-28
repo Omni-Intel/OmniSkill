@@ -29,6 +29,14 @@ async function desktop(){
     }}
   const script=read('runtime_view.html').split('<script>')[1].split('</script>')[0]
   vm.runInNewContext(script.replace('draw();controls();poll()','draw();controls()'),ctx)
+  assert.match(read('runtime_view.html'),/id="loopPlayback" checked/)
+  assert.ok(!read('runtime_view.html').includes('saveLayout'))
+  const layout={epoch:'1',names:['CH1','CH2'],montage:{evidence:'fixed',sites:{O1:'CH2',O2:'CH1'}}}
+  ctx.showLayout({source:'sdk'},layout)
+  assert.deepEqual(get('layoutFields').children.map(c=>c.textContent),['CH1 · O2','CH2 · O1'])
+  ctx.showLayout({source:'sdk'},{...layout,epoch:'2',montage:null})
+  assert.match(get('layoutHelp').textContent,/未上报/)
+  assert.ok(get('layoutFields').children.every(c=>c.textContent.endsWith('未上报')))
   const apps=['other','fish'].map((id,i)=>({id,name:i?'小鱼':'其他',status:'pending'}))
   ctx.update({apps,message:'请选择数据来源'})
   assert.ok(get('selectrow').hidden && get('virtualBox').hidden)

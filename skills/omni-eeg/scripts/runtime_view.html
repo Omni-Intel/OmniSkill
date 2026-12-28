@@ -31,7 +31,7 @@
 #ohmNote{display:block;margin-top:8px}#ohmStatus{font-size:13px;color:#33635f}
 @media(max-width:950px){#contacts{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:500px){#contacts{grid-template-columns:repeat(2,minmax(0,1fr))}}
-#layoutFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}#layoutFields input{width:105px}#layoutBox summary{cursor:pointer}#layoutStatus{display:block}</style>
+#layoutFields{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px;margin:8px 0}#layoutFields span{padding:7px 10px;background:#f1f7f6;border-radius:6px;overflow-wrap:anywhere}#layoutBox summary{cursor:pointer}#layoutStatus{display:block}</style>
 <main>
 <header><div class="row"><svg width="35" height="35" viewBox="0 0 28 28"><path d="M1 14H6L10 5L15 23L20 9L23 14H27" fill="none" stroke="white" stroke-linejoin="round" stroke-width="2.5"/></svg><strong>Omni Runtime</strong></div><div class="row"><small id="storage">仅本机访问 · 不保存脑电文件</small><span id="badge">未采集</span><button id="quit">退出 Runtime</button></div></header>
 <aside><div class="bar"><h2>数据来源</h2><small id="active">当前未连接设备</small></div>
@@ -59,12 +59,12 @@
 <p id="prepared" role="status"></p></div></div>
 <div id="selectrow" class="row" hidden><select id="kind" aria-label="连接方式"><option value="ble">全域 · 蓝牙 BLE</option><option value="serial">全域 · USB 串口</option><option value="cyton">BrainFlow · Cyton</option><option value="daisy">BrainFlow · Cyton + Daisy</option><option value="ganglion">BrainFlow · Ganglion 串口接收器</option></select><button id="scan">扫描设备</button>
 <select id="devices" aria-label="选择真实设备"><option value="">请先扫描</option></select>
+<label id="loopOption" hidden><input type="checkbox" id="loopPlayback" checked>循环播放整套计划</label>
 <div class="row" id="actions"><button id="start">开始模拟</button><button id="stop" disabled>停止采集</button></div></div>
 <p id="hint" class="muted"></p><p id="problem" role="alert"></p>
 <details id="layoutBox" hidden><summary>电极位置与通道</summary>
 <p id="layoutHelp"></p><div id="layoutFields"></div>
-<label>参考方式 <input id="refName" maxlength="64" placeholder="未知可留空"></label>
-<button id="saveLayout">确认本次映射</button><small id="layoutStatus" role="status"></small>
+<small id="layoutStatus"></small>
 </details>
 <div id="ohms" hidden>
 <div class="bar"><div class="row"><h2>通道阻抗</h2><span id="ohmStatus" role="status"></span></div>
@@ -82,7 +82,7 @@
 <div id="grants" aria-live="polite"></div><small id="audit"></small>
 <div class="endpoint"><strong>WebSocket</strong><code id="ws">等待服务</code><button id="copyws">复制地址</button></div>
 <div class="endpoint"><strong>控制事件</strong><code id="controlURL"></code></div>
-<small>实验性 α 节律联动 · O1、O2，最低 250 Hz。游戏测试的 CH7、CH8 仅是虚拟位置。真机请先确认实际接线。信号触发不表示主动意图。</small>
+<small>实验性 α 节律联动 · O1、O2，最低 250 Hz。游戏测试的 CH7、CH8 仅是虚拟位置。真机位置由设备上报。信号触发不表示主动意图。</small>
 <div class="endpoint"><strong>HTTP GET</strong><code id="http"></code><button id="copyhttp">复制地址</button></div>
 <p id="feedback" role="status"></p>
 <small>仅授权自己刚刚启动的应用。应用名由客户端提供。原始脑电和控制事件分别授权，撤销后停止新数据，已读取的数据无法收回。</small>
@@ -236,6 +236,8 @@ function controls(){
  $('virtualBox').hidden=mode!=='virtual'||!!playback
  for(const id of ['virtualSource','request','files','prepare'])$(id).disabled=busy||preparing
  const custom=mode==='virtual'&&!playback&&selection()!=='default'
+ $('loopOption').hidden=!custom&&!playback
+ $('loopPlayback').disabled=busy||preparing
  for(const id of ['kind','scan','devices'])$(id).hidden=!real
  $('start').disabled=!mode||busy||preparing||(custom&&!prepared)||(real&&(!$('devices').value||scanning))
  $('stop').disabled=busy||!started
@@ -251,7 +253,7 @@ function controls(){
  put('storage',isClip||custom?'仅本机访问 · 临时记录在退出时清理':'仅本机访问 · 不保存脑电文件')
  if(custom){
   put('start',started?'切换并回放':'开始回放')
-  put('hint','先准备并核对计划，再开始回放。标注不代表模型判断。本机应用可自动读取。')
+  put('hint','开始回放时应用循环设置，点「停止回放」结束。标注不代表模型判断。本机应用可自动读取。')
  }
  if(playback){
   $('real').hidden=$('virtual').hidden=true
@@ -280,43 +282,23 @@ async function api(path,data){
 }
 let layoutKey=''
 function showLayout(s,v){
- const box=$('layoutBox')
- box.hidden=!v.names.length||v.stale||s.source==='replay'
- if(box.hidden)return
- const key=JSON.stringify([s.session,v.epoch,v.names])
+ const box=$('layoutBox'),fields=$('layoutFields')
+ box.hidden=!v.names.length||v.stale
+ if(box.hidden){layoutKey='';fields.replaceChildren();return}
+ const key=JSON.stringify([s.session,v.epoch,v.names,v.montage])
  if(key===layoutKey)return
  layoutKey=key
- const virtual=s.source==='virtual',fields=$('layoutFields')
+ const origin=s.source==='virtual'?'虚拟设备':s.source==='replay'?'回放记录':'设备'
+ const positions=new Map(Object.entries(v.montage?.sites||{}).map(([site,name])=>[name,site]))
+ put('layoutHelp',positions.size?(origin+'提供的通道表'+(s.source==='virtual'?' · 仅供模拟测试':'')):
+     origin+'未上报电极位置。可查看原始波形，依赖位置的分析已暂停。')
  fields.replaceChildren()
- const fixed=v.montage?.evidence==='fixed'
- $('saveLayout').hidden=fixed
- $('refName').disabled=fixed
- put('layoutHelp',fixed?'已自动读取设备通道表。更换帽型后请重新连接。':virtual?'仅模拟位置，不能验证真人佩戴。':'按实际接线填写位置，未知留空。确认后同步到所有本机应用，旧数据将清空。')
- const inputs=v.names.map(name=>{
-  const label=document.createElement('label'),input=document.createElement('input')
-  label.textContent=name+' '
-  input.disabled=fixed
-  input.placeholder='位置（如 O1）'
-  input.value=Object.keys(v.montage?.sites||{}).find(site=>v.montage.sites[site]===name)||''
-  label.append(input);fields.append(label)
-  return input
- })
- $('refName').value=v.montage?.reference||''
- put('layoutStatus',v.montage?'本次映射已生效':'位置未确认')
- const session=s.session,epoch=v.epoch,columns=v.names
- $('saveLayout').onclick=async()=>{
-  try{
-   const sites=Object.create(null)
-   inputs.forEach((input,i)=>{
-    const site=input.value.trim()
-    if(!site)return
-    if(site in sites)throw Error('同一位置不能重复填写')
-    sites[site]=columns[i]
-   })
-   await api('/v1/montage',{session,epoch,sites,reference:$('refName').value.trim()||null})
-   put('layoutStatus','已提交，等待新样本')
-  }catch(e){put('layoutStatus',e.message)}
+ for(const name of v.names){
+  const cell=document.createElement('span')
+  cell.textContent=name+' · '+(positions.get(name)||'未上报')
+  fields.append(cell)
  }
+ put('layoutStatus','参考方式 · '+(v.montage?.reference||'未上报'))
 }
 $('scan').onclick=async()=>{
  scanning=true;put('scan','扫描中…');put('problem','');resetOptions('正在查找设备…')
@@ -340,7 +322,8 @@ async function change(stop){
   if(mode==='real'&&!confirm('确认连接并持续采集，直到手动停止？\n'+$('devices').selectedOptions[0].text+'\n不保存脑电文件。应用必须单独申请读取。停止采集后授权失效。'+(thirdParty()?'请确认串口属于该设备。断流后请手动重连。':'通信异常时最多重试原端点两次。')+(started?'\n将停止当前来源并清空旧波形。':'')))return
  }
  revision++;busy=true;controls();clear(stop?'正在停止…':'正在切换来源…');put('problem','')
- try{await api('/source',stop?{mode:'stop'}:custom?{mode,prepared}:{mode,id,confirm:mode==='real',profile:mode==='virtual'&&$('gameDemo').checked?'game':undefined})}
+ const loopPlayback=$('loopPlayback').checked
+ try{await api('/source',stop?{mode:'stop'}:custom?{mode,prepared,loopPlayback}:playback?{mode,loopPlayback}:{mode,id,confirm:mode==='real',profile:mode==='virtual'&&$('gameDemo').checked?'game':undefined})}
  catch(e){put('problem',e.message)}
  finally{busy=false;controls()}
 }
@@ -515,7 +498,7 @@ function update(s){
  playback=s.playback||'';isClip=!!s.wave?.level
  if(s.ws)put('ws',s.ws)
  if(started!==!!s.wave)put('feedback','')
- if(playback){mode='virtual';first=false}else if(first){const requested=new URLSearchParams(location.search).get('source');mode=s.wave?(s.source==='virtual'?'virtual':'real'):(['virtual','real'].includes(requested)?requested:(s.initial||''));first=false}
+ if(playback){mode='virtual';first=false}else if(first){const requested=new URLSearchParams(location.search).get('source');mode=s.wave?(isClip||s.source==='virtual'?'virtual':'real'):(['virtual','real'].includes(requested)?requested:(s.initial||''));first=false}
  impAvailable=!!s.impedanceSupported
  const previous=impedance
  impedance=s.impedance||null
@@ -549,7 +532,7 @@ function update(s){
   put('displayNote',sdkLive?'仅处理显示 · 50 Hz 及谐波陷波 · 接口保留原始值':'显示减去各通道均值 · 不改变分析输入')
  }
  const clip=v.segments?.at(-1)
- put('active',clip?((v.dataset||v.level)+' · 当前标注 · '+clip.label+(clip.repeat?' · 循环':'')):'当前 · '+s.label);controls()
+ put('active',clip?((v.dataset||v.level)+(v.loopPlayback?' · 循环第 '+v.cycle+' 轮':' · 单次')+' · 当前标注 · '+clip.label+(clip.repeat?' · 片段重复':'')):'当前 · '+s.label);controls()
  put('badge',(isClip?'已回放 ':(s.source==='virtual'?'模拟':s.source==='brainflow'?'BrainFlow':'真机')+' · 已采集 ')+[Math.floor(s.elapsed/3600),Math.floor(s.elapsed/60)%60,s.elapsed%60].map(v=>String(v).padStart(2,'0')).join(':'))
  if(epoch!==v.epoch||cursor+v.rows.length!==v.cursor||hz!==v.hz||names.length!==v.names.length){
   rows=[];displayRows=[];axes=[];channels=[]

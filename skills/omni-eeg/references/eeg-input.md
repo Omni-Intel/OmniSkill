@@ -22,11 +22,11 @@
 
 ## 客户端绑定
 
-1. 客户端用 `eeg_input.load(path)` 读取声明。优先校验[设备通道自描述协议](device-layout.md)的本次 fixed 布局，禁止覆盖。仅旧设备缺少协商接口时，Runtime 采集后打开「电极位置与通道」，按实际列名填写位置和参考方式。未知留空。确认会清除旧缓冲，所有本机应用收到新 epoch。停止、换源、断流重建或列变化后重新核对。换帽或重接导线须先停止采集。仅改变接线而列名不变时软件无法自动发现。
-2. 本机宿主也可向已有 Runtime 的 `POST /v1/montage` 提交当前 `/v1/eeg` 中的 session_id（请求键为 session）、epoch、sites 和 reference。例 `{"session":"当前会话","epoch":"当前批次标识","sites":{"O1":"CH7","O2":"CH2"},"reference":null}`。需先核对实际佩戴。映射为整份替换，空 sites 可清除位置。接口与 Runtime 同为本机共享，禁止上传接线和样本。
-3. `/v1/eeg` 原始列不变，确认后增加 `montage={sites,reference,evidence}`。桌面 UI 的真机为 confirmed，虚拟为 synthetic。宿主自带的已核实固定布局可用 fixed，必须匹配本次型号、帽型及布线版本。真实回放只认记录元数据 recording，缺布局的回放保持不可用。当前 Runtime 不提供厂商位置库，不能手工给真实回放补位置。
+1. 客户端用 `eeg_input.load(path)` 读取应用需求。设备在本次连接中按[自描述协议](device-layout.md)提供布局，Runtime 只读展示。重连重新协商，换帽或重接导线前停止采集。
+2. 从 `/v1/capabilities` 核对设备能力，按 `/v1/eeg` 本批次的 montage 取列。禁止手填、写入或缓存接线表。缺少上报时只做无位置依赖的展示。
+3. 原始列顺序不变，`montage={sites,reference,evidence}` 标明来源。真机只认 fixed，模拟只认 synthetic，真实回放只认 recording。例：若设备上报 O1=CH7、O2=CH2，则按此取列。
 4. 桌面应用调用 `runtime_app.get_eeg_requirements()`，接入端用 `eeg_input.Input(spec).accept(frame, consume)`，或使用已接好的 Analysis.add。返回的批次保留实际 names，positions 为有序位置，rows、flags、quality 同步取列。例：输入 CH1…CH8 时，上述映射取第 7、2 列；另一设备若确认 O1=CH2、O2=CH1，则取第 2、1 列，应用始终收到 O1、O2。以 names 查列，不对 CH 字符串做下标运算。
-5. 移动端用 `mobile_project.py --project 项目目录 --out 新工程目录` 导出，`window.omniInputSpec` 和独立声明供客户端读取。在设置中选择各位置的实际通道，`window.onOmniSamples` 只接收已适配批次或 null。停止、重连后清除绑定。仅验证软件逻辑，交付前还需手机实测。
+5. 移动端用 `mobile_project.py --project 项目目录 --out 新工程目录` 导出，`window.omniInputSpec` 和独立声明供客户端读取。只读取本次数据源提供的位置，未上报时暂停位置分析，`window.onOmniSamples` 只接收已适配批次或 null。停止、重连后清除绑定。仅验证软件逻辑，交付前还需手机实测。
 
 ## 拒绝与验收
 
@@ -42,7 +42,7 @@
 
 - 生成单次触发、连续值、单键轮选项目时附带 control.json；声明包含控制类型、算法、窗口长度、释放与触发线、权限、参考到 eeg-input.json 的位置要求和验证状态。默认 untested。设备测试不能替代人的效果验证。不同模型或指标需另接真实解码器和独立验收，不能仅改名字。移动导出仍为映射后样本接口，不能按桌面游戏事件版宣传。
 - 生成的游戏宿主默认内置独立 Runtime，以 /state 供游戏 WebView 读取必要事件，设置页单独管理设备。两页凭据分开，禁止转发、持久化或分享启动 URL。仅对受信任的本地应用代码提供本机隔离，不能把可执行第三方 Python 当沙箱。退出原生应用停止内置采集。共享模式由用户明确选择，停止仅退出读取，原服务仍须在设置中停止。共享服务原始接口沿用本机访问策略，未实现跨进程权限隔离。
-- 独立运行的新版共享 Runtime 增加 GET /v1/capabilities（设备列、来源、布局依据、单位、采样率及是否过期），GET /v1/control（默认枕区规则）。选择虚拟设备，勾选“游戏测试”，开始模拟。普通模拟不造位置或强制触发。自定义记录按本次布局，真实回放无元数据禁止冒充。请持续轮询，建议 70–100 ms 一次；结果是最新快照，长时间停读会丢失短动作，不是可靠消息队列。
+- 独立运行的新版共享 Runtime 增加 GET /v1/capabilities（设备列、来源、布局依据、单位、采样率及是否过期），GET /v1/control（默认枕区规则）。选择虚拟设备，勾选“游戏测试”，开始模拟。普通内置和 L1/L2 模拟由虚拟设备声明合成位置，不强制触发。自定义模拟记录按本次模拟布局，真实回放无元数据禁止冒充。请持续轮询，建议 70–100 ms 一次；结果是最新快照，长时间停读会丢失短动作，不是可靠消息队列。
 - omni.control.v1 的 source、session、epoch、generation、event_id 一同标识来源、接线、基线和事件。时钟为本机单调毫秒，window_end 是最后样本抵达 Runtime 的时刻，不是头皮采样时间。remaining_ms 减本次请求耗时后过期则丢弃。动作延迟需另测提示至显示、窗口结束至显示和设备传输。分开报告超时和第 95 百分位。
 - 本示例每约 200 ms 分析最近一秒原始输入，8–12 Hz 频点相对去均值总能量，20 个合格重叠窗口建立临时基线。规则只用于节律体验，置信度为 null，不能当注意力、情绪或运动意图。异常筛查包括满量程、平线、大幅变化、工频和疑似动作。阈值针对示例，其他量程、参考方式及噪声条件必须复核。仅看必需导不排除共用参考故障。禁止带病自动补导。
 - 控制状态 idle、trigger、release、calibrating、reject、unavailable。连续控制只取有效 value；trigger 仅在释放后上升穿线消费一次，holding 指示已触发仍未释放。不得每关重建门限或用持续高值重复计分。高亮轮选确认必须可撤销，方向切换时机可见，不把扫描方向当意图。停止、低质量、后台、超时不得补发动作。来源、接线或玩家变化结束原局，短时信号异常冻结时钟与计分，重新准备后倒计时恢复。

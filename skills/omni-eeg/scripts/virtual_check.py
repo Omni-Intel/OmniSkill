@@ -1,6 +1,7 @@
 """Exercise only synthetic EEG. Never touches a user's Runtime, approvals or hardware."""
 import os, sys, tempfile, subprocess, json, time, math, statistics, threading
 from pathlib import Path
+from unittest.mock import patch
 
 
 def measure():
@@ -30,6 +31,19 @@ def measure():
                 holdout_windows=len(checks),correct=sum(checks),flat_rejected=rejected,human=False,model=False)
 
 
+def simulated_device(spec):
+    # The isolated fixture is the device. No write access to an existing Runtime.
+    sites=[site for group in spec['regions'] for site in group['sites']]
+    import runtime_sources
+    default=runtime_sources.virtual_layout
+    def declare(names):
+        layout=default(names)
+        if not spec['reference'] and all(site in layout['sites'] for site in sites):
+            return layout
+        return dict(sites=dict(zip(sites,names)),reference=spec['reference'],evidence='synthetic')
+    return declare
+
+
 def check_control(project):
     import runtime_app
     from types import SimpleNamespace
@@ -41,7 +55,8 @@ def check_control(project):
     events=set()
     triggers=0
     try:
-        game.switch('virtual')
+        with patch('runtime_sources.virtual_layout',simulated_device(spec)):
+            game.switch('virtual')
         rt=src.active()
         limit=time.monotonic()+18
         while not rt.monitor.names and time.monotonic()<limit:
@@ -49,8 +64,6 @@ def check_control(project):
         sites=[s for group in spec['regions'] for s in group['sites']]
         if len(sites)>len(rt.monitor.names) or spec['min_hz']>rt.monitor.hz:
             raise ValueError('内置模拟设备不符合输入要求')
-        src.set_montage(dict(session=rt.stream.session,epoch=rt.monitor.epoch,
-            sites=dict(zip(sites,rt.monitor.names)),reference=spec['reference']))
         while time.monotonic()<limit:
             e=game.snapshot()
             if e.get('source')!='virtual' or 'rows' in e:
@@ -74,13 +87,17 @@ def check_control(project):
 def check(project):
     if (project/'control.json').exists():
         return check_control(project)
-    from unittest.mock import patch
     import runtime_view
     from runtime_home import Home, reopen_settings
     from runtime_app import Analysis
     def wait(fn):
         end=time.monotonic()+15
         while time.monotonic()<end:
+            # Simulate the console decision only for this in-process synthetic fixture.
+            if src.runtime and src.runtime.stream.source=='virtual':
+                for row in src.access.listing(src):
+                    if row['name'].split(' · ')[0]=='isolated QA' and row['scope']=='raw' and row['status']=='pending':
+                        src.access.decide(src,dict(id=row['id'],allow=True))
             if fn():return
             time.sleep(.08)
         raise RuntimeError('未通过 '+fn.__code__.co_names.__repr__())
@@ -102,19 +119,17 @@ def check(project):
             apps.append(app)
             return app
         def start_virtual():
-            src.change({'mode':'virtual'})
             path=project/'eeg-input.json'
-            if not path.exists():return
             import eeg_input
-            spec=eeg_input.load(path)
+            spec=eeg_input.load(path) if path.exists() else eeg_input.DEFAULT
+            with patch('runtime_sources.virtual_layout',simulated_device(spec)):
+                src.change({'mode':'virtual'})
             sites=[s for g in spec['regions'] for s in g['sites']]
             if not sites and not spec['reference']:return
             wait(lambda:bool(src.runtime.monitor.names))
             rt=src.runtime
             if len(sites)>len(rt.monitor.names) or spec['min_hz']>rt.monitor.hz:
                 raise ValueError('内置模拟设备无法满足此输入声明')
-            src.set_montage(dict(session=rt.stream.session,epoch=rt.monitor.epoch,
-                sites=dict(zip(sites,rt.monitor.names)),reference=spec['reference']))
         try:
             if not reopen_settings('virtual') or src.runtime:raise RuntimeError('复用失败')
             app=launch()
@@ -134,7 +149,7 @@ def check(project):
             wait(lambda:second.snapshot()['mode']=='live' and app.snapshot()['mode']=='live')
             src.change({'mode':'stop'})
             wait(lambda:all(a.snapshot()['mode']!='live' for a in apps))
-            return dict(source='virtual',isolated=True,reused=True,live_batches_min=2,stop=True,restart=True,virtual_without_grant=True,concurrent_readers=True)
+            return dict(source='virtual',isolated=True,reused=True,live_batches_min=2,stop=True,restart=True,simulated_grant=True,concurrent_readers=True)
         finally:
             for app in apps:app.change(False)
             srv.shutdown()

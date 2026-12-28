@@ -4,7 +4,8 @@ import sys
 import unittest
 from pathlib import Path
 from unittest.mock import patch
-import test_store_skill as standalone
+import test_store_skill as store
+import zipfile
 
 ROOT = Path(__file__).parent.resolve()
 SKILL = ROOT / 'skills/omni-eeg'
@@ -24,9 +25,13 @@ class IntegratedStore(unittest.TestCase):
             self.assertIn("授权", meta["manual"])
             self.assertNotRegex(meta["manual"], "虚拟|真实|真机")
 
-    def test_scene(self):
-        with patch.object(standalone, 'SKILL', SKILL):
-            standalone.StoreSkill('test_scene').test_scene()
+    def test_packaged_scene(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            with zipfile.ZipFile(ROOT/'omni-eeg.zip') as package:
+                package.extractall(tmp)
+            with patch.object(store, 'SKILL', Path(tmp)):
+                store.StoreSkill('test_scene').test_scene()
 
     def test_legacy_beta_never_expands_audience(self):
         p = subprocess.run([sys.executable, '-IB', SKILL/'scripts/brain', 'platform',
@@ -37,6 +42,10 @@ class IntegratedStore(unittest.TestCase):
 
     def test_unified_skill(self):
         self.assertIn('官网授权', (SKILL/'SKILL.md').read_text(encoding='utf8'))
-        for name in ('scripts/scene.py', 'scripts/recipe.py', 'scripts/eeg_input.py',
-                     'scripts/runtime_control.py', 'scripts/cover.jpg', 'references/example.html'):
-            self.assertEqual((SKILL/name).read_bytes(), (standalone.SKILL/name).read_bytes())
+        self.assertEqual(list((ROOT/'skills').glob('*/SKILL.md')), [SKILL/'SKILL.md'])
+        files = {p.relative_to(SKILL).as_posix(): p for p in SKILL.rglob('*')
+                 if p.is_file() and '__pycache__' not in p.parts and p.name != '.DS_Store'}
+        with zipfile.ZipFile(ROOT/'omni-eeg.zip') as package:
+            self.assertCountEqual(package.namelist(), files.keys())
+            for name, path in files.items():
+                self.assertEqual(package.read(name), path.read_bytes(), name)

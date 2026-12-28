@@ -1,13 +1,13 @@
 # Omni EEG · 全域脑电（omni-eeg）
 
-**完整功能候选，尚未正式发布。** [下载一个 omni-eeg.zip](https://raw.githubusercontent.com/Omni-Intel/OmniSkill/refs/heads/review/omniskill-public-20261228/omni-eeg.zip) 即可使用内置 Runtime、虚拟源、真机接入、官网授权和商店投稿。真机依赖按设备另装，须本人确认采集。客户端具备入口不保证目标服务器已升级。
+**统一使用 GitHub main 上的 omni-eeg。** [下载一个 omni-eeg.zip](https://raw.githubusercontent.com/Omni-Intel/OmniSkill/refs/heads/main/omni-eeg.zip) 即可使用内置 Runtime、虚拟源、真机接入、官网授权和商店投稿。真机依赖按设备另装，须本人确认采集。客户端具备入口不保证目标服务器已升级。
 
-## WorkBuddy 从 GitHub 安装候选版
+## WorkBuddy 从 GitHub 安装
 
 在 WorkBuddy 空白项目的对话框粘贴以下内容。仅在 Mac 上首次安装时使用。若已有同名技能，请先备份到技能目录以外，再执行。
 
 ```sh
-repo=$(mktemp -d) && git clone --depth 1 --branch review/omniskill-public-20261228 https://github.com/Omni-Intel/OmniSkill.git "$repo" && test ! -e "$HOME/.workbuddy/skills/omni-eeg" && mkdir -p "$HOME/.workbuddy/skills" && cp -R "$repo/skills/omni-eeg" "$HOME/.workbuddy/skills/omni-eeg" && git -C "$repo" rev-parse HEAD
+repo=$(mktemp -d) && git clone --depth 1 --branch main https://github.com/Omni-Intel/OmniSkill.git "$repo" && test ! -e "$HOME/.workbuddy/skills/omni-eeg" && mkdir -p "$HOME/.workbuddy/skills" && cp -R "$repo/skills/omni-eeg" "$HOME/.workbuddy/skills/omni-eeg" && git -C "$repo" rev-parse HEAD
 ```
 
 刷新技能列表，新开会话说「我要开发一个脑电应用」。使用兼容的 OmniWave 客户端时，可在本机 Runtime 设备页选择虚拟设备的游戏测试，或连接符合输入要求的设备。应用只接收授权控制事件。切换来源后重新授权并校准。
@@ -16,11 +16,11 @@ repo=$(mktemp -d) && git clone --depth 1 --branch review/omniskill-public-202612
 
 [创建、编译、验包与投稿](skills/omni-eeg/references/omni-app.md) · [自定义场景示例](skills/omni-eeg/references/example.html)
 
-主包直接运行 `scripts/brain platform`。选择开放内测 beta 或公开 public 前核实作者授权，两个渠道上架后均面向全体访客。自定义场景需要 scene/1.0 服务与兼容客户端，第三方场景需人工审核。旧 constellation/1.0 只支持星图。官网须支持 Skill 配对，投稿后核对回执和匿名目录。
+直接运行 `scripts/brain platform`。选择开放内测 beta 或公开 public 前核实作者授权，两个渠道上架后均面向全体访客。自定义场景需要 scene/1.0 服务与兼容客户端，第三方场景需人工审核。旧 constellation/1.0 只支持星图。官网须支持 Skill 配对，投稿后核对回执和匿名目录。
 
-[原独立商店预发布](skills/omni-eeg-store-pilot/SKILL.md) 保留供旧用户参考，不含设备 Runtime。使用主包无需另装。
+开发、设备调试、商店投稿共用同一份 Skill。升级前请将旧技能移出技能目录备份，避免客户端同时加载多个版本。
 
-## Omni EEG 主工具
+## Omni EEG 使用指南
 
 [新手指南](新手指南.md) · 开发应用按五阶段十一步进行。实时通过 Runtime 直连 SDK 或使用内置虚拟源，工作站可用于调试或离线录制。第 02 步只给脑电指标和头皮采集位置，第 07 步核对数据后推荐模型或算法并附下载链接，第 08 步验证效果并按需补采或微调。规则演示无需下载权重。
 
@@ -38,7 +38,7 @@ repo=$(mktemp -d) && git clone --depth 1 --branch review/omniskill-public-202612
 
 ## 安装入口
 
-[Codex 安装命令](#install) · [下载 omni-eeg.zip](https://raw.githubusercontent.com/Omni-Intel/OmniSkill/refs/heads/review/omniskill-public-20261228/omni-eeg.zip) · [发布记录](https://github.com/Omni-Intel/OmniSkill/releases)
+[Codex 安装命令](#install) · [下载 omni-eeg.zip](https://raw.githubusercontent.com/Omni-Intel/OmniSkill/refs/heads/main/omni-eeg.zip) · [发布记录](https://github.com/Omni-Intel/OmniSkill/releases)
 
 ## 第一次使用
 
@@ -94,7 +94,7 @@ Windows 使用 py -3.12 或已核实的 Python 3.12 x64 解释器完整路径。
 **macOS**
 
 ```sh
-git clone --depth 1 --branch review/omniskill-public-20261228 https://github.com/Omni-Intel/OmniSkill.git omni-eeg
+git clone --depth 1 --branch main https://github.com/Omni-Intel/OmniSkill.git omni-eeg
 cd omni-eeg
 python3 -IB install_global.py --skill-only
 ```
@@ -102,14 +102,14 @@ python3 -IB install_global.py --skill-only
 **Windows PowerShell**
 
 ```powershell
-git clone --depth 1 --branch review/omniskill-public-20261228 https://github.com/Omni-Intel/OmniSkill.git omni-eeg
+git clone --depth 1 --branch main https://github.com/Omni-Intel/OmniSkill.git omni-eeg
 cd omni-eeg
 py -3 -IB -X utf8 install_global.py --skill-only
 ```
 
 如果没有 py 启动器，可用 Python 3.9+ 的 python 命令替换 py -3。安装完成后重启 Codex，新开对话输入「我要开发一个脑电应用。」
 
-**WorkBuddy** 用户可直接[下载 omni-eeg.zip](https://raw.githubusercontent.com/Omni-Intel/OmniSkill/refs/heads/review/omniskill-public-20261228/omni-eeg.zip)并在添加技能时导入。
+**WorkBuddy** 用户请复制本页顶部的 GitHub 安装命令，在新会话中使用。
 
 Codex 安装位置为 `~/.agents/skills/omni-eeg`。重复安装会校验文件，遇到本地修改会保留原目录并停止。只安装 Skill 不修改 Codex 的 MCP 和 Hook 配置。
 

@@ -50,7 +50,7 @@ def layout(names, sites, reference, evidence):
             '请检查电极名和本次实际通道名')
     require(len(set(names)) == len(names) and len(set(sites.values())) == len(sites), '禁止同一通道绑定多个位置')
     require(reference is None or text(reference), '参考方式无效')
-    require(evidence in ('confirmed','fixed','recording','synthetic'), '请注明接线依据')
+    require(evidence in ('fixed','recording','synthetic'), '请注明接线依据')
     return dict(sites=sites, reference=reference, evidence=evidence)
 
 
@@ -64,9 +64,9 @@ def bind(spec, frame):
     if spec['mode'] == 'all' and spec['reference'] is None:
         return frame
     meta = frame.get('montage') or {}
-    allowed = {'sdk':('fixed','confirmed'), 'brainflow':('fixed','confirmed'),
+    allowed = {'sdk':('fixed',), 'brainflow':('fixed',),
                'virtual':('synthetic',), 'replay':('recording',)}
-    require(meta.get('evidence') in allowed.get(frame['source'], ()), '等待本次设备的电极位置确认')
+    require(meta.get('evidence') in allowed.get(frame['source'], ()), '等待设备上报电极位置或记录提供布局')
     profile = layout(names, meta.get('sites'), meta.get('reference'), meta['evidence'])
     require(spec['reference'] in (None, profile['reference']), '参考方式不匹配或未确认')
     positions = [s for group in spec['regions'] for s in group['sites']]

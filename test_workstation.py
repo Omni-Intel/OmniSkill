@@ -69,7 +69,10 @@ class Recording(unittest.TestCase):
         for term in ('runtime view --link','连接并采集','开始模拟','开始回放','runtime view --status','跳过安装'):
             self.assertIn(term,acquisition)
         mapping=text.split('\n04 ',1)[1].split('\n05 ',1)[0]
-        for term in ('O1=CH__','O2=CH__','不能从编号','原始波形免问'):
+        for placeholder in ('O1=CH__','O2=CH__'):
+            self.assertNotIn(placeholder,mapping)
+            self.assertNotIn(placeholder,guide)
+        for term in ('设备上报','只读展示','不请用户填写','不能从编号','原始波形免问'):
             self.assertIn(term,mapping)
         self.assertIn('references/devices.md',text)
         self.assertIn('OmniBCI-DEMO',(ROOT/'references/devices.md').read_text(encoding='utf8'))

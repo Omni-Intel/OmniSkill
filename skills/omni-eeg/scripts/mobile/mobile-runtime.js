@@ -34,7 +34,9 @@ function runtimeMobile(consume, status, display){
   if(!rows.length||!rate||!active)return
   latest=Date.now()
   const start=counter;counter+=rows.length
-  consume({schema:'omni.eeg.v1',source:active,hz:rate,unit:'uV',rows,start,cursor:counter,names:Array.from({length:8},(_,i)=>'CH'+(i+1))})
+  const montage=active==='virtual'?{evidence:'synthetic',reference:null,
+   sites:{Fp1:'CH1',Fp2:'CH2',C3:'CH3',C4:'CH4',P3:'CH5',P4:'CH6',O1:'CH7',O2:'CH8'}}:undefined
+  consume({schema:'omni.eeg.v1',source:active,montage,hz:rate,unit:'uV',rows,start,cursor:counter,names:Array.from({length:8},(_,i)=>'CH'+(i+1))})
  }
  function simulate(){
   stop();active='virtual';rate=250;tick=0;started=Date.now();status('虚拟八导 · 250 Hz')

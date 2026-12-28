@@ -21,7 +21,7 @@ def fixture(source='virtual'):
     src=Sources()
     scope=Scope()
     scope.montage=dict(sites={'O1':'CH7','O2':'CH8'},reference=None,
-                       evidence='synthetic' if source=='virtual' else 'confirmed')
+                       evidence='synthetic' if source=='virtual' else 'fixed')
     src.runtime=SimpleNamespace(valid=lambda:True,monitor=scope,
             stream=SimpleNamespace(source=source,session='s'))
     return src,scope
@@ -142,7 +142,8 @@ class Controls(unittest.TestCase):
             e=src.control()
         self.assertIsNotNone(e['value'])
         old=e['epoch']
-        src.set_montage(dict(session='s',epoch=old,sites={'O1':'CH8','O2':'CH7'}))
+        scope.device_layout(dict(layout_id='test',revision='2',montage=dict(
+            evidence='synthetic',reference=None,sites={'O1':'CH8','O2':'CH7'})))
         self.assertIsNone(src.control()['value'])
         scope.push(250,['CH7','CH8'],[12,13])
         self.assertNotEqual(old,src.control()['epoch'])

@@ -73,6 +73,15 @@ class TestLayout8(unittest.TestCase):
         with patch.object(omni_device,'board_api',return_value=self.d):
             with omni_device.source('ble://test',1) as (_,__,samples):
                 with self.assertRaises(LayoutError):next(samples)
+    def test_device_table_reaches_both_transports(self):
+        for uri in ('serial://fixture','ble://fixture'):
+            scope=Scope()
+            with patch.object(omni_device,'board_api',return_value=self.d):
+                with omni_device.source(uri,1,on_layout=scope.device_layout):
+                    self.assertEqual(scope.montage['sites']['O1'],'CH6')
+                    self.assertEqual(scope.montage['sites']['O2'],'CH2')
+                    self.assertEqual(scope.montage['evidence'],'fixed')
+
     def test_reconnect(self):
         scope=Scope()
         scope.device_layout(negotiate(self.d))

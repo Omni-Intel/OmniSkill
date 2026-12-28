@@ -7,13 +7,16 @@ const push=ctx.omniInput(spec,{prepend:x=>form=x},x=>frames.push(x),()=>{})
 const frame={source:'sdk',hz:250,names:['CH1','CH2','CH3'],rows:[[10,20,30]]}
 push(frame)
 assert.equal(frames.at(-1),null)
-const [,a,b,save]=form.items
-a.items[0].value=b.items[0].value='CH3'
-save.onclick();push(frame)
+assert.equal(form.items.length,0)
+const mapped=sites=>({...frame,montage:{evidence:'fixed',sites}})
+push(mapped({O1:'CH3',O2:'CH3'}))
 assert.equal(frames.at(-1),null)
-b.items[0].value='CH1'
-save.onclick();push(frame)
+push(mapped({O1:'CH3',O2:'CH1'}))
 assert.equal(JSON.stringify(frames.at(-1).rows),'[[30,10]]')
+push({...mapped({O1:'CH3',O2:'CH1'}),source:'virtual'})
+assert.equal(frames.at(-1),null)
+push({...frame,source:'virtual',montage:{evidence:'synthetic',sites:{O1:'CH1',O2:'CH2'}}})
+assert.equal(JSON.stringify(frames.at(-1).rows),'[[10,20]]')
 push({...frame,source:'virtual'})
 assert.equal(frames.at(-1),null)
 push(null);push(frame)

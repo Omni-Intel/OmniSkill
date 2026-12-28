@@ -93,3 +93,48 @@ class Emotion(unittest.TestCase):
                 self.assertIsNone(src.runtime.monitor.recording)
             finally:
                 src.close()
+
+    def test_loop_cursor_and_stop(self):
+        import time
+        src=Sources()
+        src.embedded=True
+        try:
+            clip=src.prepare(dict(source='L2',text='8通道 250Hz 开心2秒'))
+            src.change(dict(mode='virtual',prepared=clip['key']))
+            rt=src.runtime
+            end=time.monotonic()+8
+            while rt.valid() and rt.monitor.cursor<1010 and time.monotonic()<end:
+                rt.done.wait(.02)
+            wave=src.samples('',0)
+            self.assertEqual(wave['session_id'],rt.stream.session)
+            self.assertGreaterEqual(wave['cursor'],1010)
+            self.assertEqual(wave['rows'][:500],wave['rows'][500:1000])
+            self.assertEqual([s['start'] for s in wave['segments']][:3],[0,500,1000])
+            self.assertEqual(wave['cycle'],3)
+            self.assertTrue(wave['loopPlayback'])
+            src.change(dict(mode='stop'))
+            self.assertTrue(rt.done.is_set())
+            self.assertRaises(PermissionError,src.samples,'',0)
+            src.change(dict(mode='virtual',prepared=clip['key'],loopPlayback=False))
+            self.assertTrue(src.runtime.done.wait(4))
+            self.assertEqual(src.runtime.monitor.cursor,500)
+        finally:
+            src.close()
+
+    def test_replay_wraps_without_changing_trial_metadata(self):
+        with tempfile.TemporaryDirectory() as d:
+            root=Path(d)/'record'
+            plan=parse('GamER 开心1秒 难过1秒')
+            with patch('emotion_archive.gamer',return_value={'开心':[[1]]*4800,'难过':[[2]]*6800}):
+                generate(plan,root,True)
+            rec=Recording(root)
+            scope=Scope(rec)
+            for _ in range(1601):scope.push(400,['CH1'],[0.0])
+            view=scope.read(scope.epoch,799,'filtered')
+            self.assertEqual([s['start'] for s in view['segments']],[400,800,1200,1600])
+            self.assertEqual([s['label'] for s in view['segments']],['难过','开心','难过','开心'])
+            self.assertTrue(scope.boundary(1600))
+            self.assertFalse(scope.boundary(1601))
+            self.assertEqual(scope.read(scope.epoch,1601)['segments'][0]['cycle'],3)
+            self.assertEqual(rec.plan['segments'][0]['start'],0)
+            self.assertEqual(rec.source,'replay')

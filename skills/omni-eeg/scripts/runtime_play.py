@@ -54,7 +54,7 @@ def readiness(event):
     state=event.get('state')
     if state in ('idle','trigger','release') and event.get('signal_quality')=='usable' and event.get('remaining_ms',0)>0:
         return 'ready'
-    if '位置确认' in reason:
+    if '位置确认' in reason or '等待设备上报' in reason:
         return 'needs_layout'
     if any(x in reason for x in ('缺少采集位置','采样率不足','参考方式','输入单位','通道名','通道表')):
         return 'incompatible'

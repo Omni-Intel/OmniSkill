@@ -55,7 +55,8 @@ def eeg_options(args):
 
 class Scope:
     """Latest five seconds of samples in acquisition order, in microvolts."""
-    def __init__(self,recording=None):
+    def __init__(self,recording=None,*,loop_playback=True):
+        self.loop_playback=bool(recording and loop_playback)
         self.recording=recording
         self.lock = threading.RLock()
         self.boundaries = {s['start'] for s in recording.plan['segments']} if recording else set()
@@ -80,19 +81,23 @@ class Scope:
             if profile:
                 self.layout_version=(profile['layout_id'],profile['revision'])
 
+    def boundary(self,index):
+        return bool(self.recording and index % self.recording.plan['samples'] in self.boundaries)
+
     def push(self,hz,names,values):
         with self.lock:
             if self.hz and (hz!=self.hz or names!=self.names or time.monotonic()-self.at>1.5):
                 previous,version=self.montage,self.layout_version
+                old_hz,old_names=self.hz,self.names
                 self.clear()
-                if previous and previous.get('evidence')=='fixed':
+                if previous and previous.get('evidence') in ('fixed','synthetic') and hz==old_hz and names==old_names:
                     self.montage=previous
                     self.layout_version=version
             if not self.hz:
                 self.samples = deque(maxlen=5*hz)
                 self.hz,self.names = hz,names
             for pipe in self.pipelines.values():
-                pipe.push(values,self.cursor in self.boundaries)
+                pipe.push(values,self.boundary(self.cursor))
             self.samples.append(values)
             self.cursor += 1
             self.at = time.monotonic()
@@ -120,7 +125,7 @@ class Scope:
                     if mains not in self.pipelines:
                         pipe=Pipeline(self.hz,mains,self.names)
                         for index,row in enumerate(self.samples,self.cursor-len(self.samples)):
-                            pipe.push(row,index in self.boundaries)
+                            pipe.push(row,self.boundary(index))
                         self.pipelines[mains]=pipe
                     result.update(self.pipelines[mains].read(mode,len(rows)))
                 elif mode=='cleaned':
@@ -129,9 +134,18 @@ class Scope:
                 result['montage']=self.montage
             if self.recording:
                 p=self.recording.plan
+                # Segment offsets must match the stream cursor, even across several short loops.
+                size=p['samples']
+                last=max(0,self.cursor-1)
+                first=min(start,last)
+                segments=[]
+                for cycle in range(first//size,last//size+1):
+                    for seg in p['segments']:
+                        offset=cycle*size+seg['start']
+                        if offset<self.cursor and offset+seg['seconds']*p['hz']>first:
+                            segments.append(dict(seg,start=offset,cycle=cycle+1))
                 result.update(level=p['level'],dataset=p['dataset'],meaning=p['meaning'],
-                              segments=[seg for seg in p['segments'] if seg['start']<self.cursor and
-                                        seg['start']+seg['seconds']*p['hz']>min(start,self.cursor-1)])
+                              loopPlayback=self.loop_playback,cycle=last//size+1,segments=segments)
             return result
 
     def simulate(self,rt):
@@ -360,7 +374,7 @@ class Sources:
             rec=rt.monitor.recording
             self.message='本次采集已结束'
             if rec:
-                self.message='已播放完毕' if rt.monitor.cursor==rec.plan['samples'] else '回放中止'
+                self.message='已播放完毕' if not rt.monitor.loop_playback and rt.monitor.cursor==rec.plan['samples'] else '回放中止'
         except LayoutError as exc:
             self.message=str(exc)
         except BlockingIOError:
@@ -420,11 +434,13 @@ class Sources:
             self._stop()
             rt=Runtime(port=port,seconds=None,board=board)
             rt.started=time.monotonic()
-            rt.monitor=Scope(recording)
+            rt.monitor=Scope(recording,loop_playback=data.get('loopPlayback',True) is True)
+            if mode=='virtual' and (not recording or recording.source=='virtual'):
+                names=recording.plan['names'] if recording else runtime_sources.virtual_names(rt.preset)
+                rt.monitor.montage=runtime_sources.virtual_layout(names)
             if mode=='virtual' and not recording and data.get('profile')=='game':
                 rt.monitor.game_demo=True
                 label='游戏模拟 · α / β 每两秒交替'
-                rt.monitor.montage=dict(sites={'O1':'CH7','O2':'CH8'},evidence='synthetic',reference=None)
             if recording:
                 label=recording.title
                 rt.stream.source=recording.source
@@ -456,29 +472,6 @@ class Sources:
         if not rt or not rt.valid():
             raise PermissionError('当前未采集')
         return rt
-
-    def set_montage(self, data):
-        import eeg_input
-        with self.lock:
-            rt=self.active()
-            scope=rt.monitor
-            with scope.lock:
-                if (data.get('session')!=rt.stream.session or data.get('epoch')!=scope.epoch
-                        or scope.at is None or time.monotonic()-scope.at>1.5):
-                    raise ValueError('采集已变化，请重新核对通道')
-                source=rt.stream.source
-                if (scope.montage or {}).get('evidence')=='fixed':
-                    raise ValueError('接线由设备声明，请通过设备更换帽型并重新连接')
-                if source=='replay':
-                    raise ValueError('真实回放仅接受记录自带的位置元数据')
-                evidence='synthetic' if source=='virtual' else 'confirmed'
-                profile=eeg_input.layout(scope.names,data.get('sites'),data.get('reference'),evidence)
-                # Do not apply new wiring to buffered samples from before confirmation.
-                scope.samples.clear()
-                scope.pipelines.clear()
-                scope.epoch=secrets.token_hex(8)
-                scope.montage=profile
-                return dict(montage=profile,epoch=scope.epoch)
 
     def samples(self,epoch,after,mode='raw',mains=50):
         rt=self.active()
@@ -614,8 +607,6 @@ class Page(BaseHTTPRequestHandler):
             if self.path=='/v1/console':return self.reply(access.redeem(data.get('ticket')))
             if self.path=='/v1/link':return self.reply(access.request(src,self.headers,data))
             if self.path=='/v1/grant':return self.reply(access.decide(src,data))
-            if self.path=='/v1/montage':
-                return self.reply(self.server.sources.set_montage(data))
             if self.path=='/v1/selection':
                 src=self.server.sources
                 if src.recording or data.get('source') not in ('real','virtual'):

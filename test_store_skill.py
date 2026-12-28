@@ -1,4 +1,4 @@
-"""Offline smoke test using only the standalone distribution, with no account."""
+"""Offline smoke test using the unified Skill, with no account."""
 import json
 import subprocess
 import sys
@@ -7,7 +7,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
-SKILL = Path(__file__).resolve().parent / 'skills/omni-eeg-store-pilot'
+SKILL = Path(__file__).resolve().parent / 'skills/omni-eeg'
 
 class StoreSkill(unittest.TestCase):
     def test_scene(self):

@@ -38,7 +38,7 @@ def source(port,seconds,active=lambda: True,on_layout=None):
         if not active():
             raise RuntimeError('授权已结束')
         from layout_protocol import negotiate,require_layout
-        profile=negotiate(board) if uri.startswith('ble://') else None
+        profile=negotiate(board)
         if not active():
             raise RuntimeError('采集已取消')
         board.start()

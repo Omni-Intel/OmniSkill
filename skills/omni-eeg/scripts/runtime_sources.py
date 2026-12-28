@@ -8,6 +8,18 @@ SCENES = ('normal', 'alpha', 'beta', 'poor', 'dropout', 'disconnect', 'reconnect
 PRESETS = {'omni-8ch': (8, 250), 'headband': (2, 256), 'cyton': (8, 250)}
 
 
+def virtual_names(preset):
+    return [f'CH{k+1}' for k in range(PRESETS[preset][0])]
+
+
+def virtual_layout(names):
+    """Synthetic device declaration only. Never apply this to hardware or recordings of people."""
+    positions='Fp1 Fp2 C3 C4 P3 P4 O1 O2 F3 F4 T7 T8 P7 P8 Fz Cz'.split()
+    from eeg_input import SITES
+    positions.extend(site for site in SITES if site not in positions)
+    return dict(sites=dict(zip(positions,names)),reference=None,evidence='synthetic')
+
+
 def window(preset, scene, seed):
     n, hz = PRESETS[preset]
     rng = random.Random(seed)
@@ -22,7 +34,7 @@ def window(preset, scene, seed):
         if scene == 'poor':
             values[0] = 0
         rows.append([t, *values, '', ''])
-    return signal_io.session(preset, '模拟', hz, [f'CH{k+1}' for k in range(n)], rows)
+    return signal_io.session(preset, '模拟', hz, virtual_names(preset), rows)
 
 
 def live_windows(port, seconds, active=None, monitor=None):

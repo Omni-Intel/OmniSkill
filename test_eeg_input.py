@@ -26,7 +26,8 @@ class Mapping(unittest.TestCase):
         self.scope.push(250,NAMES,[0]*8)
 
     def set_layout(self,mapping):
-        self.src.set_montage(dict(session=self.src.runtime.stream.session,epoch=self.scope.epoch,sites=mapping))
+        self.scope.device_layout(dict(layout_id='fixture',revision='1',
+                                      montage=dict(sites=mapping,evidence='fixed',reference=None)))
         self.scope.push(250,NAMES,list(range(1,9)))
         return self.src.samples('',0)
 
@@ -51,9 +52,11 @@ class Mapping(unittest.TestCase):
         old=self.scope.epoch
         f=self.set_layout({'O1':'CH7','O2':'CH2'})
         for sites in ({'O1':'CH3','O2':'CH3'},{'O9':'CH1'},{'O2':'CH9'}):
-            with self.assertRaises(ValueError):self.set_layout(sites)
-        for session,epoch in [('s',old),('other',self.scope.epoch)]:
-            with self.assertRaises(ValueError):self.src.set_montage(dict(session=session,epoch=epoch,sites={}))
+            with self.assertRaises(ValueError):api.bind(SPEC,self.set_layout(sites))
+        self.assertNotEqual(old,self.scope.epoch)
+        self.assertFalse(hasattr(self.src,'set_montage'))
+        with self.assertRaises(ValueError):
+            api.bind(SPEC,dict(f,montage=dict(f['montage'],evidence='confirmed')))
         for change in [dict(source='replay'),dict(source='virtual'),dict(hz=128),dict(stale=True),
                        dict(montage={}),dict(rows=[[None]*8]),dict(quality=[])]:
             with self.assertRaises(ValueError):api.bind(SPEC,dict(f,**change))
@@ -61,7 +64,7 @@ class Mapping(unittest.TestCase):
         with self.assertRaisesRegex(ValueError,'O2'):api.bind(SPEC,self.set_layout({'O1':'CH2'}))
         with self.assertRaises(ValueError):api.validate(dict(SPEC,regions=[dict(region='枕区',sites=['CH1'])]))
         self.src.runtime.stream.source='replay'
-        with self.assertRaises(ValueError):self.set_layout({})
+        with self.assertRaises(ValueError):api.bind(SPEC,self.set_layout({}))
 
     def test_cleaned_alignment(self):
         f=self.set_layout({'O1':'CH7','O2':'CH2'})
@@ -91,7 +94,7 @@ assert app.get_eeg_requirements()['mode']=='sites'
 a=app.Analysis()
 f=dict(names=['CH1','CH2','CH3'],source='sdk',rows=[[1,2,3]],hz=250,cursor=1)
 assert a.add(f)['mode']=='waiting'
-f['montage']=dict(evidence='confirmed',sites={'O1':'CH3','O2':'CH1'})
+f['montage']=dict(evidence='fixed',sites={'O1':'CH3','O2':'CH1'})
 a.processor.add=lambda x:x['rows']
 assert a.add(f)==[[3,1]]
 """

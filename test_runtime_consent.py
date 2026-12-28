@@ -78,6 +78,7 @@ class Consent(unittest.TestCase):
                     self.assertEqual(status(route,{}),403)
                 for route in ('/source','/v1/selection','/v1/montage','/quit','/v1/grant'):
                     self.assertEqual(status(route,{},'POST'),403)
+                self.assertEqual(status('/v1/montage',headers,'POST'),404)
                 self.assertEqual(status(),200)
                 self.assertEqual(status('/scope'),200)
                 self.assertEqual(status(options=dict(headers,Origin='https://example.org')),403)
