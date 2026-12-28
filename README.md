@@ -2,6 +2,16 @@
 
 **完整功能候选，尚未正式发布。** [下载一个 omni-eeg.zip](https://raw.githubusercontent.com/Omni-Intel/OmniSkill/refs/heads/review/omniskill-public-20261228/omni-eeg.zip) 即可使用内置 Runtime、虚拟源、真机接入、官网授权和商店投稿。真机依赖按设备另装，须本人确认采集。客户端具备入口不保证目标服务器已升级。
 
+## WorkBuddy 从 GitHub 安装候选版
+
+在 WorkBuddy 空白项目的对话框粘贴以下内容。仅在 Mac 上首次安装时使用。若已有同名技能，请先备份到技能目录以外，再执行。
+
+```sh
+repo=$(mktemp -d) && git clone --depth 1 --branch review/omniskill-public-20261228 https://github.com/Omni-Intel/OmniSkill.git "$repo" && test ! -e "$HOME/.workbuddy/skills/omni-eeg" && mkdir -p "$HOME/.workbuddy/skills" && cp -R "$repo/skills/omni-eeg" "$HOME/.workbuddy/skills/omni-eeg" && git -C "$repo" rev-parse HEAD
+```
+
+刷新技能列表，新开会话说「我要开发一个脑电应用」。使用兼容的 OmniWave 客户端时，可在本机 Runtime 设备页选择虚拟设备的游戏测试，或连接符合输入要求的设备。应用只接收授权控制事件。切换来源后重新授权并校准。
+
 ## OmniWave 商店
 
 [创建、编译、验包与投稿](skills/omni-eeg/references/omni-app.md) · [自定义场景示例](skills/omni-eeg/references/example.html)

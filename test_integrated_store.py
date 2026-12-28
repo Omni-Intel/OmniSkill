@@ -11,6 +11,19 @@ SKILL = ROOT / 'skills/omni-eeg'
 
 
 class IntegratedStore(unittest.TestCase):
+    def test_source_neutral_template(self):
+        import json
+        import tempfile
+        with tempfile.TemporaryDirectory() as tmp:
+            app = Path(tmp) / "demo"
+            subprocess.run([sys.executable, "-IB", SKILL/"scripts/brain", "platform",
+                            "create", app, "--id", "lab.demo.sample", "--name", "示例",
+                            "--author", "QA", "--kind", "trigger"], check=True)
+            meta = json.loads((app/"manifest.json").read_text())
+            self.assertEqual(meta["permissions"], ["events"])
+            self.assertIn("授权", meta["manual"])
+            self.assertNotRegex(meta["manual"], "虚拟|真实|真机")
+
     def test_scene(self):
         with patch.object(standalone, 'SKILL', SKILL):
             standalone.StoreSkill('test_scene').test_scene()

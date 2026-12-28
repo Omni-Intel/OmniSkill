@@ -7,7 +7,7 @@ python3 -IB scripts/brain platform create garden --id lab.demo.garden --name 花
 python3 -IB scripts/scene.py references/example.html garden
 ```
 
-把 example.html 复制到工程外修改，重新编译。完善 manifest.json 中的 subtitle、guide、manual，说明只支持 Runtime 与真实设备。将自己的无 EXIF 基线 JPEG 放在 garden/cover.jpg，边长不超过 2048，最多 80 KiB。可用 scripts/cover.jpg 作为开发封面。不要改写自动生成的 eeg-input.json、control.json 或 events 权限。只接收枕区 O1、O2，至少 250 Hz，会话校准后输出连续值或触发事件，证据 untested。控制值不表示心理状态或医疗测量。
+把 example.html 复制到工程外修改，重新编译。完善 manifest.json 中的 subtitle、guide、manual，描述玩法、输入和授权，不以来源区分应用。设备页明确展示所选来源。使用兼容新版桌面端，体验时可选 Runtime 虚拟设备的游戏测试，校准并授权控制事件。切换来源须重新授权和校准，不把试玩当真人效果。将自己的无 EXIF 基线 JPEG 放在 garden/cover.jpg，边长不超过 2048，最多 80 KiB。可用 scripts/cover.jpg 作为开发封面。不要改写自动生成的 eeg-input.json、control.json 或 events 权限。只接收枕区 O1、O2，至少 250 Hz，会话校准后输出连续值或触发事件，证据 untested。控制值不表示心理状态或医疗测量。
 
 ## 画面与规则
 

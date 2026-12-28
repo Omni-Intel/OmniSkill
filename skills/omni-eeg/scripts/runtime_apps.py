@@ -146,7 +146,7 @@ def main(args):
             control=declaration(a.kind)
             require(re.fullmatch(ID,a.id),'请使用反向域名 ID')
             p.mkdir(parents=True)
-            meta=dict(BASE,id=a.id,name=a.name,author=a.author,version='1.0.0',subtitle='体验信号',guide='观察信号变化',manual='仅支持真实设备')
+            meta=dict(BASE,id=a.id,name=a.name,author=a.author,version='1.0.0',subtitle='体验信号',guide='观察信号变化',manual='在本机 Runtime 中选择信号源并授权控制事件')
             for name,value in zip(FILES,(meta,POSTERIOR,control)):
                 (p/name).write_text(json.dumps(value,ensure_ascii=False,indent=2),encoding='utf8')
             import scene
