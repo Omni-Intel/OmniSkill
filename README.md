@@ -1,5 +1,13 @@
 # Omni EEG · 全域脑电（omni-eeg）
 
+## OmniWave 商店 Skill 5.0 · 预发布
+
+[商店开发与投稿指南](skills/omni-eeg-store-pilot/references/omni-app.md) · [示例场景](skills/omni-eeg-store-pilot/references/example.html) · [独立下载](https://github.com/Omni-Intel/OmniSkill/releases/tag/omniwave-store-v5.0.0-rc.1)
+
+在 `skills/omni-eeg-store-pilot` 目录使用 Python 3.9+ 创建、编译和检查自定义场景。下载包解压后进入 `skill` 目录。投稿需要支持 `scene/1.0` 的服务和相应桌面客户端。旧版 `constellation/1.0` 无法接收自定义场景。第三方场景需人工审核，公开前须本人授权。独立商店包不包含设备 Runtime，真机控制需单独验收。
+
+## Omni EEG 主工具
+
 [新手指南](新手指南.md) · 开发应用按五阶段十二步进行。实时通过 Runtime 直连 SDK 或使用内置虚拟源，工作站可用于调试或离线录制。第 02 步根据问题推荐算法，第 08 步核对数据后决定是否使用模型，第 09 步验证效果并按需补采或微调。规则演示无需下载权重。
 
 [两类用户验收标准](ACCEPTANCE.md) · [五层架构与首次安装流程](ARCHITECTURE.md) · [三层应用用例](APP-LEVELS.md) · [共享设备和三端验收指南](README-p0.md) · Windows / macOS，运行时需要 Python 3.9+
