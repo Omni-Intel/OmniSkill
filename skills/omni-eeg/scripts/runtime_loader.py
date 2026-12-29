@@ -6,7 +6,7 @@ HERE=Path(__file__).resolve().parent
 _path=HERE/'runtime-lock.json'
 _raw=_path.read_bytes()
 if (_path.is_symlink() or getattr(_path.lstat(),'st_file_attributes',0)&0x400 or
-        hashlib.sha256(_raw).hexdigest()!='20c15dfb4e9dc928c058a5ea5d48b70c96c534572f394cf2cc618d1c2d45724f'):
+        hashlib.sha256(_raw).hexdigest()!='8428a7ba9587dc9c11ecdb92bc29de8c88d416c6059056eb0cb3dacd15476040'):
     raise ValueError('设备组件版本锁不符，停止准备。请重新获取同一版本的 Skill。')
 LOCK=json.loads(_raw)
 VERSION=LOCK['version']
@@ -29,7 +29,7 @@ def check(path,pin):
     manifest=path/'runtime.json'
     if manifest.is_symlink() or not manifest.is_file():raise ValueError('安装不完整')
     raw=manifest.read_bytes()
-    if sha(raw)!=pin['manifest'] and not (os.name=='nt' and sha(raw)==pin.get('manifest313')=='54086a74942d3ab58a64b45d4514dd7ea36d2aa4764dc22a64eef46c346c85b0'):raise ValueError('版本清单不符，保留原有安装')
+    if sha(raw)!=pin['manifest'] and not (os.name=='nt' and sha(raw)==pin.get('manifest313')=='f13d1c6a83f5d5dff078883f70e5c441f086cdf0793d34ca74856b1f0e194172'):raise ValueError('版本清单不符，保留原有安装')
     doc=json.loads(raw)
     if (doc['version'],doc['protocol'])!=(VERSION,LOCK['protocol']):raise ValueError('接口不兼容')
     files=doc['files'].copy()
@@ -158,7 +158,7 @@ def cli(argv):
     print(json.dumps(dict(version=VERSION,protocol=LOCK['protocol'],state=state,health='ready',scope='device-adapters',service=service)))
 
 def expected_abi(root):
-    if os.name=='nt' and sha((root/'runtime.json').read_bytes())=='54086a74942d3ab58a64b45d4514dd7ea36d2aa4764dc22a64eef46c346c85b0':return (3,13)
+    if os.name=='nt' and sha((root/'runtime.json').read_bytes())=='f13d1c6a83f5d5dff078883f70e5c441f086cdf0793d34ca74856b1f0e194172':return (3,13)
     return (3,12)
 
 def activate():

@@ -69,12 +69,12 @@ function Find-OmniPython {
     $principal=New-Object Security.Principal.WindowsPrincipal($me)
     $elevated=$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     $order=@('312','313')
-    $installed=Join-Path $local 'OmniRuntime\2026.12.29.6\runtime.json'
+    $installed=Join-Path $local 'OmniRuntime\2026.12.29.7\runtime.json'
     if ([IO.File]::Exists($installed)) {
         if ((Get-Item -LiteralPath $installed).Attributes -band [IO.FileAttributes]::ReparsePoint) {exit 28}
         switch ((Get-FileHash -LiteralPath $installed -Algorithm SHA256).Hash) {
-            '050b52f1e951701bd09421a08e01b384de9c1b1a0478db7b5cb892744bfb58c6' {$order=@('312')}
-            '54086a74942d3ab58a64b45d4514dd7ea36d2aa4764dc22a64eef46c346c85b0' {$order=@('313')}
+            '157400c03bf2ebd0e47d7615057c0e4b64e5c6c3ccdf73ef64cd00388d6bda14' {$order=@('312')}
+            'f13d1c6a83f5d5dff078883f70e5c441f086cdf0793d34ca74856b1f0e194172' {$order=@('313')}
             default {exit 28}
         }
     }

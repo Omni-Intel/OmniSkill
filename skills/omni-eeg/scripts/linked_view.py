@@ -22,7 +22,7 @@ button{cursor:pointer}button:first-of-type{background:#141414;color:white}button
 #channels{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}#channels span{background:#f5f5f4;padding:10px;border-radius:10px}
 </style>
 <main><b>Omni　/　03</b><h1>选择设备</h1>
-<h2>真实设备</h2><p>请在受信任的 Wave 桌面客户端中选择并授权。本页不读取真人脑电。</p><button id="scan">检查真实设备权限</button><p id="physical" role="status"></p>
+<h2>真实设备</h2><p>请打开 Wave 桌面端的「硬件」页。本页不会扫描、连接或读取真实设备。</p><button id="scan">如何连接真实设备</button><p id="physical" role="status"></p>
 <hr><h2>虚拟设备</h2><label>信号来源
 <select id="source"><option value="" disabled selected>请选择设备</option><option value="virtual">随机模拟 A</option><option value="virtual2">随机模拟 B</option><option value="musmet">MUSMET 公开回放</option></select></label>
 <p id="hint">模拟信号仅用于验证流程。</p>
@@ -45,15 +45,13 @@ pick.onchange=update;
 async function request(op){
  if(busy||!valid)return;
  busy=true;update();
- if(op==='scan')$('physical').textContent='正在检查…';
- else if(op!=='status')$('quality').textContent=op==='stop'?'正在停止…':'正在连接并检查信号…';
+ if(op!=='status')$('quality').textContent=op==='stop'?'正在停止…':'正在连接并检查信号…';
  try{
   const r=await fetch('/session',{method:'POST',headers:{'X-Omni-View':ticket,'Content-Type':'text/plain'},body:op,redirect:'error',credentials:'omit',cache:'no-store'});
   if(!r.ok)throw Error();
   const s=await r.json();
   const changed=current!==(s.selected||'');
   current=s.selected||'';
-  if(op==='scan')$('physical').textContent='真实设备需要受信的 Wave 前台授权。请在 Wave 中连接，或在这里重新检查。';
   if(changed)pick.value=current;
   $('quality').textContent=current?(s.connected?s.label+' · '+s.overall:'信号已中断，请停止后重新连接'):'未连接';
   $('detail').textContent=current&&s.connected?s.hz+' Hz · '+(s.ready?'已就绪，请回到对话回复「已开始」':s.reason):'';
@@ -64,7 +62,7 @@ async function request(op){
   $('detail').textContent='';$('channels').replaceChildren();$('expiry').textContent='';
  }finally{busy=false;update()}
 }
-$('scan').onclick=()=>request('scan');start.onclick=()=>request(pick.value);stop.onclick=()=>request('stop');
+$('scan').onclick=()=>{$('physical').textContent='在 Wave 中搜索设备，核对型号和尾号，选中设备后点「连接」。按系统提示授权，再检查点位和信号质量。';};start.onclick=()=>request(pick.value);stop.onclick=()=>request('stop');
 if(valid){
  request('status');setInterval(()=>{if(!document.hidden)request('status')},1500);
 }else{
@@ -89,10 +87,6 @@ def snapshot(server,op):
     if op in SOURCES:
         require(op in server.sources,'来源不可用')
         call('connect',op)
-    elif op=='scan':
-        require(not call('status')['device_id'],'请先断开本页连接')
-        scan=call('scan.start')
-        if scan.get('job'):call('scan.cancel',scan['job'])
     elif op=='stop':
         require(call('disconnect') is True,'停止失败')
     else:require(op=='status','设备操作无效')
@@ -159,7 +153,7 @@ class Page(BaseHTTPRequestHandler):
             if body==b'quit' and hasattr(s,'render'):
                 s.deadline=0
                 return self.reply(200,b'{}')
-            if body not in (b'status',b'stop',b'scan',b'virtual',b'virtual2',b'musmet'):return self.reply(403)
+            if body not in (b'status',b'stop',b'virtual',b'virtual2',b'musmet'):return self.reply(403)
             op=body.decode()
         elif self.path=='/check' and self.headers.get('Origin') is None:
             if not re.fullmatch(rb'(status|stop) [a-f0-9]{48}',body) or not hmac.compare_digest(

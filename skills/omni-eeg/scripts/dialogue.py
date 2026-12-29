@@ -163,7 +163,7 @@ class Session:
             return '第一步，想创意。这个本地向导可以带你试做睡前音乐。想试试吗？'
         if self.step=='interaction':
             if has('能不能','可不可以','怎么用','要花钱','可以吗','能用吗','怎么办'):
-                return '第二步，可以用模拟信号体验节拍变化，先不用头环。要试这个规则吗？'
+                return '第二步，可以用模拟信号体验节拍变化，先不用连接设备。要试这个规则吗？'
             if has('没看懂','不明白','不懂','什么意思','听不懂','为什么','人话','什么是','是什么','怎么变'):
                 return '第二步，想象一下跟着音乐拍手，有时快，有时慢。我们只改变节拍的快慢。要试一下吗？'
             if not (yes or demo or s in ('节拍','节奏','符合','就让节拍变快变慢吧','可以就让节拍变快变慢吧')) or has('不行','不要','不想','不确定','不符合'):
@@ -186,7 +186,7 @@ class Session:
             self.file=path
             self.demo_requested=False
         else:
-            return '第三步，建议先用模拟数据，不用头环。用模拟数据还是已有记录？'
+            return '第三步，建议先用模拟数据，不用连接设备。用模拟数据还是已有记录？'
         import env_plan
         plan=env_plan.plan(cli.parser().parse_args(['env','plan','--need','replay' if self.file else 'demo']))
         if plan['status']!='ready':return self.say('data','第三步，环境未就绪。'+' '.join(plan['blocked']))

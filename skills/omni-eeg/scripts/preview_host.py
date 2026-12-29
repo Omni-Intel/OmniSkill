@@ -160,20 +160,8 @@ class Preview:
         if op=='stop':
             self.close()
             return {'released':True}
-        if self.timeout and op not in (*SOURCES,'scan'):
+        if self.timeout and op not in SOURCES:
             return {'error':self.timeout}
-        if op=='scan':
-            require(not self.playing,'请先退出本局')
-            self.close()
-            self.attach()
-            self.timeout=None
-            try:
-                result=self.call('scan.start')
-                if result.get('job'):
-                    self.call('scan.cancel',result['job'])
-                # Hardware selection remains in the trusted foreground Wave host.
-                return {'physical':result['state']}
-            finally:self.close()
         if op in SOURCES:
             require(not self.playing,'请先退出本局')
             self.close()
@@ -225,7 +213,7 @@ class PreviewPage(Page):
             server.ticket=secrets.token_urlsafe(32)
             server.claimed=True
             result=dict(ticket=server.ticket,info=server.game.info)
-        elif server.claimed and data in (b'stop',b'scan',b'virtual',b'virtual2',b'musmet',
+        elif server.claimed and data in (b'stop',b'virtual',b'virtual2',b'musmet',
                                            b'status',b'allow',b'event',b'quit'):
             op=data.decode()
             if op=='quit':

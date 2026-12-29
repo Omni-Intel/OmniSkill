@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 _LOCK = json.loads(Path(__file__).with_name("runtime-lock.json").read_bytes())
-LINK_SHA256 = '95daf88ec8fc382f5d3496c4f9764e334cc3db1d46e6ae84de2fd2e39ffa7ba6'
+LINK_SHA256 = 'a010970be3908a852f5e46520878b40e9af890fb7cf8b4bc2bc7cddd6f43efdb'
 API = '1.0'
 METHODS = {
     'hello':'runtime.negotiate', 'health':'runtime.health',
@@ -77,10 +77,10 @@ _REQUEST=b''.join(request(i,op) for i,op in enumerate(('hello','status','event',
 def _on313():
     if os.name!='nt':return False
     index=Path(os.environ['LOCALAPPDATA'])/'OmniRuntime'/_LOCK['version']/'runtime.json'
-    return index.is_file() and not index.is_symlink() and hashlib.sha256(index.read_bytes()).hexdigest()=='54086a74942d3ab58a64b45d4514dd7ea36d2aa4764dc22a64eef46c346c85b0'
+    return index.is_file() and not index.is_symlink() and hashlib.sha256(index.read_bytes()).hexdigest()=='f13d1c6a83f5d5dff078883f70e5c441f086cdf0793d34ca74856b1f0e194172'
 
 def _expected_link():
-    return '0d04a87febc0c0f26a332d34fd9099c72b12b74c9890964140131b2f022288f9' if _on313() else LINK_SHA256
+    return 'ba78b206247a912725b4c7f592e384338ded516496dc001d75b78dc5eaa58546' if _on313() else LINK_SHA256
 
 def link_args(exe,root):
     """Execute only the sibling connector using a host verified by runtime_loader."""

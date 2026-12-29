@@ -10,7 +10,7 @@
 
 助手在用户电脑上从安装目录运行，macOS 用 `python3 -IB -X utf8 "<技能目录>/scripts/brain" runtime view --link`，Windows 完成上方检查后用 `& $python -IB -X utf8 "$scripts\brain" runtime view --link`。保持同一项目工作目录，命令通过已校验的连接器加入同一服务，只启动本项目短期设备页，不弹浏览器、不发起真实扫描、不代替任何授权。只把返回的 link 作为可点击 Markdown 链接发给本人。链接含临时票据，不转发、不写进日志、报告、作品或截图。过期或刷新丢失票据时，重新执行 `brain runtime view --link` 获取可用地址。默认页面只在本机开放十分钟，不自动延长。
 
-先检查真实设备权限。仅在用户主动选择虚拟设备后，由本人在页面选择随机模拟 A/B 或 MUSMET 公开回放并主动开始。模拟来源有合成点位，MUSMET 仅核对回放质量，未证实 O1/O2。真正的头环需本人在受信的 Wave 前台选择、确认位置和授权，Skill 此页不能读取真实信号，也不承接 Wave 的授权。不要将 Wave 的活跃状态当作本页已连接。无可信硬件入口时明确停点，不代选模拟。
+先检查真实设备权限。仅在用户主动选择虚拟设备后，由本人在页面选择随机模拟 A/B 或 MUSMET 公开回放并主动开始。模拟来源有合成点位，MUSMET 仅核对回放质量，未证实 O1/O2。真实设备需本人在 Wave 桌面端的「硬件」页搜索、核对后主动选择并连接，按系统提示授权并确认点位，Skill 此页不能读取真实信号，也不承接 Wave 的授权。不要将 Wave 的活跃状态当作本页已连接。无可信硬件入口时明确停点，不代选模拟。
 
 用户确认后，在相同目录执行 `brain runtime view --status`，不启动新服务。selected 是设备代号，active 为 virtual 或 replay 才说明该来源当前连接。间隔约一秒再查一次，要求 instance、selected 和 active 未变、connected 为真。看 hz、sites、channels 中的 name / site / quality / valid、overall 与 ready。通道异常、质量未知或模拟未就绪时先等待，再提示用户停止和重选。不要把两次状态读回当作连续新样本证明，当前入口不提供原始数据、参考、样本序号或波形。需要这些证据时暂停对应判断。
 

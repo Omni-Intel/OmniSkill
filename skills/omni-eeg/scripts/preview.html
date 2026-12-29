@@ -29,9 +29,9 @@ small{color:#526760}
 <p id="guide"></p>
 <p id="notice" role="status"></p>
 <section id="devices" hidden>
-<h2>连接真实设备</h2>
-<p>在 Wave 桌面端选择设备并授权，检查后脑左右两点 O1、O2，采样率至少 250 Hz。</p>
-<button class="primary" id="scan">检查真实设备权限</button>
+<h2>真实设备</h2>
+<p>本页无法用真实设备预览。请在 Wave 桌面端「硬件」页主动连接设备。模拟预览需要你自行选择来源。</p>
+<button id="scan">如何连接真实设备</button>
 <p id="physical" role="status"></p>
 <details id="alternatives"><summary>暂时没有硬件？选择虚拟设备</summary>
 <p>随机模拟只能检查操作流程。公开回放未核实后脑点位，只能查看信号质量。</p>
@@ -216,9 +216,6 @@ async function send(op){
    ticket=data.ticket;info=data.info
    text('name',info.name);text('guide',info.guide);text('author',info.author+' · v'+info.version)
    document.title=info.name+' · Omni'
-  }else if(op==='scan'){
-   text('physical','本页没有真人采集权限。请转到 Wave 桌面端连接并核实点位，或在此重试。')
-   text('scan','重新检查权限')
   }else if(op==='allow'){
    if(data.authorized!==true)throw Error()
    start()
@@ -243,7 +240,7 @@ async function send(op){
   }else return stop(error.reason||'预览处理异常，请重新打开作品',error.code==='RELEASE_UNCONFIRMED')
  }finally{if(turn===generation){busy=false;controls()}}
 }
-$('scan').onclick=()=>send('scan')
+$('scan').onclick=()=>text('physical','在 Wave 中搜索并核对型号和尾号，选中设备后点「连接」。按系统提示授权，再检查后脑左右两点 O1、O2 和至少 250 Hz 的采样率。')
 $('connect').onclick=()=>{if(ptr.value)send(ptr.value)}
 $('disconnect').onclick=()=>stop('已停止预览')
 consent.onchange=ptr.onchange=controls

@@ -1,12 +1,12 @@
 # 共享设备与本机读取
 
-同一系统用户下的任意本机应用可以通过 [API 1.0 开发包](https://github.com/Omni-Intel/OmniRuntime/releases/tag/api-v1.0-preview.2) 的 omni.reader() 读取运行中的开放指标。用 sources() 枚举当前信号源，多个来源让本人选择，用 follow(source) 订阅。采集结束就停读。读取不会启动采集，也不能选择蓝牙设备或获得原始脑电。不要自动代选虚拟源。游戏控制和对外发送仍需各自授权。
+同一系统用户下的任意本机应用可以通过 [API 1.0 开发包](https://github.com/Omni-Intel/OmniRuntime/releases/tag/v2026.12.29.7) 的 omni.reader() 读取运行中的开放指标。用 sources() 枚举当前信号源，多个来源让本人选择，用 follow(source) 订阅。采集结束就停读。读取不会启动采集，也不能选择蓝牙设备或获得原始脑电。不要自动代选虚拟源。游戏控制和对外发送仍需各自授权。
 
 本机共享 API 版本为 `1.0`，独立于安装包版本。Skill 核实安装清单、宿主和固定连接器后先协商 `runtime.negotiate`，再调用设备列表、状态和质量检查。作品按 ID、版本、摘要开会话，只能在本人同意后用 `permissions.request` 请求 `play / control.read`，通过 `streams.next` 读取最新事件。停止顺序为撤权、核实读数被拒、关闭会话、释放本页设备。授权或版本错误直接停止。预览入口见[在本机运行同一作品](omni-app.md)。下文旧接口仅供既有专项工程查阅，不能作为商店作品的接入路径。
 
-本版与 Wave 同时使用时，优先遵循 SKILL.md 的首次使用和再次读取流程。用 `brain runtime devices` 核验共享服务，预览仅用对应作品的本次授权。不要通过下文旧版独立采集、直连或手工端口流程尝试加入 Wave。本人需在受信设备界面选择并授权真实来源，连接器不会继承其他应用权限。
+本版与 Wave 同时使用时，优先遵循 SKILL.md 的首次使用和再次读取流程。用 `brain runtime devices` 核验共享服务，预览仅用对应作品的本次授权。不要通过下文旧版独立采集、直连或手工端口流程尝试加入 Wave。本人需在 Wave 桌面端「硬件」页选择真实设备并主动连接。Skill 网页不扫描真实设备，不继承 Wave 的设备连接或游戏授权。
 
-用安装目录下的 scripts/brain 绝对路径，保持用户的工作目录。Mac 用 `python3 -IB -X utf8 "/绝对路径/scripts/brain" runtime ...`。Windows 先按 devices.md 检查 Python，PowerShell 用返回的绝对路径执行 `& $python -IB -X utf8 "完整路径\scripts\brain" runtime ...`。OmniRuntime 2026.12.29.6 复用受信的 CPython。Apple 芯片 Mac 使用 3.12，Windows x64 使用 3.12 或 3.13。只有收到用户对首次安装的明确同意后，才运行 `brain runtime setup --confirm`。依赖来源与体积见 SKILL.md。受保护的旧组件、在用连接和数据保留。第 03 步先用 `brain runtime setup`，核对 health 为 ready 且 service.api_version 为 1.0 后，用 `brain runtime view --link` 获取本机链接。先核验真实设备权限，虚拟设备由本人主动选择。经本人确认后用 `brain runtime view --status` 检查 connected、active、ready、hz、sites 和通道质量。状态不含原始波形、进度计数或参考方式，不能据此推断采集连续性。`brain runtime view --stop` 只释放本项目的设备页。共享页面十分钟后到期。作品预览必须按作品重新授权。
+用安装目录下的 scripts/brain 绝对路径，保持用户的工作目录。Mac 用 `python3 -IB -X utf8 "/绝对路径/scripts/brain" runtime ...`。Windows 先按 devices.md 检查 Python，PowerShell 用返回的绝对路径执行 `& $python -IB -X utf8 "完整路径\scripts\brain" runtime ...`。OmniRuntime 2026.12.29.7 复用受信的 CPython。Apple 芯片 Mac 使用 3.12，Windows x64 使用 3.12 或 3.13。只有收到用户对首次安装的明确同意后，才运行 `brain runtime setup --confirm`。依赖来源与体积见 SKILL.md。受保护的旧组件、在用连接和数据保留。第 03 步先用 `brain runtime setup`，核对 health 为 ready 且 service.api_version 为 1.0 后，用 `brain runtime view --link` 获取本机链接。先核验真实设备权限，虚拟设备由本人主动选择。经本人确认后用 `brain runtime view --status` 检查 connected、active、ready、hz、sites 和通道质量。状态不含原始波形、进度计数或参考方式，不能据此推断采集连续性。`brain runtime view --stop` 只释放本项目的设备页。共享页面十分钟后到期。作品预览必须按作品重新授权。
 
 ## 专业工具与专项接口的边界
 

@@ -149,11 +149,11 @@ import tempfile
 import time
 import zipfile
 
-VERSION = '2026.12.29.6'
+VERSION = '2026.12.29.7'
 PROTOCOL = 'omni.device-hub/2'
-PAYLOAD_SIZE = 1609394
-PAYLOAD_SHA = 'cae3c2c2cc62fbb172b8a22b336dad93303aeeaf75b225ee3808e1049c079ce7'
-MANIFEST = {'Mac312': 'a5ab4fbc8680b80548b2969ff7f58c91b4555f116abe2b4c6ad21b9e7ad1e855', '312': '050b52f1e951701bd09421a08e01b384de9c1b1a0478db7b5cb892744bfb58c6', '313': '54086a74942d3ab58a64b45d4514dd7ea36d2aa4764dc22a64eef46c346c85b0'}
+PAYLOAD_SIZE = 1614360
+PAYLOAD_SHA = 'c50996f7a3c29d342ecd14bc6201e0e7d7963658043341ec6a6b70d6483f8e47'
+MANIFEST = {'Mac312': 'a54e8ed47f2afd8884049a3ebb5b0a9c495682c29b39ca0a0d49bccc46270544', '312': '157400c03bf2ebd0e47d7615057c0e4b64e5c6c3ccdf73ef64cd00388d6bda14', '313': 'f13d1c6a83f5d5dff078883f70e5c441f086cdf0793d34ca74856b1f0e194172'}
 FILE_COUNTS = {'Mac312': 956, '312': 975, '313': 975}
 _LIMIT = 160000000
 # Identical preflight embedded in each independently distributed entry point.
@@ -225,8 +225,8 @@ def _upgrade_guard(base, version, abi, installed, hold=None):
         if not st or not 0 < st.st_size < 1024 or (os.name != 'nt' and st.st_mode & 0o077):
             return False
         data = json.loads(os.read(checked(record, st, stack), 1024))
-        link = ('0d04a87febc0c0f26a332d34fd9099c72b12b74c9890964140131b2f022288f9' if abi == '313'
-                else '95daf88ec8fc382f5d3496c4f9764e334cc3db1d46e6ae84de2fd2e39ffa7ba6')
+        link = ('ba78b206247a912725b4c7f592e384338ded516496dc001d75b78dc5eaa58546' if abi == '313'
+                else 'a010970be3908a852f5e46520878b40e9af890fb7cf8b4bc2bc7cddd6f43efdb')
         return (isinstance(data, dict) and data.get('version') == version and
                 data.get('digest') == link and type(data.get('pid')) is int and data['pid'] > 1)
 

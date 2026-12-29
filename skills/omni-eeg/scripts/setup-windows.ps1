@@ -2,15 +2,15 @@ param([switch]$InstallConfirmed)
 $ErrorActionPreference = 'Stop'
 if ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64') { throw 'Windows x64 required' }
 $meta = Get-Content -LiteralPath "$PSScriptRoot\runtime-lock.json" -Raw -Encoding UTF8 | ConvertFrom-Json
-$version = '2026.12.29.6'
-$expected = 'cae3c2c2cc62fbb172b8a22b336dad93303aeeaf75b225ee3808e1049c079ce7'
-$size=1609394
+$version = '2026.12.29.7'
+$expected = 'c50996f7a3c29d342ecd14bc6201e0e7d7963658043341ec6a6b70d6483f8e47'
+$size=1614360
 $pin=$meta.platforms.Windows
 if ($meta.version -ne $version -or $meta.protocol -ne 'omni.device-hub/2' -or
     $pin.name -ne ('OmniRuntime-'+$version+'.zip') -or $expected -notmatch '^[0-9a-f]{64}$' -or
-    $pin.tag -ne 'v2026.12.29.6' -or $pin.manifest313 -ne '54086a74942d3ab58a64b45d4514dd7ea36d2aa4764dc22a64eef46c346c85b0' -or
+    $pin.tag -ne 'v2026.12.29.7' -or $pin.manifest313 -ne 'f13d1c6a83f5d5dff078883f70e5c441f086cdf0793d34ca74856b1f0e194172' -or
     $size -le 0 -or $pin.size -ne $size -or $pin.sha256 -ne $expected -or
-    $pin.manifest -ne '050b52f1e951701bd09421a08e01b384de9c1b1a0478db7b5cb892744bfb58c6') {throw 'Runtime lock mismatch'}
+    $pin.manifest -ne '157400c03bf2ebd0e47d7615057c0e4b64e5c6c3ccdf73ef64cd00388d6bda14') {throw 'Runtime lock mismatch'}
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=New-Object Text.UTF8Encoding($false)
 $env:PSModulePath=[IO.Path]::Combine($PSHOME,'Modules')
@@ -75,12 +75,12 @@ function Find-OmniPython {
     $principal=New-Object Security.Principal.WindowsPrincipal($me)
     $elevated=$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     $order=@('312','313')
-    $installed=Join-Path $local 'OmniRuntime\2026.12.29.6\runtime.json'
+    $installed=Join-Path $local 'OmniRuntime\2026.12.29.7\runtime.json'
     if ([IO.File]::Exists($installed)) {
         if ((Get-Item -LiteralPath $installed).Attributes -band [IO.FileAttributes]::ReparsePoint) {exit 28}
         switch ((Get-FileHash -LiteralPath $installed -Algorithm SHA256).Hash) {
-            '050b52f1e951701bd09421a08e01b384de9c1b1a0478db7b5cb892744bfb58c6' {$order=@('312')}
-            '54086a74942d3ab58a64b45d4514dd7ea36d2aa4764dc22a64eef46c346c85b0' {$order=@('313')}
+            '157400c03bf2ebd0e47d7615057c0e4b64e5c6c3ccdf73ef64cd00388d6bda14' {$order=@('312')}
+            'f13d1c6a83f5d5dff078883f70e5c441f086cdf0793d34ca74856b1f0e194172' {$order=@('313')}
             default {exit 28}
         }
     }
