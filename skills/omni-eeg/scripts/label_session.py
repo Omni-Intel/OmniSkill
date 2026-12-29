@@ -5,11 +5,7 @@ from pathlib import Path
 
 LABELS={'positive','negative','neutral','unsure'}
 def connect(key):
-    from omnibci import Board
-    found=[d for d in Board.discover(transport='ble',timeout=5)
-           if d.name=='OmniBCI-8CH' and d.endpoint==key]
-    if len(found)!=1:raise ValueError('找不到已确认的 8 导设备。请检查电源、距离和蓝牙占用。')
-    return Board.connect(found[0],timeout=18)
+    raise ValueError('请在共享设备页选择硬件并授权，工具不可直接连接。')
 
 def record(board):
     import numpy as np

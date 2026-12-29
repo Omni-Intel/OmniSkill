@@ -74,34 +74,7 @@ def save(s,path):
         out.writerows(zip(s['t'],*s['data'],s['labels'],s['marks']))
 
 def capture(name,seconds,port):
-    print('○ 正在连接',name,flush=True)
-    if name=='sdk':
-        from omni_device import source
-        with source(port,seconds) as (hz,channels,stream):
-            return session('OmniBCI ESP32','SDK',hz,channels,[[t,*x,'',''] for t,x in stream])
-    from brainflow.board_shim import BoardShim, BrainFlowInputParams
-    board_id={'cyton':0,'daisy':2,'ganglion':1,'synthetic':-1}[name]
-    params=BrainFlowInputParams()
-    params.serial_port=port
-    board=BoardShim(board_id,params)
-    board.prepare_session()
-    try:
-        board.start_stream()
-        try:
-            for i in range(seconds):
-                time.sleep(1)
-                print(f'● 设备连接中  {i+1}/{seconds} s  ·  已缓存 {board.get_board_data_count()} 点',flush=True)
-            time.sleep(.25)
-        finally: board.stop_stream()
-        data=board.get_board_data()
-        hz=BoardShim.get_sampling_rate(board_id)
-        idx=BoardShim.get_eeg_channels(board_id)
-        return session(name,'BrainFlow 模拟' if board_id==-1 else 'BrainFlow',hz,
-            ['CH%d'%(i+1) for i in range(len(idx))],
-            [[j/hz,*map(float,data[idx,j]),'',''] for j in range(min(seconds*hz,data.shape[1]))])
-    finally:
-        board.release_session()
-        print('○ 会话已关闭')
+    raise ValueError('请在共享设备页选择硬件并授权，工具不可直接连接。')
 
 def biquad(xs,hz,f,kind,q=.707):
     w=2*math.pi*f/hz

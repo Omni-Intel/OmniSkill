@@ -28,17 +28,14 @@ def command(*args,timeout=120):
     return p.stdout.strip()
 
 def python_path(explicit,offline=False):
-    paths=[explicit] if explicit else [sys.executable,*[shutil.which('python3.'+str(i)) for i in (12,11,13,14)],shutil.which('python3'),Path.home()/'.cache/codex-runtimes/codex-primary-runtime/dependencies/python/bin/python3']
+    paths=[explicit] if explicit else [sys.executable,*[shutil.which('python3.'+str(i)) for i in (12,11,13,14)],shutil.which('python3')]
     for p in paths:
         if not p or not Path(p).is_file():continue
         try:
             command(p,'-I','-c','import sys,venv; sys.exit(0 if sys.version_info >= (3,11) and sys.implementation.name=="cpython" else 1)')
             return p
         except (OSError,RuntimeError):pass
-    if not offline and not explicit and shutil.which('uv'):
-        command('uv','python','install','3.12',timeout=240)
-        return command('uv','python','find','3.12')
-    raise ValueError('需要 CPython 3.11+。安装后指定 --python 路径')
+    raise ValueError('硬件工具需要已有 CPython 3.11+，请升级后重新检查。')
 
 def api_assets(repo):
     req=urllib.request.Request('https://api.github.com/repos/'+repo+'/releases/latest',headers={'User-Agent':'omni-eeg'})

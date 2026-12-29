@@ -1,6 +1,85 @@
-// Local desktop shell for a bundled Omni Runtime app. No browser or JS bridge.
+// Local desktop shell for an app using the shared Omni Runtime. No browser or JS bridge.
 #import <Cocoa/Cocoa.h>
 #import <WebKit/WebKit.h>
+
+#import <CommonCrypto/CommonDigest.h>
+
+static NSString *Digest(NSData *data) {
+    if (!data || data.length>UINT32_MAX) return nil;
+    unsigned char bytes[CC_SHA256_DIGEST_LENGTH];
+    CC_SHA256(data.bytes,(CC_LONG)data.length,bytes);
+    NSMutableString *result=[NSMutableString string];
+    for (unsigned n=0;n<sizeof(bytes);n++) [result appendFormat:@"%02x",bytes[n]];
+    return result;
+}
+static BOOL KnownFramework(NSString *base) {
+    NSFileManager *fm=NSFileManager.defaultManager;
+    NSDirectoryEnumerator *walk=[fm enumeratorAtPath:base];
+    NSMutableArray *lines=[NSMutableArray array];
+    NSString *nul=[NSString stringWithCharacters:(unichar[]){0} length:1];
+    for (NSString *rel in walk) {
+        @autoreleasepool {
+            NSString *path=[base stringByAppendingPathComponent:rel];
+            NSString *type=walk.fileAttributes[NSFileType];
+            NSString *value;
+            if ([type isEqual:NSFileTypeDirectory]) {
+                if ([rel isEqual:@"Resources/English.lproj/Documentation"] ||
+                    [rel isEqual:@"lib/python3.12/site-packages"] || [rel.lastPathComponent isEqual:@"__pycache__"])
+                    [walk skipDescendants];
+                continue;
+            }
+            if ([type isEqual:NSFileTypeSymbolicLink]) {
+                NSString *link=[fm destinationOfSymbolicLinkAtPath:path error:nil];
+                if (!link) return NO;
+                if ([rel isEqual:@"share/doc/python3.12/html"] && [link isEqual:@"../../../Resources/English.lproj/Documentation"]) continue;
+                value=[@"link:" stringByAppendingString:link];
+            } else if ([type isEqual:NSFileTypeRegular]) {
+                if ([rel isEqual:@"bin/pip3"] || [rel isEqual:@"bin/pip3.12"]) continue;
+                value=Digest([NSData dataWithContentsOfFile:path options:NSDataReadingMappedIfSafe error:nil]);
+            } else return NO;
+            if (!value) return NO;
+            [lines addObject:[NSString stringWithFormat:@"%@%@%@%@",rel,nul,value,nul]];
+        }
+    }
+    [lines sortUsingComparator:^NSComparisonResult(NSString *a,NSString *b){
+        int n=strcmp(a.UTF8String,b.UTF8String);
+        return n<0 ? NSOrderedAscending : n>0 ? NSOrderedDescending : NSOrderedSame;
+    }];
+    return [Digest([[lines componentsJoinedByString:@""] dataUsingEncoding:NSUTF8StringEncoding])
+        isEqual:@"1e463683d9e3fb168ec15a1d33a4643462bcb9942097fd5b779dec391ffd49e1"];
+}
+static BOOL VerifyTool(NSString *tool,NSArray *args) {
+    NSTask *task=[NSTask new];
+    task.executableURL=[NSURL fileURLWithPath:tool];
+    task.arguments=args; task.environment=@{@"PATH":@"/usr/bin:/bin"};
+    task.standardInput=task.standardOutput=task.standardError=NSFileHandle.fileHandleWithNullDevice;
+    dispatch_semaphore_t done=dispatch_semaphore_create(0);
+    task.terminationHandler=^(NSTask *unused){dispatch_semaphore_signal(done);};
+    if (![task launchAndReturnError:nil]) return NO;
+    if (dispatch_semaphore_wait(done,dispatch_time(DISPATCH_TIME_NOW,40*NSEC_PER_SEC))) {
+        if (task.running) [task terminate];
+        return NO;
+    }
+    return task.terminationStatus==0;
+}
+static BOOL PSF(NSString *path,NSString *identity) {
+    NSString *rule=[NSString stringWithFormat:@"-R=anchor apple generic and certificate leaf[subject.OU] = \"BMM5U3QVKW\" and identifier \"%@\" and notarized",identity];
+    return [path.stringByResolvingSymlinksInPath isEqual:path] &&
+        VerifyTool(@"/usr/bin/codesign",@[@"--verify",@"--strict",@"--all-architectures",rule,path]);
+}
+static NSString *VerifiedPython(void) {
+    for (NSString *candidate in @[@"/usr/local/bin/python3",@"/opt/homebrew/bin/python3",@"/usr/bin/python3",
+         @"/usr/local/bin/python3.12",@"/opt/homebrew/bin/python3.12",@"/Library/Frameworks/Python.framework/Versions/3.12/bin/python3.12"]) {
+        NSString *path=candidate.stringByResolvingSymlinksInPath;
+        if (![path hasSuffix:@"/bin/python3.12"] || !PSF(path,@"python3")) continue;
+        NSString *dir=path.stringByDeletingLastPathComponent.stringByDeletingLastPathComponent;
+        NSString *app=[dir stringByAppendingPathComponent:@"Resources/Python.app"];
+        if (!PSF(app,@"org.python.python")) continue;
+        if (!KnownFramework(dir) && !PSF([dir stringByAppendingPathComponent:@"Python"],@"org.python.python")) continue;
+        if (VerifyTool(@"/usr/sbin/spctl",@[@"--assess",@"--type",@"execute",app])) return path;
+    }
+    return nil;
+}
 
 @interface OmniShell : NSObject <NSApplicationDelegate, NSWindowDelegate, WKNavigationDelegate, WKUIDelegate>
 @property(strong) NSWindow *window;
@@ -50,15 +129,22 @@
     [self.window makeKeyAndOrderFront:nil];
     [NSApp activateIgnoringOtherApps:YES];
 
-    NSURL *root = bundle.resourceURL;
+    dispatch_async(dispatch_get_global_queue(QOS_CLASS_USER_INITIATED,0), ^{
+        NSString *python=VerifiedPython();
+        dispatch_async(dispatch_get_main_queue(), ^{
+            if (self.closing) return;
+            if (python) [self startBackend:python];
+            else [self failure:@"未找到可验证的 Apple 芯片版 Python 3.12。请检查当前版本与签名。不会下载或修改 Python。"];
+        });
+    });
+}
+- (void)startBackend:(NSString *)python {
+    NSURL *root = NSBundle.mainBundle.resourceURL;
     self.backend = [NSTask new];
     self.backend.currentDirectoryURL = root;
-    self.backend.executableURL = [root URLByAppendingPathComponent:@"engine/bin/python3.12"];
-    NSString *entry = [bundle objectForInfoDictionaryKey:@"OmniEntry"];
-    self.backend.arguments = @[@"-IB",@"-X",@"utf8",[@"app/" stringByAppendingString:entry],@"--port",@"0",@"--no-browser"];
-    NSMutableDictionary *env = [NSProcessInfo.processInfo.environment mutableCopy];
-    env[@"OMNI_MAC_WEBVIEW"] = @"1";
-    self.backend.environment = env;
+    self.backend.executableURL = [NSURL fileURLWithPath:python];
+    self.backend.arguments = @[@"-ISB",@"-X",@"utf8",@"-X",@"pycache_prefix=/dev/null",@"Start.py",@"--port",@"0",@"--no-browser"];
+    self.backend.environment = @{@"PATH":@"/usr/bin:/bin",@"HOME":NSHomeDirectory(),@"TMPDIR":NSTemporaryDirectory(),@"OMNI_MAC_WEBVIEW":@"1"};
     self.backend.standardInput = NSFileHandle.fileHandleWithNullDevice;
     self.events = [NSPipe pipe];
     self.backend.standardOutput = self.events;
@@ -71,7 +157,10 @@
     };
     self.backend.terminationHandler = ^(NSTask *task) {
         dispatch_async(dispatch_get_main_queue(), ^{
-            if (!weakSelf.closing) [weakSelf failure:@"本机服务已停止，请退出后重新打开应用。"];
+            if (!weakSelf.closing) [weakSelf failure:task.terminationStatus==24 ?
+                @"无法验证共享设备组件，请检查已安装的版本和权限。" : task.terminationStatus==21 ?
+                @"此应用需要 Apple 芯片版 Python 3.12。请检查现有环境。" :
+                @"本机服务已停止，请退出后重新打开应用。"];
         });
     };
     if (![self.backend launchAndReturnError:nil]) [self failure:@"无法启动本机服务，请检查应用是否解压完整。"];

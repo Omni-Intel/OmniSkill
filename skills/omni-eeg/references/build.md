@@ -2,7 +2,9 @@
 
 ## 实时应用
 
-桌面游戏先按[控制层](eeg-input.md#桌面游戏控制层)选择 --control。事件模板使用 runtime_app.html 的 onOmniControl，跳过下文样本模板的 Analysis 和 Processor 步骤。
+面向 Wave 商店时，直接走[商店建包与本机预览](omni-app.md)，不再创建桌面工程。其他桌面游戏先按[控制层](eeg-input.md#桌面游戏控制层)选择 --control。事件模板使用 runtime_app.html 的 onOmniControl，跳过下文样本模板的 Analysis 和 Processor 步骤。
+
+本版不指定 `--control` 的 `brain runtime app` 生成独立质量模板。用 `Processor.add(status)` 核对本次设备和输入声明，未连接、点位或采样不足时不能继续。仅有质量信息，不读取原始样本。点停止结束本次连接，关闭页面后退出，超时自动释放。下文历史样本模板仅供已有独立工具、接口与相应权限的工程核对，不能用来启动第二套采集。
 
 设计时就预留应用内返回路径。把首页所需字体、脚本和图片随包交付，不依赖外部网页。桌面入口沿用 runtime_home.launch 和原有设置接口，不自行调用浏览器或新开标签页。
 

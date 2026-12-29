@@ -1,16 +1,26 @@
-# 共享脑电状态与虚拟设备
+# 共享设备与本机读取
 
-用安装目录下的 scripts/brain 绝对路径，保持用户的工作目录。Mac 用 `python3 -IB -X utf8 "/绝对路径/scripts/brain" runtime ...`。Windows 先按 devices.md 检查 Python，PowerShell 用返回的绝对路径执行 `& $python -IB -X utf8 "完整路径\scripts\brain" runtime ...`。要求 Python 3.9+，模拟无需 SDK 或 GUI。下文只写 runtime 后面的参数。
+同一系统用户下的任意本机应用可以通过 [API 1.0 开发包](https://github.com/Omni-Intel/OmniRuntime/releases/tag/api-v1.0-preview.2) 的 omni.reader() 读取运行中的开放指标。用 sources() 枚举当前信号源，多个来源让本人选择，用 follow(source) 订阅。采集结束就停读。读取不会启动采集，也不能选择蓝牙设备或获得原始脑电。不要自动代选虚拟源。游戏控制和对外发送仍需各自授权。
 
-普通查看页选择「虚拟设备 → 虚拟数据源」，可自定义 L1/L2、导入成对的清单与 CSV，或下载开放许可的 MUSMET、GamER 情绪 EEG。准备完成核对计划再播放。定制虚拟数据或公开记录请用 [三级回放](simulation.md) 的 brain simulate play 进入专用桌面页面。该操作与 runtime simulate 的旧场景命令分开。L3 的原始帧来源为 replay，旧版应用需要更新读取代码。
+本机共享 API 版本为 `1.0`，独立于安装包版本。Skill 核实安装清单、宿主和固定连接器后先协商 `runtime.negotiate`，再调用设备列表、状态和质量检查。作品按 ID、版本、摘要开会话，只能在本人同意后用 `permissions.request` 请求 `play / control.read`，通过 `streams.next` 读取最新事件。停止顺序为撤权、核实读数被拒、关闭会话、释放本页设备。授权或版本错误直接停止。预览入口见[在本机运行同一作品](omni-app.md)。下文旧接口仅供既有专项工程查阅，不能作为商店作品的接入路径。
 
-## 端侧应用默认走直连
+本版与 Wave 同时使用时，优先遵循 SKILL.md 的首次使用和再次读取流程。用 `brain runtime devices` 核验共享服务，预览仅用对应作品的本次授权。不要通过下文旧版独立采集、直连或手工端口流程尝试加入 Wave。本人需在受信设备界面选择并授权真实来源，连接器不会继承其他应用权限。
+
+用安装目录下的 scripts/brain 绝对路径，保持用户的工作目录。Mac 用 `python3 -IB -X utf8 "/绝对路径/scripts/brain" runtime ...`。Windows 先按 devices.md 检查 Python，PowerShell 用返回的绝对路径执行 `& $python -IB -X utf8 "完整路径\scripts\brain" runtime ...`。OmniRuntime 2026.12.29.6 复用受信的 CPython。Apple 芯片 Mac 使用 3.12，Windows x64 使用 3.12 或 3.13。只有收到用户对首次安装的明确同意后，才运行 `brain runtime setup --confirm`。依赖来源与体积见 SKILL.md。受保护的旧组件、在用连接和数据保留。第 03 步先用 `brain runtime setup`，核对 health 为 ready 且 service.api_version 为 1.0 后，用 `brain runtime view --link` 获取本机链接。先核验真实设备权限，虚拟设备由本人主动选择。经本人确认后用 `brain runtime view --status` 检查 connected、active、ready、hz、sites 和通道质量。状态不含原始波形、进度计数或参考方式，不能据此推断采集连续性。`brain runtime view --stop` 只释放本项目的设备页。共享页面十分钟后到期。作品预览必须按作品重新授权。
+
+## 专业工具与专项接口的边界
+
+以下保留独立工程和既有工具的说明。它们不属于共享 API 1.0，不能在商店或十一步创作流程中替代设备页或预览。当前 Skill 未开放所有专项命令，也不提供后台 Agent 读数。须先核对对应工具的帮助、本人授权和实际可用能力，缺少时说明停点。不得抢占其他会话或绕过受信入口。下文简写命令仅用于明确支持该命令的独立工具。
+
+仅独立专业查看页提供对应入口时，选择「虚拟设备 → 虚拟数据源」，可自定义 L1/L2、导入成对的清单与 CSV，或下载开放许可的 MUSMET、GamER 情绪 EEG。准备完成核对计划再播放。定制虚拟数据或公开记录请用 [三级回放](simulation.md) 的 brain simulate play 进入专用桌面页面。该操作与 runtime simulate 的旧场景命令分开。L3 的原始帧来源为 replay，旧版应用需要更新读取代码。
+
+## 独立样本工程的直连工具
 
 开发阶段可用浏览器调试。独立应用从首页「设置」进入内嵌设备页，不额外执行打开浏览器的命令。若旧版 Runtime 正在运行，先提醒用户等采集完成，在原设置页退出旧服务后再点应用内「设置」。不要自动中断已有采集。
 
-即使先选模拟，用户也可能在同一页切换真机。请从项目目录调用 brain runtime view。独立启动时优先保留能加载全域 SDK 的解释器，还会检查 OMNI_PYTHON 指定的绝对路径、组件或应用的 .eeg-env 和用户目录的 .quanyu-eeg/sdk-env。缺少 SDK 时仍可模拟。遇到 SDK 加载提示先检查环境。更换解释器后，确认采集结束再退出该实例并重开。可直接打开本机根地址。
+仅在用户明确需要独立调试且没有活动采集时，核对 `brain runtime view-advanced --help`。若工具支持，可从项目目录运行 `brain runtime view-advanced --link`。独立启动时优先保留能加载全域 SDK 的解释器，还会检查 OMNI_PYTHON 指定的绝对路径、组件或应用的 .eeg-env 和用户目录的 .quanyu-eeg/sdk-env。缺少 SDK 时仍可模拟。遇到 SDK 加载提示先检查环境。更换解释器后，确认采集结束再退出该实例并重开。可直接打开本机根地址。
 
-第 03 步用 `brain runtime view --link` 获取并发送可点击的本机入口。提示用户选设备并开始采集。已有流或看到波形后用 `brain runtime view --status` 核对 selected、active 和 progress，按设备手册确认计数递增，已有目标流无需重复准备或连接。沿用原页。仅需重开指定来源时用 `view --source virtual` 或 `view --source real`。它仅预选来源，不自动扫描或采集。直接运行一次即可，命令会自行返回 started 或 reused。已运行时会让原服务重新打开设置页，不要求用户寻找旧标签。不要后台挂起该命令或读取服务密钥。虚拟点「开始模拟」，结束点「停止采集」。关闭网页不能代替停止。模拟信号不受本人睁眼闭眼影响。第三方设备按 [设备手册](devices.md) 选 BrainFlow 板型，扫描并核对候选串口。全域真机选蓝牙或 USB，点「扫描设备」，核实端点后由本人确认连接。切换前会继续显示当前设备，提交后先释放再连接。无需停止后重启网页。启动后立即看各通道波形，可调时间与量程。页面不设置到期时长，关网页不会停止采集。能读取到的蓝牙 MAC 用于辅助识别，macOS 私有接口可能不可用或返回变化的地址，无法获取时显示设备 ID，连接用 SDK 原端点。
+独立专业页由用户选设备并决定是否开始采集。已有流或看到波形后用 `brain runtime view-advanced --status` 核对 selected、active 和 progress，按设备手册确认计数递增，已有目标流无需重复准备或连接。沿用原页。不得代替用户预选来源、扫描或采集。直接运行一次即可，命令会自行返回 started 或 reused。已运行时会让原服务重新打开设置页，不要求用户寻找旧标签。不要后台挂起该命令或读取服务密钥。虚拟点「开始模拟」，结束点「停止采集」。关闭网页不能代替停止。模拟信号不受本人睁眼闭眼影响。第三方设备按 [设备手册](devices.md) 选 BrainFlow 板型，扫描并核对候选串口。全域真机选蓝牙或 USB，点「扫描设备」，核实端点后由本人确认连接。切换前会继续显示当前设备，提交后先释放再连接。无需停止后重启网页。启动后立即看各通道波形，可调时间与量程。页面不设置到期时长，关网页不会停止采集。能读取到的蓝牙 MAC 用于辅助识别，macOS 私有接口可能不可用或返回变化的地址，无法获取时显示设备 ID，连接用 SDK 原端点。
 
 桌面 Runtime 只监听 127.0.0.1。请在设备页核对自己刚启动的应用和用途，分别允许原始脑电或控制事件。授权最长 15 分钟，可随时撤销，停止采集或换设备后须重新授权。应用名称由客户端提供，不代表签名认证。使用后请退出服务。新版客户端通过 ~/.quanyu-eeg/links/service.json 读取 port 和 ws，协议标记为 omni.local.v3。发现文件只允许请求授权和查询状态，不能直接读取数据。HTTP 和 WebSocket 的 /v1/eeg 均需本次获准的 Bearer 凭据，控制事件另用 control 授权。未授权返回 403。不要把凭据发到对话中。页面使用同源请求，外部网页不可直接接入。应用后端使用 runtime_client.follow。旧服务须在采集结束后退出再启动新版，旧应用如依赖旧授权协议请更新接入代码。独立 Agent 摘要和书签权限不变。
 
@@ -31,7 +41,7 @@
 
 ## 日常使用
 
-技能包内含本地服务和 WebSocket 依赖。先检查 Python 和 capabilities，缺少 Python 时说明安装位置、用途并征得同意后按设备环境指引处理。不需要用户维护服务。问“现在能读吗”只查 state。无会话则询问数据来源、用途和时长，不主动采集。已明确授权限时模拟时用 ensure --virtual --confirm --seconds 120（替换为同意的秒数），检查 lifecycle 和 source。started 表示新会话，reused 表示复用，不延长时限。校准通常需约 20 秒，等到 ready 再反馈。后续用 state，结束用 stop。不得把 test 的临时回放当作当前状态。仅在明确要求技术细节时展示底层命令。
+技能包内含本地服务和 WebSocket 依赖。先检查 Python 和 capabilities，缺少兼容 Python 时提示所需版本并建议升级，禁止自动安装 Python。不需要用户维护服务。问“现在能读吗”只查 state。无会话则询问数据来源、用途和时长，不主动采集。已明确授权限时模拟时用 ensure --virtual --confirm --seconds 120（替换为同意的秒数），检查 lifecycle 和 source。started 表示新会话，reused 表示复用，不延长时限。校准通常需约 20 秒，等到 ready 再反馈。后续用 state，结束用 stop。不得把 test 的临时回放当作当前状态。仅在明确要求技术细节时展示底层命令。
 
 ## 首次验收
 
@@ -108,4 +118,4 @@ Cleaned 的 quality 按 names 顺序汇总本批最差状态。valid 表示本�
 
 按[脑电应用输入规范](eeg-input.md)将应用需要的电极位置与当前会话绑定。确认后 /v1/eeg 附带 montage，原始列顺序仍由 names 给出。
 
-桌面游戏接入见[控制接口与验收要求](eeg-input.md#控制接口与验收要求)。GET /v1/capabilities 返回当前能力，GET /v1/control 读取实验性节律事件。
+商店游戏按[同包预览](omni-app.md)使用共享控制事件。以下 HTTP 说明只适用于独立实验工具。GET /v1/capabilities 返回当前能力，GET /v1/control 读取实验性节律事件。

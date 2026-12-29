@@ -1,6 +1,8 @@
 # 第 11 步 · 从开发者电脑交付到另一台设备
 
-接收方只拿应用包和自己的设备。桌面 Runtime 只监听 127.0.0.1。请在设备页核对自己刚启动的应用和用途，分别允许原始脑电或控制事件。授权最长 15 分钟，可随时撤销，停止采集或换设备后须重新授权。应用名称由客户端提供，不代表签名认证。真机采集由本人确认。停止采集会让所有应用停流。不得打包账户数据、只读令牌、密钥、设备地址或原始记录。
+桌面应用复用接收方已安装的受信 CPython（Apple 芯片 Mac 3.12，Windows x64 3.12 或 3.13）和共享 OmniRuntime。应用启动前会验证解释器和设备组件，不会自动下载、替换或升级 Python。低版本可升级到兼容的 3.12，版本更新或架构不匹配时请用适配现有环境的应用。签名或权限未通过时保留原有安装和系统保护。
+
+应用访问设备需要单独同意。退出游戏、换设备或授权到期时确认控制事件停止。应用名不证明发行者身份，未经真机验证的版本不得声称支持真实设备。不得打包账号、令牌、密钥、设备地址或原始记录。
 
 ## 先验证应用内操作
 
@@ -10,15 +12,13 @@ Apple 芯片 Mac 的打包脚本使用系统 WKWebView（最低 macOS 12），�
 
 ## Windows x64 与 Apple 芯片 Mac
 
-Windows 若只需本地测试包，使用标准 runtime_app.py 和 runtime_app.html 入口，运行 `python -IB app_package.py windows --portable --project 应用目录 --kit 离线依赖目录 --out 新文件.zip`，无需 NSIS。解压全部内容后运行 Start.cmd，用户无需预装 Python。安装版另按下方操作。
+先核对项目的 app-name.txt、app-id.txt 和目标平台。沿用应用 ID，修改显示名后重新打包。收到交付授权后，开发者从 Skill 的 scripts 目录运行下列命令。打包环境也需要可用的共享组件。自定义入口用 `--entry` 和 `--html`，额外资源请先扩展文件清单并核对许可。
 
-先核对项目中的 app-name.txt 与 app-id.txt。使用显示名作为安装包文件名和桌面图标名，改名后重新打包。打包命令默认读取项目名，传 --name 会更新项目显示名。手机项目保持原包名和签名，换包名会被系统视为新应用。
+- Windows 便携测试包使用标准 runtime_app.py 和 runtime_app.html。运行 `python -ISB app_package.py windows --portable --project 项目目录 --out 新文件.zip`。完整解压后运行 Start.cmd。启动脚本遵守 PowerShell 执行策略，若被拦截请停止并交由发行者处理签名。
+- Windows 安装包运行 `python -ISB app_package.py windows --project 项目目录 --makensis NSIS路径 --out 新文件.exe`。需 NSIS 3 Unicode。安装和卸载仅针对本应用。两个入口都要求已登记且位于受保护 Program Files 目录中的官方 x64 Python 3.12。
+- Apple 芯片 Mac 运行 `python3 -ISB app_package.py mac --project 项目目录 --out 新文件.zip`。需命令行开发工具。启动器核对已安装的 Python Software Foundation 发行者签名和系统信任状态。脚本的本地临时签名只供构建检查，公开分发前需正式签名、公证与许可复核。
 
-授权交付后，针对桌面模板运行本包 scripts/app_package.py。以下均在开发者端操作。项目默认为 runtime_app.py 与 runtime_app.html，文件名不同要指定 --entry 和 --html。插入自定义模块、本地资源或模型时先扩展显式文件清单并核对许可。默认只带基础应用和八导运行环境。模板未包含模型权重。
-
-- Windows 使用 Python 3 运行 `app_package.py windows --project 项目目录 --kit 离线依赖目录 --makensis makensis路径 --out 新文件.exe`。要求 NSIS 3 Unicode。依赖目录包含 python-3.12.10-embed-amd64.zip、numpy-2.5.5-cp312-cp312-win_amd64.whl、omnibci-0.3.6-cp311-abi3-win_amd64.whl。脚本核验各自 SHA-256，分别来自 Python 官方、PyPI 和 Omni-Intel/omnibci-python v0.3.6。缺依赖先说明并取得安装或下载授权。安装到当前用户，含桌面入口和卸载项。验证中文路径、无 Python 环境、蓝牙权限和 USB 端点。
-- Apple 芯片 Mac 用 `app_package.py mac --project 项目目录 --python 独立可迁移的Python3.12根目录 --site 已安装SDK和numpy的site-packages --out 新文件.zip`。需命令行开发工具和独立 Apple Silicon Python。此脚本只做本地临时签名。公开分发前需适当的签名、公证和许可复核，私有蓝牙地址查询组件不用于 App Store。系统拦截时不要指导关闭防护。
-- App ID 只用于区分项目，不能限制本机读取。重打包沿用项目的 app-id.txt。验证两个应用同时接收，以及停止后两者清空。
+旧命令可继续传入 `--kit`、`--python`、`--site`，打包时忽略这些目录。应用包不携带解释器、驱动或模型。首次使用前，若缺少共享设备组件，经本人确认后由 Skill 在已核验的同一解释器中自动准备，系统安装检查与本局设备授权各自独立。复测正常启动、拒绝授权、断线恢复及第二款应用复用。分别记录 Windows 实机、Mac 实机、虚拟信号与真实设备的结果。
 
 ## iOS 与 Android
 

@@ -16,11 +16,32 @@ ROOT=Path(__file__).resolve().parent
 PROJECT=Path.cwd() if (ROOT/".bundled").exists() else ROOT
 sys.path.insert(0,str(ROOT))
 cmd=sys.argv[1:2]
-if sys.argv[1:]==['agent','serve','--runtime']:
-    import omni_runtime
-    omni_runtime.mcp()
+if sys.argv[1:3]==['runtime','setup']:
+    import runtime_loader
+    runtime_loader.cli(sys.argv[3:])
     sys.exit(0)
+if sys.argv[1:3]==['runtime','view']:
+    import linked_view
+    linked_view.main(sys.argv[3:])
+    sys.exit(0)
+if sys.argv[1:3]==['runtime','view-advanced']:
+    import runtime_loader
+    runtime_loader.run_tool(['view',*sys.argv[3:]])
+    sys.exit(0)
+if cmd==['runtime'] and sys.argv[2:3] not in (['quality'],['devices'],['preview']):
+    import runtime_loader
+    runtime_loader.run_tool(sys.argv[2:])
+if cmd==['runtime']:
+    import shared_device
+    shared_device.main(sys.argv[2:])
+    sys.exit(0)
+if sys.argv[1:]==['agent','serve','--runtime']:
+    sys.exit('此版本不提供后台 Agent 读数，未启动设备。')
 if cmd==['platform']:
+    if sys.argv[2:3]==['preview']:
+        import preview_host
+        preview_host.main(sys.argv[3:])
+        sys.exit(0)
     if sys.argv[2:3]==['submit']:
         import pilot_cli
         pilot_cli.main(['publish',*sys.argv[3:]])
@@ -48,14 +69,6 @@ if cmd==['recording']:
 if cmd==['simulate']:
     import emotion_studio
     emotion_studio.main(sys.argv[2:])
-    sys.exit(0)
-if cmd==['runtime']:
-    if sys.argv[2:3] in (['live'],['view']) and not os.environ.get('OMNI_CLIENT_FILE'):
-        exe=PROJECT/'.eeg-env'/('Scripts/python.exe' if os.name=='nt' else 'bin/python')
-        if exe.is_file() and Path(sys.prefix).resolve() != exe.parent.parent.resolve():
-            os.execv(str(exe),[str(exe),'-IB','-X','utf8',str(ROOT/'brain'),*sys.argv[1:]])
-    import omni_runtime
-    omni_runtime.main(sys.argv[2:])
     sys.exit(0)
 if os.name=='nt' and sys.argv[1:3]==['work','open']:
     sys.exit('Windows 请用 brain work new、base、map、collect 等命令，工作实验室界面暂不可用。')

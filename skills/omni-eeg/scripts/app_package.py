@@ -1,20 +1,17 @@
 """Build local application artifacts from an explicit project file list."""
 from pathlib import Path
-import argparse, hashlib, json, os, plistlib, re, shutil, subprocess, tempfile, zipfile
+import argparse, ast, json, os, plistlib, re, shutil, subprocess, tempfile, zipfile
 
-WIN={
-'python-3.12.10-embed-amd64.zip':'4acbed6dd1c744b0376e3b1cf57ce906f9dc9e95e68824584c8099a63025a3c3',
-'numpy-2.5.5-cp312-cp312-win_amd64.whl':'919eb420662b0b4ba34889df503f3d5329775b0c1d5f7e5f5af4fba8315b1e30',
-'omnibci-0.3.6-cp311-abi3-win_amd64.whl':'4eecbf673046766f8b85a4bcfccee5c297ab1e00e2619e6e70a511a322739c56'}
-RUNTIME="""runtime_direct.py runtime_view.py runtime_control.py eeg_input.py runtime_signal.py runtime_links.py runtime_view.html runtime_panel.py
-runtime_live.html runtime_core.py runtime_transport.py runtime_sources.py emotion_studio.py emotion_archive.py emotion_plan.py runtime_policy.py
-runtime_decoder.py brain_reference.py signal_io.py omni_device.py layout_protocol.py runtime_apps.py neural_state.py neural_memory.py starter.py
-vendor/websockets-15.0.1-py3-none-any.whl vendor/websockets-LICENSE.txt""".split()
 ROOT=Path(__file__).parent.resolve()
 
 
 def app_files(a,dest):
+    from preview_host import ASSETS
     dest.mkdir(parents=True)
+    if a.entry.lower() in ASSETS or a.html.lower() in ASSETS:
+        raise ValueError('文件名与共享适配器冲突')
+    if a.entry.lower() in {'python_host.py','runtime_client.py','runtime_home.py','eeg_input.py','runtime_loader.py','runtime_fetch.py','runtime_probe.py','runtime_link.py','runtime_link.pyc'}:
+        raise ValueError('入口文件与受信适配器同名，请使用其他名称')
     for name in [a.entry,a.html]:
         source=a.project/name
         if not source.is_file() or source.is_symlink() or source.parent.resolve()!=a.project.resolve():
@@ -33,7 +30,7 @@ def app_files(a,dest):
     if spec.exists() or spec.is_symlink() or 'eeg_input' in (a.project/a.entry).read_text(encoding='utf8'):
         eeg_input.load(spec)
         shutil.copyfile(spec,dest/spec.name)
-    for name in ['runtime_client.py','runtime_home.py','eeg_input.py']:
+    for name in ['runtime_client.py','runtime_home.py','eeg_input.py','shared_device.py','linked_view.py']:
         shutil.copyfile(ROOT/name,dest/name)
     if (a.project/'control.json').exists() or 'runtime_control import' in (a.project/a.entry).read_text(encoding='utf8'):
         from runtime_control import declaration
@@ -44,32 +41,73 @@ def app_files(a,dest):
         if not controls or any(declaration(v['kind'])!=v for v in controls.values()):
             raise ValueError('控制声明无效')
         shutil.copyfile(path,dest/'control.json')
+        from preview_host import ENTRY
+        if ((a.entry,a.html)!=('runtime_app.py','runtime_app.html')
+                or (dest/a.entry).read_text(encoding='utf-8')!=ENTRY):
+            raise ValueError('控制工程必须使用共享 API 的标准入口')
+        for asset in ASSETS:shutil.copyfile(ROOT/asset,dest/asset)
     (dest/'app-id.txt').write_text(a.app_id,encoding='ascii')
     (dest/'app-name.txt').write_text(a.name,encoding='utf8')
-    extra=['omni-ble-address','vendor/corebluetooth-address-LICENSE.txt'] if a.target=='mac' else []
-    for name in RUNTIME+extra:
-        target=dest/'runtime'/name
-        target.parent.mkdir(exist_ok=True,parents=True)
-        shutil.copy2(ROOT/name,target)
+    for name in ('runtime_loader.py','runtime-lock.json','runtime_fetch.py','runtime_probe.py','runtime_link.pyc','runtime_link313.pyc','python_host.py'):
+        shutil.copyfile(ROOT/name,dest/name)
+    # Isolate verification from project modules and never provision during launch.
+    (dest.parent/'Start.py').write_text("""import sys
+if (sys.implementation.name!='cpython' or sys.version_info[:2] not in ([(3,12),(3,13)] if sys.platform=="win32" else [(3,12)]) or
+    not sys.flags.isolated or not sys.flags.no_site or not sys.dont_write_bytecode or not sys.pycache_prefix):
+    raise SystemExit(21)
+from pathlib import Path
+import runpy
+app=Path(__file__).resolve().parent/'app'
+sys.path.append(str(app))
+try:
+    import runtime_loader
+    shared,_=runtime_loader.ensure(install=False)
+    if sys.version_info[:2]!=runtime_loader.expected_abi(shared):raise SystemExit(21)
+except (OSError,ValueError,RuntimeError,ImportError) as exc:
+    print(str(exc),file=sys.stderr)
+    raise SystemExit(24)
+sys.path.insert(0,str(app))
+sys.path.append(str(shared))
+runpy.run_path(str(app/"""+repr(a.entry)+"""),run_name='__main__')
+""",encoding='utf8')
 
 
 def windows(a,tmp):
     root=tmp/'payload'
     app_files(a,root/'app')
-    exe=root/'engine'
-    for name,digest in WIN.items():
-        f=next((p for p in [a.kit/name,a.kit/'win-wheels'/name,a.kit/'win-runtime'/name] if p.exists()),None)
-        if f is None or hashlib.sha256(f.read_bytes()).hexdigest()!=digest:
-            raise ValueError('缺少或校验失败 '+name)
-        with zipfile.ZipFile(f) as z:
-            for item in z.namelist():
-                if '/tests/' not in item and 'Scripts/' not in item:
-                    z.extract(item,exe)
-    (exe/'python312._pth').write_text('python312.zip\n.\n',encoding='ascii')
+    # Generate an ordinary script file subject to Windows execution policy.
+    # Keep the discovery implementation identical to the verified Skill host.
+    module=ast.parse((ROOT/'python_host.py').read_text(encoding='utf8'))
+    probe=next(ast.literal_eval(x.value) for x in module.body if isinstance(x,ast.Assign)
+               and any(isinstance(t,ast.Name) and t.id=='_PROBE' for t in x.targets))
+    body,marker,_=probe.partition('[Console]::WriteLine((Find-OmniPython))')
+    if not marker or 'function Find-OmniPython' not in body:
+        raise ValueError('缺少受信的 Windows Python 检查')
+    (root/'Launch.ps1').write_text(body+r"""
+$exe=Find-OmniPython
+$cache=New-Item -ItemType Directory -Path ([IO.Path]::Combine([IO.Path]::GetTempPath(),[guid]::NewGuid().ToString()))
+try {
+    & $exe -ISB -X utf8 -X ('pycache_prefix='+$cache.FullName) (Join-Path $PSScriptRoot 'Start.py')
+    exit $LASTEXITCODE
+} finally {[IO.Directory]::Delete($cache.FullName)}
+""",encoding='utf-8-sig')
+    (root/'Start.cmd').write_bytes(('@echo off\r\nsetlocal\r\ncd /d "%~dp0" || exit /b 1\r\n'
+        '"%SystemRoot%\\System32\\WindowsPowerShell\\v1.0\\powershell.exe" -NoProfile -NonInteractive -File "%~dp0Launch.ps1"\r\n'
+        'set "result=%errorlevel%"\r\nif "%result%"=="0" exit /b 0\r\n'
+        'if "%result%"=="20" echo Registered Python not found. This build needs Windows x64 Python 3.12 or 3.13.\r\n'
+        'if "%result%"=="21" echo Incompatible Python version or architecture. Requires Windows x64 Python 3.12 or 3.13.\r\n'
+        'if "%result%"=="22" echo Upgrade your existing Python to Windows x64 Python 3.12 or 3.13.\r\n'
+        'if "%result%"=="23" echo Check Python permissions and the official system installation signature.\r\n'
+        'if "%result%"=="24" echo Verify the shared OmniRuntime installation before opening this app.\r\n'
+        'if "%result%"=="25" echo Python registration or directory is incomplete.\r\n'
+        'if "%result%"=="26" echo Unsupported file layout or permissions.\r\n'
+        'if "%result%"=="27" echo Cannot verify the Python publisher.\r\n'
+        'if "%result%"=="28" echo Installed component has a different manifest.\r\n'
+        'if "%result%"=="29" echo Python standard library check failed.\r\n'
+        'pause\r\nexit /b %result%\r\n').encode('ascii'))
     if a.portable:
         if a.entry!='runtime_app.py':
             raise ValueError('便携版使用标准入口 runtime_app.py')
-        (root/'Start.cmd').write_text('@echo off\ncd /d "%~dp0"\n"engine\\python.exe" -IB -X utf8 "app\\runtime_app.py"\n',encoding='ascii')
         with zipfile.ZipFile(a.out,'x',zipfile.ZIP_DEFLATED) as z:
             for item in root.rglob('*'):
                 if item.is_file():z.write(item,item.relative_to(root).as_posix())
@@ -83,7 +121,7 @@ OutFile "OmniAppLocal.exe"
 RequestExecutionLevel user
 InstallDir "$LOCALAPPDATA\OmniApps\@ID@"
 SetCompressor /SOLID lzma
-!define MUI_WELCOMEPAGE_TEXT "将为当前用户安装 @NAME@、Omni Runtime 和八导设备驱动接口。无需单独安装开发工具。$\r$\n$\r$\n启动后点击设置，核对设备后点击「连接并采集」。请在设备页核对应用并允许本次读取。"
+!define MUI_WELCOMEPAGE_TEXT "仅为当前用户安装 @NAME@。需要已有的受信 Python 3.12 或 3.13 和共享设备组件。$\r$\n$\r$\n启动后点击设置，核对设备后点击「连接并采集」。请在设备页核对应用并允许本次读取。"
 !define MUI_FINISHPAGE_RUN
 !define MUI_FINISHPAGE_RUN_FUNCTION LaunchApp
 !insertmacro MUI_PAGE_WELCOME
@@ -105,8 +143,8 @@ Section
  SetOutPath "$INSTDIR"
  File /r "payload\*"
  WriteUninstaller "$INSTDIR\Uninstall.exe"
- CreateShortcut "$DESKTOP\@NAME@.lnk" "$INSTDIR\engine\pythonw.exe" '-IB -X utf8 "$INSTDIR\app\@ENTRY@"'
- CreateShortcut "$SMPROGRAMS\@NAME@.lnk" "$INSTDIR\engine\pythonw.exe" '-IB -X utf8 "$INSTDIR\app\@ENTRY@"'
+ CreateShortcut "$DESKTOP\@NAME@.lnk" "$INSTDIR\Start.cmd"
+ CreateShortcut "$SMPROGRAMS\@NAME@.lnk" "$INSTDIR\Start.cmd"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Omni-@ID@" "DisplayName" "@NAME@"
  WriteRegStr HKCU "Software\Microsoft\Windows\CurrentVersion\Uninstall\Omni-@ID@" "UninstallString" '"$INSTDIR\Uninstall.exe"'
 SectionEnd
@@ -133,14 +171,6 @@ def mac(a,tmp):
     c=app/'Contents'
     res=c/'Resources'
     app_files(a,res/'app')
-    py=res/'engine'
-    (py/'bin').mkdir(parents=True)
-    shutil.copy2(a.python/'bin/python3.12',py/'bin/python3.12')
-    lib=py/'lib/python3.12'
-    shutil.copytree(a.python/'lib/python3.12',lib,ignore=shutil.ignore_patterns('site-packages','__pycache__','test','tests','idlelib','tkinter','ensurepip','_tkinter*','.DS_Store'))
-    for key in ['numpy','omnibci']:
-        for path in [a.site/key,*a.site.glob(key+'-*.dist-info')]:
-            shutil.copytree(path,lib/'site-packages'/path.name,ignore=shutil.ignore_patterns('__pycache__','tests','RECORD','direct_url.json','.DS_Store'))
     (c/'MacOS').mkdir()
     (c/'Info.plist').write_bytes(plistlib.dumps(dict(CFBundleName=a.name,CFBundleDisplayName=a.name,
         CFBundleIdentifier=a.app_id,OmniEntry=a.entry,LSMinimumSystemVersion='12.0',
@@ -171,8 +201,8 @@ def main():
     a=p.parse_args()
     if not re.fullmatch(r'[\w-]+\.py',a.entry) or not re.fullmatch(r'[\w-]+\.html',a.html):
         p.error('请检查应用名称与入口文件名')
-    if a.out.exists() or (a.target=='windows' and not a.kit) or (a.target=='mac' and not (a.python and a.site)):
-        p.error('请使用新输出文件，Windows 需要 --kit，Mac 需要 --python 和 --site')
+    # Accept legacy flags without reading or bundling any interpreter or packages.
+    if a.out.exists():p.error('请使用新输出文件')
     import sys
     sys.path.insert(0,str(ROOT))
     from app_profile import profile

@@ -6,7 +6,7 @@ import environment as env
 NEEDS={'demo':(), 'replay':(), 'mock-cloud':(), 'omni':('python','sdk'),
        'board':('python','brainflow'), 'viewer':('gui',),
        'stream':('python','brainflow','gui')}
-EXPLAIN={'python':'在项目 .eeg-env 建立独立 Python 环境',
+EXPLAIN={'python':'复用已有 CPython，准备硬件调试所需的项目依赖（.eeg-env）',
          'sdk':'OmniBCI SDK 及所需原生驱动',
          'brainflow':'BrainFlow 和配套依赖，用于板卡采集或实时转发',
          'gui':'OpenBCI GUI，用于查看脑电信号，安装在项目 tools 目录'}
@@ -40,9 +40,7 @@ def plan(a):
         else:
             try:interpreter=str(env.python_path(a.python,offline=True))
             except ValueError:
-                if not a.wheelhouse and not a.python and shutil.which('uv'):
-                    sources['python']='通过 uv 下载 Python 3.12 到用户环境，再创建项目环境'
-                else:blocked.append('缺少可用的 CPython 3.11+，无法创建硬件环境')
+                blocked.append('需要已有 CPython 3.11+，请升级后重新检查。')
     if 'gui' in missing and sys.platform!='darwin':blocked.append('当前只支持在 macOS 自动部署 GUI')
     if 'gui' in missing and a.wheelhouse and not a.gui_app:blocked.append('离线 GUI 需要本地应用包')
     if 'sdk' in missing and a.wheel and not a.wheel.is_file():blocked.append('SDK 安装包路径不存在')

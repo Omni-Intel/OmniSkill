@@ -1,22 +1,26 @@
 ## Windows 首次准备，先于任何 brain 命令
 
-仅讨论创意时不执行。实际需要运行时，助手用 PowerShell 对本技能绝对路径执行 `& "$scripts\python-windows.cmd" check`，其中 $scripts 为安装目录中的 scripts 绝对路径。读取 $LASTEXITCODE。3.9 是最低要求，3.10、3.11、3.12 等较新版同样可用。无需用户操作命令。
+仅讨论创意时不执行。实际需要运行时，助手用 PowerShell 对本技能绝对路径执行 `& "$scripts\python-windows.cmd" check`，其中 $scripts 为安装目录中的 scripts 绝对路径。读取 $LASTEXITCODE。基础脚本支持 3.9 及以上，设备组件另按下方系统要求核验。无需用户操作命令。
 
 - 0 表示找到可用解释器。取输出的绝对路径为 $python，以 `& $python -IB -X utf8 "$scripts\brain" env plan --need demo` 验证模拟环境。所有后续操作都用这个路径，包括新对话再次检查后，不依赖 PATH。不要重复安装。
-- 3 表示尚未找到可用 Python。第一选择是协助安装。建议问「电脑还缺一个运行模拟脑电的小工具 Python。我可以从 Python 官网下载，安装到你个人文件夹里的 OmniSkill 目录，不改系统设置。装好就继续做刚才的应用。现在帮你安装吗？」同目录有官方离线包时改说本地校验安装、不联网。给出“帮我安装并继续”和“暂不安装”。同意用模拟设备不等于同意安装软件。
-- 用户明确同意此计划后才执行 `& "$scripts\python-windows.cmd" install-confirmed`，再运行 check 和上述 plan。Windows x64 使用官方嵌入版，校验 SHA-256 后放在 %LOCALAPPDATA%\OmniSkill\python-3.13.17-x64，不修改 PATH。成功后继续此前的创意、设备和已授权步骤，不重复提问。嵌入版用于模拟和回放，SDK、基模等需要完整 Python 或其他依赖时另做计划，另行确认。
-- 2 或其他异常先说明具体错误并协助修复。网络失败可使用 python.org 对应版本的 python-3.13.17-embed-amd64.zip 放在脚本旁，校验失败停止。非 x64 或脚本被策略阻止时，按系统架构引导使用 Python 官网安装器，不绕过策略。拒绝时不安装。仅在用户主动选择、明确拒绝安装或确实无法安装后，可提供纯浏览器交互预览，说明不能据此验证 Runtime、外部读取或真机采集。
-- macOS 缺 Python 时同样先提供官方安装引导并等同意。其余可选依赖按下方能力计划处理。
+- 3 表示当前命令没有兼容的系统解释器。提示升级已有 Python 后重新检查。其他错误按版本、架构、来源或系统权限给出原因，不改动用户的环境。
+- Mac 与 Windows 均只复用现有 Python。禁止为了补环境而下载 Python、启动安装器、修改 PATH 或在应用包里复制解释器。共享组件复用 Apple 芯片 Mac 的官方 CPython 3.12，或 Windows x64 的官方 CPython 3.12、3.13。版本较新时提示等待匹配的组件，不建议降级。
 
 ### 第 03 步 · 选择设备并开始采集
 
-助手在用户电脑上从安装目录运行，macOS 用 `python3 -IB -X utf8 "<技能目录>/scripts/brain" runtime view --link`，Windows 完成上方检查后用 `& $python -IB -X utf8 "$scripts\brain" runtime view --link`。命令会验证并返回本机地址，不弹浏览器。把 link 作为 Markdown 链接发给用户。页面选择无需 SDK，不自动扫描、连接或采集。提示用户在页面选设备并开始采集，看到波形后回复。服务已退出就重新获取链接，不能复用过期端口。
+助手在用户电脑上从安装目录运行，macOS 用 `python3 -IB -X utf8 "<技能目录>/scripts/brain" runtime view --link`，Windows 完成上方检查后用 `& $python -IB -X utf8 "$scripts\brain" runtime view --link`。保持同一项目工作目录，命令通过已校验的连接器加入同一服务，只启动本项目短期设备页，不弹浏览器、不发起真实扫描、不代替任何授权。只把返回的 link 作为可点击 Markdown 链接发给本人。链接含临时票据，不转发、不写进日志、报告、作品或截图。过期或刷新丢失票据时，重新执行 `brain runtime view --link` 获取可用地址。默认页面只在本机开放十分钟，不自动延长。
 
-先用 `brain runtime view --status` 核对。同一地址间隔约一秒查两次，active 为 sdk 或 brainflow 表示真机，virtual 是模拟，replay 是记录。以实际流为准，selected 和 active 不一致时先核对是否要切换，不停旧流。progress 的 epoch 相同、cursor 递增且 stale 为 false 才能说明有新数据，channels 和 hz 是实际通道数和采样率。没有 progress 的旧版可核对同页波形和计数。不要把原始样本贴入聊天。
+先检查真实设备权限。仅在用户主动选择虚拟设备后，由本人在页面选择随机模拟 A/B 或 MUSMET 公开回放并主动开始。模拟来源有合成点位，MUSMET 仅核对回放质量，未证实 O1/O2。真正的头环需本人在受信的 Wave 前台选择、确认位置和授权，Skill 此页不能读取真实信号，也不承接 Wave 的授权。不要将 Wave 的活跃状态当作本页已连接。无可信硬件入口时明确停点，不代选模拟。
 
-已在采集时严禁因项目缺 .eeg-env 或 SDK 要求安装、重启或重连。有流但饱和走质量排查，断流检查当前来源与连接。仅选择尚未启动时先引导在原页开始。仅当实际启动或扫描报缺少依赖时，才为运行 Runtime 的解释器准备相应依赖。
+用户确认后，在相同目录执行 `brain runtime view --status`，不启动新服务。selected 是设备代号，active 为 virtual 或 replay 才说明该来源当前连接。间隔约一秒再查一次，要求 instance、selected 和 active 未变、connected 为真。看 hz、sites、channels 中的 name / site / quality / valid、overall 与 ready。通道异常、质量未知或模拟未就绪时先等待，再提示用户停止和重选。不要把两次状态读回当作连续新样本证明，当前入口不提供原始数据、参考、样本序号或波形。需要这些证据时暂停对应判断。
 
-### 第 03 步 · 连接故障排查
+结束或用户要求停止时，点「停止本页连接」或由助手执行 `brain runtime view --stop`，再查 --status 确认 connected 为假。只释放该页面的连接，不关 Wave。关网页不会马上停止。不得手动杀共享进程、抢占设备或代为重新安装。
+
+### 独立高级设备页 · 仅按用户明确要求
+
+旧版独立页保留在 `brain runtime view-advanced`。下文设备扫描、独立采集和原始波形流程仅适用于另行确认的高级路径。先核对兼容性和当前服务，已有连接时不要抢占。其他手册如仍写 `runtime view` 并提及原始波形、扫描或独立入口，均按此区分，不作为第 03 步默认动作。
+
+### 独立设备连接故障排查
 
 第三方硬件先核对 [BrainFlow 型号与连接要求](https://brainflow.readthedocs.io/en/stable/SupportedBoards.html)。桌面 Runtime 支持试接 Cyton、Cyton + Daisy 和 Ganglion 旧款串口接收器。仅 Cyton 跑过串口协议模拟，三者均待实物验证。原生 BLE、Muse、手机及独立安装包暂不在本次覆盖范围。
 

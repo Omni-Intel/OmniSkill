@@ -1,21 +1,62 @@
-<!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>脑电应用</title><style>
-body{background:#eef4f7;color:#15334b;font:16px/1.6 system-ui;margin:0}main{margin:8vh auto;max-width:680px;padding:22px}header{display:flex;align-items:center;justify-content:space-between;gap:15px}section{background:white;padding:30px;border-radius:18px;margin-top:20px}button{border:none;background:#146254;color:white;border-radius:10px;padding:12px 22px;font:inherit;cursor:pointer}b{display:block;font-size:36px}small{color:#5d7386}
-</style><main><header><h2 id="name">脑电应用</h2><button id="settings">⚙ 设置</button></header>
-<section><small id="source">Omni Runtime</small><b id="value">—</b><p id="note"></p></section><p id="error"></p></main>
-<script>
-const $=id=>document.getElementById(id),headers={'X-Night':'__APP_KEY__'}
-$('settings').onclick=async()=>{
- try{$('settings').disabled=true;const r=await fetch('/settings',{method:'POST',headers});$('error').textContent=(await r.json()).error||''}
- finally{$('settings').disabled=false}
+<!doctype html><html lang="zh-CN"><meta charset=utf-8>
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>@APP</title>
+<style nonce="@N">
+*{box-sizing:border-box}body{font:16px/1.6 system-ui;color:#191919;margin:0 auto;padding:clamp(20px,6vw,64px);max-width:760px}b{color:#ba4600}h1{margin:8px 0 24px}h2{font-size:18px;margin-bottom:6px}p,small{color:#555}hr{border:0;border-top:1px solid #ddd;margin:24px 0}
+button,select{font:inherit;padding:11px 16px;margin:6px 4px 6px 0;border:1px solid #ccc;border-radius:12px;background:white;color:#111;max-width:100%}
+button{cursor:pointer}button:first-of-type{background:#141414;color:white}button:disabled{opacity:.5}
+#channels{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}#channels span{background:#f5f5f4;padding:10px;border-radius:10px}
+</style>
+<main><b>Omni　/　信号质量</b><h1>@APP</h1>
+<h2>真实设备</h2><p>请在受信任的 Wave 桌面客户端中选择并授权。本页不读取真人脑电。</p><button id="scan">检查真实设备权限</button><p id="physical" role="status"></p>
+<hr><h2>虚拟设备</h2><label>信号来源
+<select id="source"><option value="" disabled selected>请选择设备</option><option value="virtual">随机模拟 A</option><option value="virtual2">随机模拟 B</option><option value="musmet">MUSMET 公开回放</option></select></label>
+<p id="hint">模拟信号仅用于验证流程。</p>
+<button id="start" disabled>开始模拟</button><button id="stop" disabled>停止本页连接</button>
+<hr><h2 id="quality" role="status">正在核对连接…</h2><p id="detail"></p><div id="channels"></div>
+<p id="expiry"></p><small>只显示本次信号质量。停止本页不会中断 Wave。关闭页面后结束本次连接。</small></main>
+<script nonce="@N">
+const $=id=>document.getElementById(id),pick=$('source'),start=$('start'),stop=$('stop');
+const ticket=location.hash.slice(1);history.replaceState(null,'',location.pathname);
+let busy=false,current='',valid=!!ticket;
+function update(){
+ const replay=pick.value==='musmet';
+ $('hint').textContent=replay?'公开记录未确认后脑左右点位，仅可查看质量。':'模拟信号仅用于验证流程。';
+ start.textContent=!pick.value?'选择来源后开始':current===pick.value?'已连接':(current?'切换至':'开始')+(replay?'回放':'模拟');
+ start.disabled=!valid||busy||!pick.value||current===pick.value;pick.disabled=!valid||busy;
+ $('scan').disabled=!valid||busy||!!current;
+ stop.disabled=!valid||busy||!current;
 }
-async function refresh(){
+pick.onchange=update;
+async function request(op){
+ if(busy||!valid)return;
+ busy=true;update();
+ if(op==='scan')$('physical').textContent='正在检查…';
+ else if(op!=='status')$('quality').textContent=op==='stop'?'正在停止…':'正在连接并检查信号…';
  try{
- const s=await (await fetch('/state',{headers,signal:AbortSignal.timeout(2000)})).json()
- document.title=$('name').textContent=s.name
- $('source').textContent=s.source||'Omni Runtime';$('value').textContent=s.value||'—';$('note').textContent=s.note
- }catch{$('value').textContent='—';$('note').textContent='应用已断开，请重新打开。'}
- setTimeout(refresh,400)
+  const r=await fetch('/session',{method:'POST',headers:{'X-Omni-View':ticket,'Content-Type':'text/plain'},body:op,redirect:'error',credentials:'omit',cache:'no-store'});
+  if(!r.ok)throw Error();
+  const s=await r.json();
+  const changed=current!==(s.selected||'');
+  current=s.selected||'';
+  if(op==='scan')$('physical').textContent='真实设备需要受信的 Wave 前台授权。请在 Wave 中连接，或在这里重新检查。';
+  if(changed)pick.value=current;
+  $('quality').textContent=current?(s.connected?s.label+' · '+s.overall:'信号已中断，请停止后重新连接'):'未连接';
+  $('detail').textContent=current&&s.connected?s.hz+' Hz · '+(s.ready?'信号质量与输入声明相符':s.reason):'';
+  $('channels').replaceChildren(...s.channels.map(c=>{const el=document.createElement('span');el.textContent=(c.site||c.name)+' · '+c.quality;return el}));
+  $('expiry').textContent='本机共享服务已核验 · 本页约 '+Math.ceil(s.remaining/60)+' 分钟后自动结束';
+ }catch(e){
+  valid=false;$('quality').textContent='连接已结束或链接无效，请重新打开应用。';
+  $('detail').textContent='';$('channels').replaceChildren();$('expiry').textContent='';
+ }finally{busy=false;update()}
 }
-refresh()
+$('scan').onclick=()=>request('scan');start.onclick=()=>request(pick.value);stop.onclick=()=>request('stop');
+if(valid){
+ addEventListener('pagehide',()=>fetch('/session',{method:'POST',body:'quit',keepalive:true,redirect:'error',credentials:'omit',headers:{'X-Omni-View':ticket,'Content-Type':'text/plain'}}).catch(()=>{}));
+ request('status');setInterval(()=>{if(!document.hidden)request('status')},1500);
+}else{
+ $('quality').textContent='请从本机应用打开「选择设备」';
+ $('detail').textContent='此窗口没有连接凭据。请在原对话点击完整链接，或让助手重新打开设备页。';
+ update();
+}
 </script></html>

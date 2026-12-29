@@ -47,8 +47,7 @@ def launch(a):
     subprocess.run(['open',str(app.resolve())],check=True)
 
 def api():
-    from brainflow.board_shim import BoardShim,BoardIds,BrainFlowInputParams
-    return BoardShim,BoardIds,BrainFlowInputParams
+    raise ValueError('请在共享设备页选择硬件并授权，工具不可直接连接。')
 
 def doctor(a):
     print('OpenBCI GUI',find_app(a.app) or '未找到 · '+DOWNLOAD)

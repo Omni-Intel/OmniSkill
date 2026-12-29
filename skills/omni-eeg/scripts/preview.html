@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="zh-CN"><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>作品预览 · Omni</title>
+<style nonce="@N">
+*{box-sizing:border-box}
+body{font:16px/1.6 system-ui,sans-serif;background:#f4f5f1;color:#172423;margin:0}
+main{margin:auto;padding:clamp(18px,4vw,48px) 16px;max-width:820px;overflow-wrap:anywhere}
+header,.bar{display:flex;gap:12px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+header{font-size:14px;color:#43615c}header strong{font-size:19px;letter-spacing:.02em;color:#07634d}
+h1,h2,p{margin:0}h1{font-size:clamp(28px,5vw,40px);margin:18px 0 4px}h2{font-size:19px}
+p{color:#445953;margin:8px 0}section{margin:16px 0;background:white;border-radius:20px;padding:clamp(18px,4vw,28px);border:1px solid #dde3de}
+summary{cursor:pointer;font-weight:600;padding:10px 0}details{border-top:1px solid #dde3de;margin-top:18px;padding-top:8px}
+button,select{font:inherit;padding:10px 18px;border-radius:12px;background:white;border:1px solid #aabbb5;color:#172423;cursor:pointer;max-width:100%;margin:4px 0}
+.primary{background:#075b47;border-color:#075b47;color:white}button:disabled{opacity:.48;cursor:default}
+button:enabled:hover{box-shadow:0 2px 10px #073e3026}
+input{width:20px;height:20px;flex:none;margin:.25em 0;accent-color:#075b47}
+label{display:flex;align-items:flex-start;gap:10px;margin:18px 0}
+#sites{display:flex;flex-wrap:wrap;gap:6px}#sites span{background:#eff6f2;border-radius:9px;font-size:14px;padding:6px 10px}
+#notice:not(:empty){padding:12px 16px;background:#ffefcf;color:#624214;border-radius:14px}
+#round{color:white;background:#0e3033}#round p{color:#ddf8f2;margin-bottom:0}
+canvas,iframe{width:100%;margin:14px 0 0;border:none;border-radius:12px;background:#0b2331;vertical-align:middle}
+canvas{max-height:57vh;object-fit:contain}iframe{height:min(50vh,380px)}
+small{color:#526760}
+</style>
+<main>
+<header><strong>Omni · 作品预览</strong><span id="author"></span></header>
+<h1 id="name">正在核验作品…</h1>
+<p id="guide"></p>
+<p id="notice" role="status"></p>
+<section id="devices" hidden>
+<h2>连接真实设备</h2>
+<p>在 Wave 桌面端选择设备并授权，检查后脑左右两点 O1、O2，采样率至少 250 Hz。</p>
+<button class="primary" id="scan">检查真实设备权限</button>
+<p id="physical" role="status"></p>
+<details id="alternatives"><summary>暂时没有硬件？选择虚拟设备</summary>
+<p>随机模拟只能检查操作流程。公开回放未核实后脑点位，只能查看信号质量。</p>
+<select aria-label="虚拟设备" id="source">
+<option value="" disabled selected>请选择设备</option>
+<option value="virtual">随机模拟 A</option><option value="virtual2">随机模拟 B</option>
+<option value="musmet">MUSMET 公开回放</option>
+</select>
+<button id="connect" disabled>连接所选设备</button>
+</details>
+</section>
+<section id="quality" hidden>
+<div class="bar"><h2 id="signal"></h2><button id="disconnect">断开连接</button></div>
+<p id="detail" role="status"></p>
+<div id="sites"></div>
+<label><input type="checkbox" autocomplete="off" id="consent"><span id="permission"></span></label>
+<button class="primary" id="start" disabled>开始游戏</button>
+</section>
+<section id="round" hidden>
+<div class="bar"><strong id="score">准备中</strong><div>
+<button id="pause">暂停</button> <button id="exit">退出本局</button>
+</div></div>
+<canvas width="1020" height="600" hidden></canvas>
+<iframe sandbox="allow-scripts" referrerpolicy="no-referrer" title="本机控制工程" hidden></iframe>
+<p id="progress" role="status"></p>
+</section>
+<small>只在这台电脑上运行，原始脑电不离开本机。退出本局即撤销授权，不会断开其他应用。预览链接仅可打开一次，30 分钟内有效。</small>
+</main>
+<script nonce="@N">
+'use strict';
+@scene
+@session
+// Only numeric declarations are accepted for an .omniapp. An editable local
+// control project uses a sandboxed document and never gets a service handle.
+const $=id=>document.getElementById(id),canvas=document.querySelector('canvas')
+const frame=document.querySelector('iframe'),nonce=document.currentScript.nonce
+const ptr=$('source'),consent=$('consent')
+let ticket=location.hash.slice(1)
+history.replaceState(null,'',location.pathname)
+let info,device,runner,busy=false,paused=false,active=true,generation=0,timer=0
+const errors={
+ REVOKED:'本局已撤权，请重新选择设备并授权',EXPIRED:'本局授权已到期，请重新连接并授权',
+ PREVIEW_TIMEOUT:'预览超过 1.8 秒未收到新的控制请求，请重新选择设备并授权',
+ DEVICE_TIMEOUT:'设备连接等待超时，请重新选择设备',
+ STALE:'控制信号已失效，请检查来源后重新连接',
+ EVENT_STALE:'控制事件到达时已过期，请重新连接后再试',
+ CONTROL_INVALID:'控制信号格式或点位校验失败，请核对设备和组件版本',
+ BINDING_CHANGED:'设备或订阅已变化，请重新选择设备并授权',
+ SEQUENCE_INVALID:'控制事件顺序异常，请重新连接',
+ VALUE_REJECTED:'本局未收到可信控制值，请检查信号质量后重新连接',
+ VALIDATION_FAILED:'预览状态校验失败，请重新选择设备',
+ SERVICE_ERROR:'无法读取本机设备服务的响应，请回到原对话检查组件',
+ DISCONNECTED:'设备连接中断，请重新连接',QUALITY_INSUFFICIENT:'信号不足，请检查信号质量后重新连接',
+ MAPPING_REQUIRED:'请在 Wave 中核实点位',DEVICE_BUSY:'设备忙，请稍后重试',
+ NOT_AUTHORIZED:'本局未授权',IDENTITY_MISMATCH:'身份已变化，请重新确认作品',
+ INCOMPATIBLE:'接口版本不兼容，请更新组件',
+ NO_NEW_EVENT:'未收到新的控制事件，请重新连接',CALIBRATING:'校准尚未完成，请重新连接后等待就绪',
+ INTERNAL:'设备服务出错，请回到原对话检查组件',UNSUPPORTED:'设备暂不支持此操作，请重新选择',
+ INVALID_REQUEST:'设备请求无效，请回到原对话重新打开预览'
+}
+async function ask(op){
+ let data
+ try{
+  const reply=await fetch('/play',{method:'POST',body:op,redirect:'error',credentials:'omit',
+   keepalive:op==='quit',cache:'no-store',headers:{'X-Omni-View':ticket,'Content-Type':'text/plain'}})
+  if(!reply.ok)throw Error()
+  data=await reply.json()
+ }catch{
+  throw Object.assign(Error(),{reason:'本机预览通信中断，请回到原对话检查连接'})
+ }
+ if(data.error)throw Object.assign(Error(),{code:data.error,reason:errors[data.error]||errors.SERVICE_ERROR})
+ return data
+}
+function text(id,value){$(id).textContent=value}
+function controls(){
+ $('devices').hidden=!info||!!device||!active
+ $('quality').hidden=!device||!!runner
+ $('round').hidden=!runner
+ ptr.disabled=$('scan').disabled=!active||busy
+ $('connect').disabled=!active||busy||!ptr.value
+ consent.disabled=!active||!device?.ready
+ $('start').disabled=!active||busy||!device?.ready||!consent.checked
+ $('disconnect').disabled=!active||busy
+}
+function wait(op,delay){clearTimeout(timer);timer=setTimeout(()=>send(op),delay)}
+function signal(s){
+ if(!s.selected||!s.connected||device&&s.selected!==device.selected)throw Error()
+ device=s
+ if(!s.ready)consent.checked=false
+ text('signal',s.label+' · '+s.hz+' Hz')
+ text('detail',s.ready?'信号'+s.overall+'，后脑点位已就绪。':s.reason)
+ $('sites').replaceChildren(...s.channels.map(c=>{
+  const el=document.createElement('span')
+  el.textContent=(c.site||c.name)+' · '+c.quality
+  return el
+ }))
+ text('permission','仅允许《'+info.name+'》本局读取'+s.label+'的控制事件，最长 15 分钟。')
+ wait('status',2000)
+}
+function RelaxGame(plan){
+ let count=0,elapsed=0
+ const colors={aurora:['#062d36','#81f1cd'],sunset:['#3c1737','#ffc182'],ocean:['#0b2450','#87cfff']}
+ function step(g,dt,value,edges){
+  elapsed+=dt
+  if(dt)return {points:count*100}
+  const trigger=!!edges[0]
+  if(trigger)count++
+  if(!plan){
+   const slot=Math.floor(elapsed/2)%4
+   const event={schema:'omni.control.v1',value,state:trigger?'trigger':value<.58?'release':'idle',
+    armed:value<.58,direction:trigger&&info.kind==='scan4'?slot:null,slot,total:count}
+   frame.contentWindow.postMessage({type:'omni.local.control',event},'*')
+   return {points:count}
+  }
+  const [bg,ink]=colors[plan.style]
+  g.save();g.fillStyle=bg;g.fillRect(0,0,900,760)
+  g.fillStyle=ink;g.strokeStyle=ink;g.lineWidth=5;g.beginPath()
+  const pts=plan.points.map(n=>[110+n%5*170,80+Math.floor(n/5)*150])
+  for(const [x,y] of pts.slice(0,count))g.lineTo(x,y)
+  g.stroke()
+  pts.forEach(([x,y],i)=>{
+   g.globalAlpha=i>count?.24:1
+   g.beginPath();g.arc(x,y,i===count?28:i<count?16:11,0,2*Math.PI);g.fill()
+   if(i===count){g.beginPath();g.arc(x,y,48,0,2*Math.PI);g.stroke()}
+  })
+  g.restore()
+  return {points:count*100,ending:count===pts.length?'星图完成':''}
+ }
+ function cancel(){
+  if(!plan)frame.contentWindow?.postMessage({type:'omni.local.control',event:null},'*')
+ }
+ return {step,cancel}
+}
+function start(){
+ const board=info.plan?.schema==='omni.constellation.v1'
+ canvas.hidden=!!info.template
+ frame.hidden=!info.template
+ if(info.template){
+  const html=info.template.replaceAll('__APP_TITLE__',info.name)
+   .replaceAll('__CONTROL_SPEC__',JSON.stringify({default:{kind:info.kind}}))
+   .replace(/<(script|style)\b/gi,'<$1 nonce="'+nonce+'"')
+  const policy="default-src 'none'; script-src 'nonce-"+nonce+"'; style-src 'nonce-"+nonce+"'; connect-src 'none'; base-uri 'none'; form-action 'none'"
+  const boot="addEventListener('message',e=>{if(e.source===parent&&e.data?.type==='omni.local.control')onOmniControl(e.data.event)})"
+  frame.srcdoc='<meta http-equiv="Content-Security-Policy" content="'+policy+'">'+html+
+   '<script nonce="'+nonce+'">'+boot+'<\/script>'
+ }
+ canvas.width=board?900:1020;canvas.height=board?760:600
+ const plan=info.plan?.schema==='omni.scene.v1'?info.plan:{players:1,scene:info.plan}
+ runner=RelaxSession(plan,canvas.getContext('2d'))
+ paused=false;consent.checked=false
+ text('pause','暂停');text('score',device.label);text('progress','正在校准，请保持放松')
+ wait('event',0)
+}
+async function stop(message,unconfirmed=false){
+ if(!active)return
+ const turn=++generation
+ clearTimeout(timer)
+ runner?.freeze()
+ runner=null;device=null;busy=true
+ frame.removeAttribute('srcdoc')
+ ptr.value='';consent.checked=false
+ text('notice','正在结束本次连接…')
+ controls()
+ try{
+  if(unconfirmed||(await ask('stop')).released!==true)throw Error()
+  if(!active||turn!==generation)return
+  text('notice',message+' · 本页已断开连接。')
+ }catch{
+  active=false
+  text('notice','无法确认撤权或断开状态，本页已停用。请回到原对话核对设备状态后重新打开预览。')
+ }
+ busy=false;controls()
+}
+async function send(op){
+ if(!active||busy)return
+ const turn=generation,begin=performance.now()
+ busy=true;controls()
+ try{
+  const data=await ask(op)
+  if(turn!==generation)return
+  if(op==='load'){
+   ticket=data.ticket;info=data.info
+   text('name',info.name);text('guide',info.guide);text('author',info.author+' · v'+info.version)
+   document.title=info.name+' · Omni'
+  }else if(op==='scan'){
+   text('physical','本页没有真人采集权限。请转到 Wave 桌面端连接并核实点位，或在此重试。')
+   text('scan','重新检查权限')
+  }else if(op==='allow'){
+   if(data.authorized!==true)throw Error()
+   start()
+  }else if(op==='event'){
+   if(!paused&&!document.hidden){
+    const result=runner.feed([data],begin,performance.now())
+    const points=result.points
+    if(Number.isFinite(points))text('score',device.label+' · '+points+(info.template?' 次动作':' 分'))
+    if(runner.closed())return stop(result.ending?result.ending+' · '+points+' 分 · '+device.label:result.reason)
+    text('progress',result.reason||'运行中')
+   }
+   wait('event',90)
+  }else{
+   if(op!=='status')text('notice','')
+   signal(data)
+  }
+ }catch(error){
+  if(turn!==generation)return
+  if(op==='load'){
+   active=false;text('name','预览链接已失效')
+   text('notice','请在原对话重新打开预览，链接不能重复使用。')
+  }else return stop(error.reason||'预览处理异常，请重新打开作品',error.code==='RELEASE_UNCONFIRMED')
+ }finally{if(turn===generation){busy=false;controls()}}
+}
+$('scan').onclick=()=>send('scan')
+$('connect').onclick=()=>{if(ptr.value)send(ptr.value)}
+$('disconnect').onclick=()=>stop('已停止预览')
+consent.onchange=ptr.onchange=controls
+$('start').onclick=()=>{if(consent.checked&&device?.ready)send('allow')}
+$('exit').onclick=()=>stop('已退出本局，授权已撤回')
+$('pause').onclick=()=>{
+ paused=!paused;runner.freeze()
+ text('pause',paused?'继续':'暂停')
+ text('progress',paused?'已暂停':'等待信号回落')
+}
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&runner&&!paused)$('pause').click()})
+addEventListener('pagehide',()=>{generation++;active=false;clearTimeout(timer);ask('quit').catch(()=>{})})
+consent.checked=false;ptr.value=''
+send('load')
+</script></html>

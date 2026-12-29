@@ -1,0 +1,17 @@
+<!doctype html><html lang="zh-CN"><meta charset="utf-8"><title>__APP_TITLE__</title>
+<style>
+body{font:18px/1.6 system-ui;background:#102e37;color:#d8fff3;text-align:center;margin:0;padding:40px 16px}
+meter{width:75%;height:24px}output{display:block;margin:14px}
+</style>
+<h2>__APP_TITLE__</h2>
+<meter value="0" min="0" max="1"></meter>
+<output id="reading">等待本局有效控制事件</output>
+<script>
+const spec=__CONTROL_SPEC__.default
+function onOmniControl(event){
+ document.querySelector('meter').value=event?.value||0
+ document.querySelector('#reading').textContent=event?
+  (spec.kind==='continuous'?'跟随信号':event.state==='trigger'?'已触发':event.armed?'已准备':'等待回落')+
+  ' · 有效动作 '+event.total+(spec.kind==='scan4'?' · 轮选 '+['↑','→','↓','←'][event.slot]:''):'已暂停反馈'
+}
+</script></html>

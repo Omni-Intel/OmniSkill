@@ -79,10 +79,10 @@ def online(action,path,channel,expected=None):
     pair=request('','pair',challenge=hashlib.sha256(verifier.encode()).hexdigest())['data']
     import webbrowser
     pin=pair['pin']
-    if not os.environ.get('OMNI_QA_CA') and transport.server==transport.DEFAULT:
+    if transport.server==transport.DEFAULT:
         webbrowser.open(transport.server+'/store#connect/skill/'+pair['requestId'])
     print('核对官网标识',pair['requestId'][:8],'并确认。若未打开，请手动授权。')
-    if sys.stdout.isatty() or os.getenv('OMNI_QA_CA'):
+    if sys.stdout.isatty():
         print('打开',transport.server+'/store#device','授权码',pin,'（3 分钟，仅自己输入，不要分享）',flush=True)
     else:print('请在本机浏览器完成授权。未打开请在交互终端重试。',flush=True)
     for i in range(60):

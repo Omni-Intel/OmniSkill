@@ -1,63 +1,32 @@
-"""Local backend entry. Run with python3 runtime_app.py."""
-import sys
+"""Sample application using only quality, never a capture server or raw data."""
 from pathlib import Path
-
-if __name__=='__main__':
-    sys.path.insert(0,str(Path(__file__).resolve().parent))
-from runtime_client import batches
+import sys
+HERE=Path(__file__).resolve().parent
+sys.path.insert(0,str(HERE))
 import eeg_input
 
-
 def get_eeg_requirements():
-    return eeg_input.load(Path(__file__).with_name('eeg-input.json'))
-
-
-def on_samples(frame):
-    # Replace with application logic. Each row contains one sample in μV.
-    if frame is None:
-        print('信号不可用，清空旧数据并暂停反馈。',flush=True)
-        return
-    source = {'sdk':'真机','virtual':'虚拟','brainflow':'BrainFlow','replay':'公开回放'}[frame['source']]
-    print(f"{source} · {frame['hz']} Hz · {len(frame['names'])} 通道 · "
-          f"收到 {len(frame['rows'])} 行 · 游标 {frame['cursor']}",flush=True)
-
-
-def run(address,token=None,consume=on_samples):
-    adapter=eeg_input.Input(get_eeg_requirements())
-    try:
-        for frame in batches(address,token):
-            adapter.accept(frame,consume)
-    finally:
-        consume(None)
-
-
-class Analysis:
-    def __init__(self):
-        self.input=eeg_input.Input(get_eeg_requirements())
-        self.processor=Processor()
-
-    def add(self, frame):
-        return self.input.accept(frame, self.on_input)
-
-    def on_input(self, frame):
-        if frame is None:
-            self.processor=Processor()
-            return dict(mode='waiting',note=self.input.reason or '映射变更，重新校准')
-        return self.processor.add(frame)
-
+    return eeg_input.load(HERE/'eeg-input.json')
 
 class Processor:
-    def add(self,frame):
-        # Replace this with the app's own processing. A fresh instance is made on gaps.
-        if frame.get('segment'):
-            return dict(mode='live',source=frame['level']+' · '+(frame['dataset'] or '模拟')+' · '+frame['meaning'],
-                        value='标注 · '+frame['segment']['label'],
-                        note=f"{frame['hz']} Hz · {len(frame['names'])} 通道 · {frame['cursor']} 个样本 · 非识别结果")
-        return dict(mode='live',source={'sdk':'真实设备','virtual':'虚拟设备','brainflow':'BrainFlow','replay':'公开回放'}[frame['source']],
-                    value=f"{frame['cursor']} 个样本",note=f"{frame['hz']} Hz · {len(frame['names'])} 通道")
-
+    def __init__(self):
+        self.spec=get_eeg_requirements()
+    def add(self,status):
+        spec=self.spec
+        missing={site for g in spec['regions'] for site in g['sites']}
+        valid=[row for row in status['channels'] if row['valid'] is True]
+        missing.difference_update(row['site'] for row in valid)
+        reason=''
+        if not status['connected']:reason='尚未连接'
+        elif status['active']=='replay':reason='回放点位未核实，仅查看质量'
+        elif spec['reference'] is not None:reason='当前未核实参考方式，不能判断兼容'
+        elif missing:reason='缺少有效点位 '+'、'.join(sorted(missing))
+        elif status['hz']<spec['min_hz']:reason='当前采样率不满足要求'
+        elif not valid or (spec['mode']=='all' and len(valid)!=len(status['channels'])):
+            reason='请检查通道质量'
+        elif not status['ready']:reason=status['reason'] or '等待稳定信号'
+        return dict(status,ready=not reason,reason=reason)
 
 if __name__=='__main__':
     from runtime_home import launch
-    label=Path(__file__).with_name('app-name.txt')
-    launch(label.read_text(encoding='utf8').strip() if label.exists() else label.parent.name,Analysis,'runtime_app.html')
+    launch(HERE,Processor().add)

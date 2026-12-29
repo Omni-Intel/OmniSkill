@@ -4,33 +4,9 @@ from contextlib import contextmanager,ExitStack
 from signal_io import check,sim,DEVICES
 @contextmanager
 def source(a):
-    if a.device=='sdk':
-        from omni_device import source as sdk_source
-        with sdk_source(a.port,a.seconds) as stream:yield stream
-    elif a.live:
-        from brainflow.board_shim import BoardShim,BrainFlowInputParams
-        bid={'cyton':0,'ganglion':1,'daisy':2,'synthetic':-1}[a.device]
-        params=BrainFlowInputParams()
-        params.serial_port=a.port
-        board=BoardShim(bid,params)
-        hz=BoardShim.get_sampling_rate(bid)
-        idx=BoardShim.get_eeg_channels(bid)
-        def samples():
-            j=0;start=time.monotonic()
-            while j<hz*a.seconds:
-                check(time.monotonic()-start<a.seconds+5,'采集超时，请检查连接')
-                time.sleep(.05)
-                data=board.get_board_data()
-                for k in range(data.shape[1]):
-                    yield j/hz,list(map(float,data[idx,k]))
-                    j+=1
-                    if j>=hz*a.seconds:return
-        board.prepare_session()
-        try:
-            board.start_stream()
-            try: yield hz,['CH%d'%(i+1) for i in range(len(idx))],samples()
-            finally: board.stop_stream()
-        finally: board.release_session()
+    if a.device=='sdk' or a.live:
+        raise ValueError('请在共享设备页选择硬件并授权，工具不可直接连接。')
+
     else:
         check(a.device in DEVICES,'此设备需要 --live')
         hz=DEVICES[a.device][1]

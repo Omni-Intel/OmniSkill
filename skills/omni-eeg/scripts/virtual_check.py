@@ -45,12 +45,18 @@ def simulated_device(spec):
 
 
 def check_control(project):
-    import runtime_app
+    # Isolated synthetic fixture only, not the project server or a real grant.
+    import runtime_loader
+    from types import ModuleType
+    runtime_app=ModuleType('runtime_play')
+    runtime_app.__file__=str(Path(__file__).with_name('runtime_play.py'))
+    runtime_loader.forward(vars(runtime_app))
+    import eeg_input
     from types import SimpleNamespace
     from runtime_view import Sources
     src=Sources()
     src.embedded=True
-    spec=runtime_app.get_eeg_requirements()
+    spec=eeg_input.load(project/'eeg-input.json')
     game=runtime_app.Session(SimpleNamespace(sources=src),spec)
     events=set()
     triggers=0
@@ -160,11 +166,16 @@ if __name__=='__main__':
     if len(sys.argv)>1 and sys.argv[1]=='--inside' and os.environ.get('OMNI_QA_HOME')==str(Path.home()):
         code=Path(__file__).resolve().parent
         project=Path(sys.argv[2]).resolve() if len(sys.argv)>2 else None
-        if project:
-            sys.path[:0]=[str(project),str(project/'runtime')]
-        else:sys.path.insert(0,str(code))
+        sys.path.insert(0,str(code))
+        import runtime_loader as loader
+        root=loader.check(Path(os.environ['OMNI_QA_RUNTIME']),loader.target()[1])
+        loader.activate=lambda:root
+        sys.path.insert(0,str(root))
+        if project and not (project/'control.json').exists():sys.path.insert(0,str(project))
         print(json.dumps(check(project) if project else measure()))
     else:
         with tempfile.TemporaryDirectory() as tmp:
-            env=dict(os.environ,HOME=tmp,USERPROFILE=tmp,OMNI_QA_HOME=tmp)
+            sys.path.insert(0,str(Path(__file__).resolve().parent))
+            import runtime_loader
+            env=dict(os.environ,OMNI_QA_RUNTIME=str(runtime_loader.activate()),HOME=tmp,USERPROFILE=tmp,OMNI_QA_HOME=tmp)
             subprocess.run([sys.executable,'-IB','-X','utf8',str(Path(__file__).resolve()),'--inside',*[str(Path(a).resolve()) for a in sys.argv[1:]]],env=env,check=True,timeout=90)
