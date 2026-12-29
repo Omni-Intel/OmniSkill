@@ -1,7 +1,27 @@
-# 全域脑电 Skill · 预发布
+# 全域脑电 Skill · 对话安装
 
-请在[固定安装说明](https://github.com/Omni-Intel/OmniSkill/releases/tag/omni-eeg-20261229-api1-reader)复制指令并在普通对话内发送。由助手下载并校验。请保留系统安全检查，安装不包含设备采集、上传或投稿授权。
+复制下方整段，在 WorkBuddy 或 OpenCode 空白项目的普通对话中粘贴并发送。由助手安装，按客户端提示确认。若有安全提示，请保留系统保护。
 
 ```text
-5c1f202dd414841e2d49a6baaed384b7d0d23156553ce074675fb0d73e112e00  omni-eeg.zip
+请为当前 AI 助手安装 GitHub 上这个固定版本的全域脑电 Skill（omni-eeg），安装后核对实际加载的版本。请自动获取下方文件，核验 SHA-256 后按客户端安全流程安装。已有同版直接复用，有冲突先询问我。保留系统安全检查，失败时说明原因。不要安装 Python、启动采集或投稿。
+https://raw.githubusercontent.com/Omni-Intel/OmniSkill/cdb4842e2d8e5d1269cd5fe8a9abc55bc5352d91/omni-eeg.zip
+SHA-256 5c1f202dd414841e2d49a6baaed384b7d0d23156553ce074675fb0d73e112e00
 ```
+
+确认助手已加载 `omni-eeg` 后，新开对话说「我要开发一个脑电应用。」。先连接真实设备，没有可用硬件时可自行选择虚拟设备。采集和投稿须另行授权。采集期间，同一系统账户下的其他本机应用可读取开放指标。停止采集即停止共享。
+
+本次预发布使用已有的 CPython 3.12 和 [OmniRuntime 2026.12.29.3](https://github.com/Omni-Intel/OmniRuntime/releases/tag/v2026.12.29.3)。设备组件缺少发行签名，首次安装会停止。请勿在对话里输入私人资料、脑电记录或公司文件。[共享读取 API](https://github.com/Omni-Intel/OmniRuntime/releases/tag/api-v1.0-preview.2)。当前联测限[独立测试站](https://wave-test.aicompare.club/store)试用身份，真实设备、Windows 实机及完整创作流程尚未验收。
+
+## Install in chat
+
+Copy this entire prompt into a normal conversation in an empty WorkBuddy or OpenCode project and send it.
+
+```text
+Install this pinned GitHub release of Omni EEG (omni-eeg) in the current AI assistant. Fetch the file below, verify its SHA-256 and use the normal secure installation process. Verify the version actually loaded. Reuse an exact match. Ask before replacing a different version. Keep security checks enabled and explain any failure. Do not install Python, start recording or submit an app.
+https://raw.githubusercontent.com/Omni-Intel/OmniSkill/cdb4842e2d8e5d1269cd5fe8a9abc55bc5352d91/omni-eeg.zip
+SHA-256 5c1f202dd414841e2d49a6baaed384b7d0d23156553ce074675fb0d73e112e00
+```
+
+After the assistant confirms that omni-eeg is loaded, start a new chat and ask to build an EEG app. Prefer a physical device. If none is available, you can choose a virtual device. Recording and submission require separate consent. Other apps under your local account can read shared metrics while acquisition runs. Stop acquisition to stop sharing.
+
+This preview uses an existing CPython 3.12 and OmniRuntime 2026.12.29.3. Missing publisher signatures block first-time Runtime setup. Keep system protections enabled. Use test identities only and keep private data out of chat. Physical devices, Windows and the full creator journey remain unverified.
