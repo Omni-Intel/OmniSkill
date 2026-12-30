@@ -1,5 +1,9 @@
 """Skill step 03. One loopback HTML view, verified local relay, no capture owner."""
 import argparse
+import base64
+import hashlib
+import socket
+import time
 import http.client
 import json
 import os
@@ -137,9 +141,22 @@ class Relay:
         args = probe.link_args(loader.verify_host(), self.root)
         require(Path(args[-3]) == link and args[-1] == 'skill')
         args[-1] = self.role
-        self.child = subprocess.Popen(args, cwd=self.root, env=probe.link_env(),
-            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
-            close_fds=True, creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        self.sender = peer = None
+        options = {}
+        if self.role == 'local-app' and os.name != 'nt':
+            self.sender, peer = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
+            self.sender.settimeout(3)
+            self.peer_fd = peer.fileno()
+            options['pass_fds'] = (self.peer_fd,)
+        try:
+            self.child = subprocess.Popen(args, cwd=self.root, env=probe.link_env(),
+                stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+                close_fds=True, creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0), **options)
+        except BaseException:
+            if self.sender: self.sender.close()
+            raise
+        finally:
+            if peer: peer.close()
         self.messages = queue.Queue(maxsize=2)
 
         def read():
@@ -175,9 +192,9 @@ class Relay:
                 raise ManagerUnavailable('INCOMPATIBLE · 缺少共享设备控制接口。')
         self.caps = caps
 
-    def call(self, method, **params):
+    def call(self, rpc, **params):
         self.serial += 1
-        packet = dict(api=probe.API,id=self.serial,method=method,params=params)
+        packet = dict(api=probe.API,id=self.serial,method=rpc,params=params)
         self.child.stdin.write((json.dumps(packet,allow_nan=False)+'\n').encode())
         self.child.stdin.flush()
         try:
@@ -186,7 +203,24 @@ class Relay:
             self.close()
             raise RuntimeError('设备响应超时，请重新打开设备页。') from exc
 
+    def invoke(self, conn, revision):
+        """Forward the accepted socket intact. Never assert foreground from Python."""
+        try:
+            if os.name == 'nt':
+                transport = base64.b64encode(conn.share(self.child.pid)).decode('ascii')
+            else:
+                require(socket.send_fds(self.sender, [b'A'], [conn.fileno()]) == 1)
+                transport = self.peer_fd
+            return self.call('browser.invoke', revision=revision, transport=transport)
+        except probe.ApiError:
+            raise
+        except Exception:
+            self.close()
+            raise
+
     def close(self):
+        if self.sender: self.sender.close()
+        if self.child.stdin.closed: return
         try: self.child.stdin.close()
         except OSError: pass
         try: self.child.wait(timeout=5)
@@ -268,6 +302,15 @@ class Picker:
         self.scan = ''
         self.found = []
         self.revision = 0
+        self.origin = None
+        self.prepared = {}
+        self.actions = []
+        self.context = None
+        self.prepared_at = 0
+        self.error = ''
+        self.outcome = 0
+        self.mapping_token = None
+        self.enabled = relay.caps['device_control'].get('browser_action') == 'loopback-navigation/1'
 
     def devices(self):
         caps = self.relay.caps
@@ -287,6 +330,7 @@ class Picker:
             self.scanned(result)
         active = call('devices.managed.list')
         current = None
+        self.mapping_token = None
         if self.selected:
             match = [r for r in active if r['selected'] and selection(r)==self.selected]
             if len(match)==1:
@@ -300,77 +344,142 @@ class Picker:
                 rows = [{k:r.get(k) for k in ('name','site','quality','valid')} for r in quality['channels']]
                 share = call('devices.share.status')
                 require(share['id']==self.selected['id'] and share['epoch']==self.selected['epoch'])
+                self.mapping_token = state.get('mapping_token')
                 current = dict(self.selected,hz=check['hz'],channels=rows,reference=check['reference'],
                     connected=check['connected'],compatible=check['compatible'],ready=check['ready'] and latest['ready'],
                     confirmed=check['mapping_confirmed'],confirmable=bool(state.get('mapping_token')),
                     overall=quality.get('overall'),share=share['share'],cursor=quality.get('cursor'))
             else:
                 self.selected = None
-                self.revision += 1
+                self.error = '选用的设备或采集已变化，请重新核对。'
+                self.invalidate()
         return dict(requirement=self.req,devices=self.devices(),active=active,current=current,
                     scan=self.scan,revision=self.revision,create='devices.synthetic.create' in self.relay.caps['methods'])
 
-    def dispatch(self, data):
-        require(read_requirements(self.path)==(self.req,self.digest))
-        op = data['action']
-        call = self.relay.call
-        if op=='state': return self.snapshot()
-        if op=='receipt':
-            self.snapshot()
-            return dict(selected=self.selected,revision=self.revision,requirements_sha256=self.digest)
-        require(data['revision']==self.revision)
-        self.revision += 1
-        if op=='scan':
-            require(not self.job)
-            self.found = []
-            self.scanned(call('devices.scan.start'))
-            self.selected = None
-        elif op=='cancel':
-            require(bool(self.job))
-            call('devices.scan.cancel',key=self.job)
-            self.job,self.scan = '','cancelled'
-        elif op=='create':
-            require('devices.synthetic.create' in self.relay.caps['methods'])
+    def plans(self, snap):
+        """Describe exact permitted commands. No arguments are accepted from HTML."""
+        if self.job:
+            yield 'scan', '', 'devices.scan.cancel', dict(key=self.job), ''
+            return
+        yield 'scan', '', 'devices.scan.start', {}, ''
+        if snap['create']:
             cfg = self.relay.caps['synthetic_config']
             sites = [s['site'] for s in self.req['sites']]
             hz = max(self.req['minHz'],cfg['minHz'])
-            if len(sites)>cfg['maxSites'] or hz>cfg['maxHz']:
-                raise ValueError('本次要求超出可生成的设备范围。')
-            call('devices.synthetic.create',sites=sites,hz=hz)
-            self.relay.refresh()
-        elif op in ('connect','select'):
-            key = data['id']
-            require(not self.job)
-            matches = [r for r in call('devices.managed.list') if r['id']==key]
-            if op=='select':
-                require(len(matches)==1 and matches[0]['epoch']==data['epoch'])
-                call('devices.managed.select',key=key)
-            else:
-                require(not matches and sum(d['id']==key for d in self.devices())==1)
-                call('devices.connect',key=key,consent=True)
-            self.selected = None
-            rows = [r for r in call('devices.managed.list') if r['id']==key and r['selected']]
-            require(len(rows)==1 and (op=='connect' or rows[0]['epoch']==data['epoch']))
-            self.selected = selection(rows[0])
-        else:
-            require(self.selected and data['id']==self.selected['id'] and data['epoch']==self.selected['epoch'])
-            state = call('devices.status')
-            status_match(self.req,self.selected,state)
-            if op=='disconnect':
-                call('devices.disconnect',key=data['id'],consent=True)
+            if len(sites)<=cfg['maxSites'] and hz<=cfg['maxHz']:
+                yield 'create', '', 'devices.synthetic.create', dict(sites=sites,hz=hz), ''
+        active = {r['id']:r for r in snap['active']}
+        require(len(active)==len(snap['active']))
+        current = snap['current']
+        ids = [r['id'] for r in snap['devices']]
+        require(len(ids)==len(set(ids)))
+        for key in ids:
+            if key not in active:
+                yield 'start', key, 'devices.connect', dict(key=key,consent=True), ''
+        for key,row in active.items():
+            if row['epoch'] and (not current or key!=current['id']):
+                yield 'start', key, 'devices.managed.select', dict(key=key), row['epoch']
+        if current and current['epoch']:
+            key, epoch = current['id'], current['epoch']
+            yield 'stop', key, 'devices.disconnect', dict(key=key,consent=True), epoch
+            if self.mapping_token:
+                yield 'confirm', key, 'devices.confirmMapping', dict(key=self.mapping_token), epoch
+            for button,scope in [('metrics','metrics.read'),('raw','channels.local')]:
+                value = current['share'][button]
+                require(type(value) is bool)
+                if value or current['connected']:
+                    yield button, key, 'devices.share.set', dict(scope=scope,enabled=not value,
+                        consent=True,sourceId=key,epoch=epoch), epoch
+
+    def invalidate(self):
+        self.revision += 1
+        self.prepared.clear()
+        self.actions.clear()
+        self.context = None
+
+    def prepare(self, snap):
+        if not self.enabled: return
+        plans = list(self.plans(snap))
+        if self.context == plans:
+            if time.monotonic()-self.prepared_at < 61: return
+        elif self.context is not None:
+            self.invalidate()
+        prepared, actions = {}, []
+        for button, key, method, params, epoch in plans:
+            result = self.relay.call('browser.prepare', origin=self.origin, revision=self.revision,
+                                     method=method, params=params, epoch=epoch)
+            intent = result['intent']
+            require(bool(re.fullmatch('[0-9a-f]{64}',intent)) and intent not in prepared)
+            prepared[intent] = (button,key,method,epoch)
+            actions.append(dict(button=button,id=key,intent=intent))
+        self.context, self.prepared, self.actions = plans, prepared, actions
+        self.prepared_at = time.monotonic()
+
+    def dispatch(self, data):
+        require(read_requirements(self.path)==(self.req,self.digest))
+        require(data in ({'action':'state'},{'action':'receipt'}))
+        snap = self.snapshot()
+        if data['action']=='receipt':
+            return dict(selected=self.selected,revision=self.revision,requirements_sha256=self.digest)
+        self.prepare(snap)
+        return dict(snap,revision=self.revision,actions=self.actions,outcome=self.outcome,
+                    error=self.error,enabled=self.enabled)
+
+    def invoke(self, conn):
+        try:
+            require(self.enabled and self.prepared and read_requirements(self.path)==(self.req,self.digest))
+            response = self.relay.invoke(conn,self.revision)
+            button,key,method,epoch = self.prepared[response['intent']]
+            result = response['result']
+            if method=='devices.scan.start':
+                self.found = []
                 self.selected = None
-            elif op=='confirm':
-                require(data['channels']==[[r['name'],r.get('site')] for r in state['channels']])
-                call('devices.confirmMapping',key=state['mapping_token'])
-            elif op in ('metrics','raw'):
-                require(type(data['enabled']) is bool)
-                call('devices.share.set',scope='metrics.read' if op=='metrics' else 'channels.local',
-                     enabled=data['enabled'],consent=True,sourceId=data['id'],epoch=data['epoch'])
-            else: raise ValueError('未知操作')
-        return self.snapshot()
+                self.scanned(result)
+            elif method=='devices.scan.cancel':
+                self.job,self.scan = '','cancelled'
+            elif button=='create':
+                self.relay.refresh()
+            elif button=='start':
+                self.selected = None
+                rows = [r for r in self.relay.call('devices.managed.list') if r['id']==key and r['selected']]
+                require(len(rows)==1 and (not epoch or rows[0]['epoch']==epoch))
+                self.selected = selection(rows[0])
+            elif button=='stop':
+                self.selected = None
+            self.error = ''
+        except probe.ApiError as exc:
+            self.error = ('未能验证本次点击，请在当前设备页操作。' if exc.code=='NOT_AUTHORIZED'
+                          else '设备操作未完成，请核对设备和当前状态。') + '（'+exc.code+'）'
+        except (OSError,RuntimeError,ValueError,KeyError,IndexError,TypeError):
+            self.error = '本次操作未核实，请核对当前设备及需求。'
+        finally:
+            self.outcome += 1
+            self.invalidate()
+
+
+# Only this exact request line can enter the trusted transport. No buffered
+# reader may consume even one byte of it before the relay performs validation.
+PAGE_SHA256 = 'be029011deeca1b2850952efc666695303179f83b366176b6977f8e4e5663891'
+ACTION_PREFIX = b'POST /picker/action '
 
 
 class Handler(BaseHTTPRequestHandler):
+    def handle(self):
+        deadline = time.monotonic()+5
+        while True:
+            prefix = self.connection.recv(len(ACTION_PREFIX),socket.MSG_PEEK)
+            if not prefix: return
+            if prefix == ACTION_PREFIX:
+                with self.server.lock:
+                    self.server.picker.invoke(self.connection)
+                self.connection.settimeout(5)
+                self.connection.sendall(b'HTTP/1.1 204 No Content\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n')
+                return
+            if not ACTION_PREFIX.startswith(prefix):
+                return super().handle()
+            if time.monotonic()>=deadline: return
+            time.sleep(.005)
+
     def log_message(self,*args):
         pass
 
@@ -380,11 +489,12 @@ class Handler(BaseHTTPRequestHandler):
         self.send_response(status)
         self.send_header('Content-Type',('text/html' if html else 'application/json')+'; charset=utf-8')
         self.send_header('Cache-Control','no-store')
+        self.send_header('Connection','close')
         self.send_header('Cross-Origin-Resource-Policy','same-origin')
-        self.send_header('Referrer-Policy','no-referrer')
+        self.send_header('Referrer-Policy','same-origin')
         self.send_header('X-Content-Type-Options','nosniff')
         self.send_header('X-Frame-Options','DENY')
-        self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'sha256-" + self.server.script_hash + "'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
         self.send_header('Content-Length',str(len(body)))
         self.end_headers()
         self.wfile.write(body)
@@ -392,7 +502,7 @@ class Handler(BaseHTTPRequestHandler):
     def do_GET(self):
         if self.path!='/' or self.headers.get_all('Host')!=[self.server.host]:
             return self.reply(403)
-        self.reply(200,Path(__file__).with_name('device_picker.html').read_bytes())
+        self.reply(200,self.server.page)
 
     def do_POST(self):
         h = self.headers.get_all
@@ -405,12 +515,11 @@ class Handler(BaseHTTPRequestHandler):
             n = int(self.headers['Content-Length'])
             require(0<n<=16384)
             data = json.loads(self.rfile.read(n),object_pairs_hook=probe._unique,parse_constant=probe._nonfinite)
+            if data not in ({'action':'state'},{'action':'receipt'}): return self.reply(403)
             with self.server.lock:
                 result = self.server.picker.dispatch(data)
         except probe.ApiError as exc:
-            message = ('本次操作未获授权，设备状态请以刷新结果为准。请将 NOT_AUTHORIZED 告知助手。'
-                       if exc.code=='NOT_AUTHORIZED' else str(exc))
-            return self.reply(409,dict(error=message))
+            return self.reply(409,dict(error=str(exc)))
         except (OSError,RuntimeError,ValueError,KeyError,IndexError,TypeError,RecursionError):
             return self.reply(409,dict(error='操作未核实，请检查设备和本次需求，刷新后重试。'))
         self.reply(200,result)
@@ -422,8 +531,17 @@ class Server(ThreadingHTTPServer):
     def __init__(self,picker):
         self.lock = threading.Lock()
         self.picker = picker
+        self.page = Path(__file__).with_name('device_picker.html').read_text(encoding='utf-8').encode()
+        require(hashlib.sha256(self.page).hexdigest()==PAGE_SHA256)
+        script, = re.findall(b'<script>(.*?)</script>',self.page,re.S)
+        self.script_hash = base64.b64encode(hashlib.sha256(script).digest()).decode('ascii')
         super().__init__(('127.0.0.1',0),Handler)
         self.host = '127.0.0.1:'+str(self.server_port)
+        if picker: picker.origin = 'http://'+self.host
+
+    def handle_error(self, request, client_address):
+        if not isinstance(sys.exc_info()[1], (ConnectionError, TimeoutError)):
+            super().handle_error(request,client_address)
 
     def get_request(self):
         sock,addr = super().get_request()
@@ -451,6 +569,7 @@ def open_manager(root,signed,path):
         os.replace(f.name,portfile)
         try:
             print(json.dumps(dict(url='http://'+server.host+'/',connected=None,
+                browser_action=server.picker.enabled,
                 requirements_sha256=server.picker.digest)),flush=True)
             server.serve_forever()
         finally:

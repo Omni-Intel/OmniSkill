@@ -2,6 +2,9 @@
 Uses Runtime's own foreground fixture, never touches installed devices."""
 import http.client
 import json
+import secrets
+import socket
+import re
 from pathlib import Path
 import sys
 import tempfile
@@ -46,7 +49,35 @@ class PickerTest(unittest.TestCase):
                 c.request('POST','/picker','{}',headers)
                 self.assertEqual(c.getresponse().status,403)
                 c.close()
+            for op in ('connect','select','metrics','raw','create','disconnect','scan','confirm'):
+                c=http.client.HTTPConnection(server.host)
+                c.request('POST','/picker',json.dumps(dict(action=op)),
+                          {'Content-Type':'application/json','X-Open':'picker','Origin':'http://'+server.host})
+                self.assertEqual(c.getresponse().status,403)
+                c.close()
+            c=http.client.HTTPConnection(server.host)
+            c.request('GET','/')
+            response=c.getresponse()
+            self.assertEqual(response.status,200)
+            self.assertIn("script-src 'sha256-",response.headers['Content-Security-Policy'])
+            self.assertEqual(response.headers['Referrer-Policy'],'same-origin')
+            c.close()
             server.shutdown()
+
+    def test_legacy_read_only(self):
+        class Legacy:
+            caps=dict(device_control={},methods=[],profiles=[],virtual_devices=[])
+            def call(self,method):
+                if method!='devices.managed.list': raise AssertionError(method)
+                return []
+        with tempfile.TemporaryDirectory() as temp:
+            path=Path(temp)/'test.omnirequirements'
+            path.write_text(json.dumps(dict(schema=m.REQUEST_SCHEMA,minHz=100,sites=[dict(site='CZ',required=True)])))
+            picker=m.Picker(Legacy(),path)
+            state=picker.dispatch({'action':'state'})
+            self.assertFalse(state['enabled'])
+            self.assertEqual(state['actions'],[])
+            with self.assertRaises(ValueError):picker.dispatch(dict(action='connect',id='x'))
 
 
 def integration():
@@ -67,9 +98,33 @@ def integration():
                 self.api=api.ApplicationAPI(broker,hub,lambda h:dict(version=api.V,protocol=broker.PROTOCOL,devices=0,session='fixture'),**role)
                 self.call('runtime.negotiate',versions=['1.0'])
                 self.role='local-app' if role.get('local_app') else 'reader'
+                self.pending={}
                 self.refresh()
+                if role.get('local_app'):
+                    self.caps['device_control']['browser_action']='loopback-navigation/1'
             refresh=m.Relay.refresh
-            def call(self,method,**params):
+            def invoke(self,conn,revision):
+                # Component fixture only. Verify what Chromium really emitted.
+                stream=conn.makefile('rb')
+                assert stream.readline()==b'POST /picker/action HTTP/1.1\r\n'
+                h=http.client.parse_headers(stream)
+                assert h['Sec-Fetch-User']=='?1' and h['Sec-Fetch-Mode']=='navigate'
+                assert h['Sec-Fetch-Dest']=='document' and h['Sec-Fetch-Site']=='same-origin'
+                assert h['Content-Type']=='application/x-www-form-urlencoded'
+                body=stream.read(int(h['Content-Length']))
+                stream.close()
+                assert re.fullmatch(b'intent=[a-f0-9]{64}',body)
+                intent=body[7:].decode()
+                plan=self.pending.pop(intent)
+                assert plan['revision']==revision and plan['origin']==h['Origin']=='http://'+h['Host']
+                print('navigation verified',plan['method'],flush=True)
+                return dict(intent=intent,result=self.call(plan['method'],**plan['params']))
+            def call(self,rpc,**params):
+                if rpc=='browser.prepare':
+                    intent=secrets.token_hex(32)
+                    self.pending[intent]=params
+                    return dict(intent=intent)
+                method=rpc
                 print(self.role if hasattr(self,'role') else 'init',method,flush=True)
                 try:return self.api.dispatch(method,params)
                 except api.Fault as exc:

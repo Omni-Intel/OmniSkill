@@ -153,7 +153,7 @@ function Find-OmniPython {
     if (!$hint -and $env:OMNI_SIGNED_ABI -eq '312') {
         $bundled=Find-OmniReleaseHost '312'
         if ($bundled) {return $bundled}
-        if (Test-Path -LiteralPath (Join-Path $local 'OmniRuntime\device-manager\OmniRuntime.exe')) {throw 'Missing official bundled interpreter.'}
+        if ((Get-Content -LiteralPath (Join-Path $local 'OmniRuntime\api-1.json') -Raw | ConvertFrom-Json).schema -ceq 'omni.runtime.binding/2') {throw 'Missing official bundled interpreter.'}
     }
     if ($hint) {
         if ($wanted -notin $order) {exit 28}

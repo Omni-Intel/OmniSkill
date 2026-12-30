@@ -39,7 +39,7 @@ const $=id=>document.getElementById(id)
 const put=(id,text)=>$(id).textContent=text
 const source=s=>({sdk:'真实',virtual:'虚拟',replay:'公开回放'})[s]||s||'来源待核实'
 const join=a=>a.join('、')||'无'
-let view,chosen='',busy=false,signature='',pending=false
+let view,chosen='',busy=false,signature='',pending=null,timer
 function compare(d,live){
  const required=view.requirement.sites.filter(x=>x.required).map(x=>x.site)
  const names=d.channels.map(r=>r.site?.toUpperCase()).filter(Boolean)
@@ -83,7 +83,7 @@ function render(){
      b.append(small)
      b.className=chosen===d.id?'on':''
      b.setAttribute('aria-pressed',String(chosen===d.id))
-     b.onclick=()=>{chosen=d.id;render()}
+     b.onclick=()=>{if(!pending){chosen=d.id;render();buttons()}}
      $('list').append(b)
    }
    $('list').scrollTop=scroll
@@ -99,7 +99,7 @@ function render(){
  $('start').hidden=live
  $('stop').hidden=$('share').hidden=!live
  put('start',a?'选用已连接设备':'连接并开始采集')
- $('start').disabled=scan==='scanning'
+
  const issue=compare(d,live)
  const optional=sites(false).filter(s=>!d.channels.some(r=>r.site?.toUpperCase()===s))
  put('match',(issue||(live?'实际点位、采样率和质量符合要求':'声明匹配，连接后复核'))+(optional.length?'　可选缺少 '+join(optional):''))
@@ -119,43 +119,80 @@ function render(){
    put('next',!d.ready?'请先核对上方匹配与质量。':!d.share.metrics?'请开启本机指标共享以核实读数。':'请回复「已开始」，由助手核对本次共享读数。')
  }
 }
-async function send(action='state',extra={}){
- if(busy){if(action!=='state')pending=true;return}
+const controls=['scan','create','start','stop','metrics','raw','confirm']
+function action(button){
+ const key=button==='scan'||button==='create'?'':chosen
+ return view?.actions.find(a=>a.button===button&&a.id===key)
+}
+function buttons(){
+ for(const id of controls)$(id).disabled=!!pending||!action(id)
+ if(pending)put('hint','正在处理，请稍候…')
+}
+function schedule(ms){
+ clearTimeout(timer)
+ timer=setTimeout(refresh,ms)
+}
+async function refresh(){
+ if(busy)return
  busy=true
- if(action!=='state')put('problem','')
  try{
    const response=await fetch('/picker',{method:'POST',headers:{'Content-Type':'application/json','X-Open':'picker'},
-     body:JSON.stringify({action,revision:view?.revision,...extra}),signal:AbortSignal.timeout(20000)})
+     body:JSON.stringify({action:'state'}),signal:AbortSignal.timeout(20000)})
    const data=await response.json()
    if(!response.ok)throw Error(data.error||'请刷新后重试。')
    view=data
-   $('scan').disabled=false
+   let message=view.error
+   if(!view.enabled)message='当前设备组件仅支持查看，无法核验页面点击。请由助手检查兼容版本。'
+   if(pending&&view.outcome!==pending.before)pending=null
+   if(pending&&performance.now()-pending.time>20000){
+     message='未收到操作结果，请先核对当前设备。'
+     pending=null
+   }
+   put('problem',message)
    if(!chosen&&view.current)chosen=view.current.id
    render()
  }catch(e){
    view=null
    $('create').hidden=true
-   $('scan').disabled=true
    $('detail').hidden=true
    $('list').replaceChildren();signature=''
    put('active','当前设备待核实');put('badge','状态未核实')
    put('problem',e.message||'设备页已断开，请重新打开。')
  }finally{
    busy=false
-   if(pending){pending=false;put('problem','状态已更新，请再次点击。')}
+   buttons()
+   schedule(pending?250:1500)
  }
 }
-$('scan').onclick=()=>send(view?.scan==='scanning'?'cancel':'scan')
-$('create').onclick=()=>send('create')
-$('start').onclick=()=>{
- const a=view?.active.find(a=>a.id===chosen)
- send(a?'select':'connect',{id:chosen,epoch:a?.epoch})
+function activate(event){
+ const button=event.currentTarget
+ const plan=action(button.id)
+ if(!plan||pending||button.disabled||button.hidden||!button.getClientRects().length)return
+ if(!event.isTrusted||window.top!==window||document.visibilityState!=='visible'||
+    !document.hasFocus()||!navigator.userActivation?.isActive){
+   put('problem','请在当前设备页直接点击操作。')
+   return
+ }
+ const form=document.createElement('form')
+ form.method='post'
+ form.action='/picker/action'
+ form.autocomplete='off'
+ const field=document.createElement('input')
+ field.type='hidden'
+ field.name='intent'
+ field.value=plan.intent
+ form.append(field)
+ document.body.append(form)
+ pending={before:view.outcome,time:performance.now()}
+ buttons()
+ form.submit()
+ field.value=''
+ form.remove()
+ schedule(200)
 }
-for(const k of ['stop','metrics','raw','confirm'])$(k).onclick=()=>{
- const d=view?.current
- if(d&&chosen===d.id)send(k==='stop'?'disconnect':k,{id:d.id,epoch:d.epoch,enabled:!d.share[k],
-   channels:k==='confirm'?d.channels.map(r=>[r.name,r.site??null]):undefined})
-}
-send()
-setInterval(()=>send(),1500)
+for(const id of controls)$(id).addEventListener('click',activate)
+window.addEventListener('focus',()=>schedule(0))
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)schedule(0)})
+buttons()
+refresh()
 </script>
