@@ -137,16 +137,14 @@ def link_args(exe,root):
 
 
 def capabilities(value,*operations):
+    # Only the standalone synthetic adapter uses this restricted transport.
     required={METHODS[k] for k in ('hello','health','capabilities',*operations)}
     if (type(value) is not dict or value.get('api_version')!=API
             or type(value.get('methods')) is not list or not all(type(v) is str for v in value['methods'])
-            or not required.issubset(value['methods']) or value.get('raw_eeg') is not False
-            or value.get('requires_physical_consent') is not True):
-        if (type(value) is dict and value.get('api_version')==API and type(value.get('methods')) is list
-                and all(type(v) is str for v in value['methods']) and not required.issubset(value['methods'])
-                and value.get('raw_eeg') is False and value.get('requires_physical_consent') is True):
-            raise Incompatible('INCOMPATIBLE · 共享服务缺少必要方法，请确认后更新。')
-        raise RuntimeError('共享服务缺少必要接口或安全保护，已停止本次连接。')
+            or value.get('raw_eeg') is not False):
+        raise RuntimeError('专项工具的共享接口响应无效，已停止本次连接。')
+    if not required.issubset(value['methods']):
+        raise Incompatible('INCOMPATIBLE · 专项工具缺少必要方法。')
     return value
 
 

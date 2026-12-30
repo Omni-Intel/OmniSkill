@@ -1,8 +1,7 @@
 """Scoped consumer of the shared installation. No raw, socket, or persistent grant."""
-import argparse,json,re,os,subprocess,sys,threading,queue,time,math
+import re,threading,queue,time,math
 from pathlib import Path
-from runtime_loader import ensure,verify_host
-from runtime_probe import ApiError,health,link_env,link_args,request,response,relay_identity,capabilities
+from runtime_probe import ApiError,health,request,response,relay_identity,capabilities
 class ControlError(ValueError):
     """Only a fixed category may cross the preview boundary."""
     def __init__(self,code,message):
@@ -51,10 +50,9 @@ def valid_layout(rows):
             and len({r['name'].casefold() for r in rows})==len({r['site'].upper() for r in rows})==len(rows))
 
 
-def sources(call,*,control=False,listing=False):
+def sources(call,*,control=False):
     """Only listed synthetic profiles or the separately verified public recording."""
-    needs=['list']
-    if not listing or control:needs.extend(('connect','status','quality','disconnect'))
+    needs=['list','connect','status','quality','disconnect']
     if control:needs.extend(('app','library','allow','revoke','event'))
     caps=capabilities(call('capabilities'),*needs)
     choices=call('list')
@@ -259,83 +257,3 @@ class Pipe:
     def denied(self,app,codes):
         return (self.send('event',app) is None and self.last_error is not None
                 and self.last_error.code in codes)
-
-
-def session(p,source=None,app=None,confirmed=False,seconds=None):
-    pipe=Pipe(p);call=pipe.send
-    h=call('health')
-    entry_ns=time.monotonic_ns()
-    require(h['devices']==0,'当前会话已有设备，已停止本次操作')
-    require(seconds is None or app and type(seconds) is int and 1<=seconds<=60,'预览时间须为 1 至 60 秒')
-    def evidence():
-        current=call('health')
-        return dict(current,initial_sources=h['active_sources'],peak_sources=max(h['active_sources'],current['active_sources']))
-    catalog=sources(call,control=bool(app),listing=source is None)
-    if source is None:
-        return dict(evidence(),sources=list(catalog),profiles=options(catalog,None),connected=False,mode='device-adapters')
-    require(source in catalog,'请选择可用来源')
-    require(source!='musmet' or not app,'公开回放仅支持质量检查')
-    demand=control_input() if app else None
-    call('connect',source)
-    try:
-        report,binding=inspect_source(call,call('status'),catalog,demand,source)
-        report.update(source=source,provenance=report['active'],virtual=report['active']=='virtual')
-        if app:
-            require(confirmed,'尚未允许本局控制事件')
-            require(report['ready'] and binding,report['reason'] or '输入不符合要求')
-            require(call('app',app) is True,'应用会话异常')
-            try:
-                require(pipe.denied(app,{'NOT_AUTHORIZED'}),'预览前已有意外授权')
-                require(call('allow',app,confirmed=confirmed) is True,'本局授权未生效')
-                start=time.monotonic()
-                end=start+(seconds or 0)
-                check,actual=inspect_source(call,call('status'),catalog,demand,source)
-                require(check['ready'] and actual==binding,'授权期间来源发生变化')
-                stream=ControlStream(binding)
-                accepted=0
-                observations=[]
-                count=0
-                peak=h['active_sources']
-                next_check=start
-                while True:
-                    event=stream.read(pipe,app)
-                    accepted+=int(event['state']!='calibrating')
-                    count+=1
-                    now=time.monotonic()
-                    if now>=next_check or now>=end:
-                        info=evidence()
-                        observations.append(dict(ns=time.monotonic_ns(),events=count,health=info))
-                        peak=max(peak,info['active_sources'])
-                        next_check=now+.5
-                    if now>=end:break
-                    time.sleep(min(.2,end-now))
-                report.update(info)
-                report.update(entry=h,entry_ns=entry_ns,observations=observations,app=app,event=True,events=count,accepted=accepted,last_state=event['state'],seconds=seconds or 0,
-                              duration_ms=int((now-start)*1000),peak_sources=peak,
-                              before_authorized=False,authorized=True)
-            finally:
-                try:require(call('revoke') is True and pipe.denied(app,{'REVOKED','NOT_AUTHORIZED'}),'当前授权未正常结束')
-                finally:require(call('library') is True,'组件未返回设备管理')
-            report.update(revoked=True,after_authorized=False)
-        else:report.update(evidence())
-        return report
-    finally:call('disconnect')
-def main(args):
-    parser=argparse.ArgumentParser(prog='brain runtime',description='随机或公开回放，请在 Skill 的 HTML 设备页连接硬件。检查设备质量，结束即释放。')
-    parser.add_argument('action',choices=['devices','quality'])
-    parser.add_argument('--source',help='请使用本次 devices 返回的模拟或公开回放 ID')
-    a=parser.parse_args(args)
-    try:
-        require((a.action=='devices')==(a.source is None),'请明确选择设备来源')
-        root,state=ensure()
-        exe=verify_host()
-        with subprocess.Popen(link_args(exe,root),cwd=root,env=link_env(),stdin=subprocess.PIPE,stdout=subprocess.PIPE,stderr=subprocess.DEVNULL,close_fds=True,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0) as p:
-            try:report=session(p,a.source)
-            finally:
-                try:p.stdin.close()
-                except OSError:pass
-                try:p.wait(timeout=5)
-                except subprocess.TimeoutExpired:p.kill();p.wait()
-            require(p.returncode==0,'设备组件异常退出')
-        print(json.dumps(report,ensure_ascii=False))
-    except (ValueError,RuntimeError,OSError,KeyError,subprocess.SubprocessError) as exc:parser.error(str(exc))

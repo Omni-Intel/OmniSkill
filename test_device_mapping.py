@@ -46,7 +46,7 @@ def test_sources(profiles):
     ids=[p['device_id'] for p in descriptors]
     def choices(values,rows=profiles):
         return dev.sources(lambda op:values if op=='list' else dict(api_version='1.0',profiles=rows,
-                methods=list(runtime_probe.METHODS.values()),raw_eeg=False,requires_physical_consent=True))
+                methods=list(runtime_probe.METHODS.values()),raw_eeg=False))
     catalog=choices(ids+['musmet'])
     demand=dev.control_input()
     reject(choices,ids+['sim-other'])

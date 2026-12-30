@@ -358,22 +358,21 @@ def forward(ns):
     ns['__file__']=str(target)
     exec(SourcelessFileLoader(name,str(target)).get_code(name),ns)
 def run_tool(args):
+    if args in ([],['--help'],['-h']):
+        print('runtime setup | status | state | manager | app')
+        print('brain runtime manager (--open | --status) --requirements <本次需求文档绝对路径>')
+        raise SystemExit(0)
+    if args[:1]!=['app'] and args not in (['status'],['state']):
+        raise SystemExit('请使用 Skill 第 03 步设备页。由助手用 brain runtime manager --open --requirements <本次需求文档绝对路径> 打开，使用 --status 配合同一需求核对点位与质量。')
     os.environ["UV_PYTHON_DOWNLOADS"]="never"
     try:root,_=ensure()
     except (ValueError,OSError,RuntimeError) as e:raise SystemExit(str(e))
     exe=verify_host()
     if args[:1]==['app']:
         return create_app(root,exe,args[1:])
-    if args[:1]==['view']:
-        raise SystemExit('请使用 brain runtime manager --open；默认设备管理不再启动旧页面。')
-    if args in ([],['--help'],['-h']):
-        print('runtime setup | status | state | devices | manager | quality | app | preview')
-        raise SystemExit(0)
-    if args in (['status'],['state']):
-        from runtime_probe import probe
-        print(json.dumps(probe(root)))
-        raise SystemExit(0)
-    raise SystemExit('此命令需要专用的分析或本地采集工具。本版仅通过共享接口读取，不会另开采集。')
+    from runtime_probe import probe
+    print(json.dumps(probe(root)))
+    raise SystemExit(0)
 def create_app(root,exe,argv):
     import argparse
     a=argparse.ArgumentParser()
