@@ -6,7 +6,7 @@ do {
         try RuntimeLatest.install(home:home,transfer:transfer)
     })
 } catch is CancellationError {
-    report("已取消准备，未授权设备。")
+    report("已取消准备，未启动采集。")
     exit(130)
 } catch {
     report(error.localizedDescription)

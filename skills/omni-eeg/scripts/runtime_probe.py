@@ -146,7 +146,7 @@ def capabilities(value,*operations):
                 and all(type(v) is str for v in value['methods']) and not required.issubset(value['methods'])
                 and value.get('raw_eeg') is False and value.get('requires_physical_consent') is True):
             raise Incompatible('INCOMPATIBLE · 共享服务缺少必要方法，请确认后更新。')
-        raise RuntimeError('共享服务缺少必要接口或授权保护，已停止本次连接。')
+        raise RuntimeError('共享服务缺少必要接口或安全保护，已停止本次连接。')
     return value
 
 

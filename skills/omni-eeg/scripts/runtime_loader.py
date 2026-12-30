@@ -309,7 +309,7 @@ if __name__=='__main__':
     sys.path.insert(0,str(HERE))
     if len(sys.argv)!=3 or sys.argv[1] not in ('prepare','check'):raise SystemExit(2)
     try:print(_prepare(*target(),sys.argv[1]=='prepare',verify_host(),sys.argv[2]))
-    except KeyboardInterrupt:raise SystemExit('已取消，设备授权未改变。')
+    except KeyboardInterrupt:raise SystemExit('已取消，未改变设备连接。')
     except (RuntimeError,ValueError,OSError,sp.SubprocessError) as exc:raise SystemExit(str(exc))
 
 def cli(argv):
@@ -329,8 +329,8 @@ def cli(argv):
             path,_=ensure()
             state='installed'
             service=probe(path)
-        print('设备组件已就绪，尚未选择或授权设备。',file=sys.stderr,flush=True)
-    except KeyboardInterrupt:raise SystemExit('已取消，设备授权未改变')
+        print('设备组件已就绪，本次检查未启动采集。',file=sys.stderr,flush=True)
+    except KeyboardInterrupt:raise SystemExit('已取消，未改变设备连接')
     except (ValueError,RuntimeError,OSError,sp.SubprocessError) as exc:a.error(str(exc))
     print(json.dumps(dict(version=service['version'],protocol=service['protocol'],state=state,health='ready',scope='device-adapters',service=service)))
 
