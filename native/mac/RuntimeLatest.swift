@@ -49,7 +49,7 @@ enum RuntimeLatest {
         func urlSession(_ session:URLSession,dataTask:URLSessionDataTask,didReceive data:Data){
             guard valid,data.count<=cap-bytes.count else{valid=false;dataTask.cancel();return}
             bytes.append(data)
-            if cap>16384 {transfer.update("正在下载最新兼容版 · \(bytes.count) / \(cap) 字节",Double(bytes.count)/Double(cap))}
+            if cap>16384 {transfer.update("正在下载最新稳定版 · \(bytes.count) / \(cap) 字节",Double(bytes.count)/Double(cap))}
         }
         func urlSession(_ session:URLSession,task:URLSessionTask,didCompleteWithError error:Error?){
             valid=valid && error==nil;done.signal()
@@ -64,7 +64,7 @@ enum RuntimeLatest {
             session.dataTask(with:u).resume()
             while done.wait(timeout:.now()+0.2) == .timedOut{try transfer.check()}
             try transfer.check()
-            guard valid else{throw SetupIssue("无法获取最新兼容版，请检查网络或稍后重试。未切换已有组件。")}
+            guard valid else{throw SetupIssue("无法获取最新稳定版，请检查网络或稍后重试。未切换已有组件。")}
             return bytes
         }
     }

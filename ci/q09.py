@@ -3,7 +3,7 @@ import hashlib,json,re,sys
 from pathlib import Path
 # Q09 v1.4 plus mandatory GitHub to normal chat install. A second person must follow the actual submitted release.
 CREATE='B.official B.github B.host B.idea B.runtime B.reuse B.device B.metric'.split()+['B.%02d'%i for i in range(1,12)]+' B.preview B.dropout B.retry B.rollback B.register B.login B.pair B.confirm B.submit B.review B.approve B.visible B.share'.split()
-PLAY='A.entry A.guest B.visitor A.download A.install A.launch B.download A.absent A.confirm A.progress A.cancel A.offline A.retry A.slow A.verify A.runtime A.health A.resume A.select A.random A.replay A.quality A.deny A.mismatch A.consent B.play A.result A.revoke B.exit A.second A.reuse A.reauthorize A.secondResult A.secondExit A.dropout A.restart A.upgrade'.split()
+PLAY='A.entry A.guest B.visitor A.download A.install A.launch B.download A.absent A.confirm A.progress A.cancel A.offline A.retry A.slow A.verify A.runtime A.health A.resume A.select A.random A.replay A.quality A.deny A.mismatch A.consent B.play A.result A.revoke B.exit A.second A.reuse A.reauthorize A.secondResult A.secondExit A.dropout A.restart'.split()
 STEPS=CREATE+PLAY
 def journey_gate(m,r,folder):
  import math,datetime as dt,urllib.parse as url
@@ -199,7 +199,7 @@ def facts(m,r,platform,rows):
  for n in range(1,12):
     f=proc['B.%02d'%n]['facts']
     need(f['step']==n and f['answeredInHost'] is True and real(f['userResponse']) and real(f['hostResult']),'11 host interactions')
- for k,expected in {'B.submit':'submitted','B.review':'rules-passed','B.approve':'approved','B.visible':'public','B.share':'shared','B.visitor':'anonymous-visible','B.download':'verified','B.play':'playing','A.cancel':'cancelled-clean','A.offline':'bundle-error-visible','A.retry':'retried','A.runtime':'installed-atomically','A.resume':'device-picker-resumed','A.dropout':'signal-lost-rejected','A.restart':'recovered','A.upgrade':'previous-data-preserved','A.deny':'no-access','A.mismatch':'blocked','B.dropout':'signal-lost-rejected','B.retry':'recovered','B.rollback':'prior-state-restored'}.items():
+ for k,expected in {'B.submit':'submitted','B.review':'rules-passed','B.approve':'approved','B.visible':'public','B.share':'shared','B.visitor':'anonymous-visible','B.download':'verified','B.play':'playing','A.cancel':'cancelled-clean','A.offline':'bundle-error-visible','A.retry':'retried','A.runtime':'installed-atomically','A.resume':'device-picker-resumed','A.dropout':'signal-lost-rejected','A.restart':'recovered','A.deny':'no-access','A.mismatch':'blocked','B.dropout':'signal-lost-rejected','B.retry':'recovered','B.rollback':'prior-state-restored'}.items():
     need(proc[k]['facts']['observed']==expected,'observed '+k)
  for k in ('B.submit','B.review','B.approve','B.visible','B.download'):
     need(proc[k]['facts']['digest']==proc[k]['releaseId'].split('/')[-1],'verified release')
@@ -224,15 +224,6 @@ def facts(m,r,platform,rows):
  v=proc['B.runtime']['facts']
  need(v['loadedSource']=='online' and type(v['runtimeRequests']) is int and v['runtimeRequests']>=2
       and v['signatureVerified'] is True and v['indexSha256']==art[index] and v['digest']==art[runtime],'Skill online installation')
- up=proc['A.upgrade']['facts']
- need(up['reason']=='incompatible' and up['bundleVerified'] is True and up['bundleDigest']==art[runtime]
-      and up['signatureVerified'] is True and up['indexSha256']==art[index] and up['digest']==art[runtime]
-      and type(up['runtimeRequests']) is int and type(proc['A.upgrade']['downloads']) is int,
-      'Wave must verify the signed bundle before upgrading')
- # This frozen journey upgrades an earlier incompatible release to the current
- # bundle. A later capability rejection is a separate negotiation and request.
- need(up['loadedSource']=='bundled' and up['runtimeRequests']==0 and proc['A.upgrade']['downloads']==0
-      and up['bundleNegotiated'] is True,'Wave skipped its compatible bundled release')
  if platform=='Windows':
     need(f['container']==art['OmniWave-Windows.zip'] and f['abi'] in ('312','313'),'Windows installer host')
  # The failure-and-retry observation above is separate from the trusted offline success.

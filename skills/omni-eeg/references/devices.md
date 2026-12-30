@@ -1,6 +1,6 @@
 ## 运行前检查
 
-只讨论创意时不执行。实际需要运行时由助手使用本技能安装目录内的绝对路径，保持项目工作目录。下方 `$scripts` 是安装目录中的 scripts 绝对路径。无参数只核验本机可用性，不联网查新，不授权。只在缺失或明确接口不兼容、用户同意安装或升级后加入确认参数，失败时报告实际原因。签名、系统权限、文件或占用异常不得当作缺失。
+只讨论创意时不执行。实际需要运行时由助手使用本技能安装目录内的绝对路径，保持项目工作目录。下方 `$scripts` 是安装目录中的 scripts 绝对路径。无参数只核验本机可用性，不联网查新，不启动采集。只在缺少组件或当前所需接口、用户同意安装或升级后加入确认参数，失败时报告实际原因。签名、系统权限、文件或占用异常不得当作缺失。
 
 - Apple 芯片 Mac 先运行 `"$scripts/setup-mac.command"`。确认后用 `"$scripts/setup-mac.command" --confirm`。原生入口校验共享服务的受保护的安装记录和私有宿主，缺失时从官方 GitHub 稳定发行获取官方 Runtime 安装器（核对发行清单和 SHA-256）。无需另装 Python。后续 `brain` 操作使用 `"$scripts/setup-mac.command" --brain`，合成检查用 `"$scripts/setup-mac.command" --virtual-check`。
 - Windows x64 用 PowerShell 执行 `& "$scripts\setup-windows.ps1"`。确认后加 `-InstallConfirmed`。复用安装包内核验过的共享私有解释器；缺少 Runtime 时经确认只下载同一官方 Runtime 安装包，不另装 Python。核验通过后单独执行 `$python = & "$scripts\setup-windows.ps1" -PrintInterpreter`，检查退出码为零后用 `& $python -ISB -X utf8 "$scripts\brain"` 加子命令。不要把查询路径和安装确认参数组合。

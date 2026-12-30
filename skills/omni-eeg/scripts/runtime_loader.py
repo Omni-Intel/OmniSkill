@@ -279,7 +279,7 @@ def ensure(install=False):
     safe(root)
     signed=discover(root)
     if not signed:
-        if not install:raise ValueError('MISSING · 未找到已核验的组件，请确认后自动获取最新兼容版。')
+        if not install:raise ValueError('MISSING · 未找到已核验的组件，请确认后自动获取最新稳定版。')
         acquire()
         return ensure(False)[0],'installed'
     path=root/signed['version']

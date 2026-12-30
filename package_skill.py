@@ -24,7 +24,7 @@ def build(destination):
     if any(p.is_symlink() for p in SRC.rglob('*')) or set(files)!=scripts|docs:
         raise ValueError('Skill 目录与安装清单不一致，停止打包')
     if 'scripts/runtime_latest.py' not in files or any(n.endswith(('.pyc','runtime-lock.json')) for n in files):
-        raise ValueError('发行包必须使用 API 发现和最新兼容版下载器')
+        raise ValueError('发行包必须使用 API 发现和最新稳定版下载器')
     data={name:p.read_bytes() for name,p in files.items()}
     native=data['scripts/OmniSkillBootstrap']
     if (native[:4]!=bytes.fromhex('cffaedfe') or len(native)>1048576 or

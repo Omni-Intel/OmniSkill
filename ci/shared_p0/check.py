@@ -14,7 +14,7 @@ ORDERS = ('wave_first', 'skill_first', 'cold_race')
 ROLES = ('wave', 'skill')
 CHECKS = (
     'wave_consent skill_consent wave_revoke skill_revoke cross_read_denied '
-    'old_version_denied forgery_denied replay_denied clean_exit_survived '
+    'invalid_api_denied forgery_denied replay_denied clean_exit_survived '
     'crash_survived idle_rejoin no_reinstall'
 ).split()
 UX = (
@@ -175,7 +175,7 @@ def evaluate(doc, root, manifest, link, cycle, integration=False):
             require(consent['denied_before'] is True and integer(consent['explicit_actions']) and
                     consent['explicit_actions']==1 and integer(consent['events_after'],1),'invalid consent')
             require(revoke['denied_after'] is True and integer(revoke['other_events_after'],1),'revoke isolation failed')
-        for key in ('old_version_denied','forgery_denied','replay_denied'):
+        for key in ('invalid_api_denied','forgery_denied','replay_denied'):
             require(p[key]['denied'] is True and integer(p[key]['leaked_events']) and p[key]['leaked_events']==0,'unsafe access')
         require(all(p['cross_read_denied'][k] is True for k in ('wave_denied','skill_denied')),'one-way isolation')
         for key in ('clean_exit_survived','crash_survived'):

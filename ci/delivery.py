@@ -589,7 +589,7 @@ def s0_results(path, r, folder, trial=False):
                         and warm['staleAfterStop'] == 0 and byid['A.secondExit']['end'] <= stamp(warm['time']),
                         'S0 shared lifecycle')
         case_profiles = {a['profile'] for a in report['s0'][platform].values()}
-        for scenario in ('noPython','migration','contention'):
+        for scenario in ('noPython','contention'):
             v = s0_proof(folder,r['s0Cases'][platform][scenario],
                          dict(platform=platform,stage=scenario,mode='separate',manifest=report['manifest'],
                               cycle=m['cycle'],release=m['release'],host=bound['host']),seen)
@@ -609,10 +609,6 @@ def s0_results(path, r, folder, trial=False):
                             and v['healthy'] is True and v['manualPython'] is False, 'S0 portable Windows test')
                 else:
                     require(v['guidanceShown'] is True and v['coldInstall']=='BLOCKED','S0 no Python guidance')
-            elif scenario == 'migration':
-                require(re.fullmatch(r'[0-9]+(?:[.][0-9]+)+',v['previous']) and v['previous'] != m['engine']
-                        and v['current'] == m['engine']
-                        and v['rollbackVerified'] is True, 'S0 migration')
             else:
                 require(v['busyDetected'] is True and v['forcedStop'] is False and v['retryHealthy'] is True,
                         'S0 conflict recovery')

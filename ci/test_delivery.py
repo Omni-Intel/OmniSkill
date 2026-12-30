@@ -138,7 +138,6 @@ def followups(root, report, m):
         for name,values in {
           'noPython':dict(pythonPresent=False,runtimePresent=False,addedPython=False,
                           guidanceShown=True,coldInstall='BLOCKED'),
-          'migration':dict(previous='1.0', current=m['engine'],rollbackVerified=True),
           'contention':dict(busyDetected=True,forcedStop=False,retryHealthy=True)}.items():
             data = dict(values,mode='separate',status='PASS',time=iso(t(.75)),dataPreserved=True,
                         stage=name,host=b['host'],profile=token('aux'+platform+name),manifest=report['manifest'],
@@ -464,7 +463,7 @@ class TestS0(unittest.TestCase):
                 self.reject(refs['reuse'],field,bad,check)
             cases = r['s0Cases'][osname]
             for key,field,bad in [('noPython','coldInstall','PASS' if osname=='Mac' else 'BLOCKED'),('noPython','addedPython',True),
-                                  ('contention','forcedStop',True),('migration','rollbackVerified',False)]:
+                                  ('contention','forcedStop',True)]:
                 self.reject(cases[key],field,bad,check)
 
 

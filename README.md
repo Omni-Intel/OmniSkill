@@ -1,6 +1,6 @@
 # Omni EEG · GitHub 源码内测候选
 
-本候选按应用 API 1.0 和所需能力复用共享 Runtime，安装包版本独立演进。Skill 只携带启动和校验工具。兼容时不查新、不下载。缺失或已确认接口不兼容时，用户同意后由助手获取并验证适用于本机的最新稳定兼容版。若发布通道尚未开放，保留现有环境并说明停点。
+本候选使用本轮 Runtime 和内置 SDK。Skill 只携带启动和校验工具。当前组件就绪时不查新、不下载。缺少组件或本轮所需接口时，用户同意后由助手获取并验证当前平台的最新稳定版。若发布通道尚未开放，保留现有环境并说明停点。
 
 第 03 步由 Skill 在 Agent 内打开本机 HTML 设备页。需要 Runtime 提供 `device_control.browser_action = loopback-navigation/1`、`source_sharing.policy = local-open/1` 和官方本机 SDK。安装 Skill 本身不会更新 Runtime。
 

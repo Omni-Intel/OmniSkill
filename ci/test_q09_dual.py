@@ -41,7 +41,7 @@ def test_dual():
         'B.download':'verified','B.play':'playing','A.cancel':'cancelled-clean',
         'A.offline':'bundle-error-visible','A.retry':'retried','A.runtime':'installed-atomically',
         'A.resume':'device-picker-resumed','A.dropout':'signal-lost-rejected',
-        'A.restart':'recovered','A.upgrade':'previous-data-preserved','A.deny':'no-access',
+        'A.restart':'recovered','A.deny':'no-access',
         'A.mismatch':'blocked','B.dropout':'signal-lost-rejected','B.retry':'recovered',
         'B.rollback':'prior-state-restored'}
     def receipt(item,key):
@@ -91,12 +91,9 @@ def test_dual():
             if k in ('A.progress','A.slow'):f['transfer']='bundled-installer'
             if k in ('A.progress','A.cancel','A.offline','A.retry','A.slow','A.verify','A.runtime','A.health','A.reuse','B.reuse'):
                 f.update(loadedSource='reused' if k.endswith('.reuse') else 'bundled',runtimeRequests=0)
-            if k in ('B.runtime','A.upgrade'):
+            if k=='B.runtime':
                 f.update(loadedSource='online',runtimeRequests=2,signatureVerified=True,
                          indexSha256=art['omni-runtime-api1-'+target+'.json'],digest=item['runtime'])
-            if k=='A.upgrade':
-                f.update(reason='incompatible',loadedSource='bundled',runtimeRequests=0,bundleVerified=True,
-                         bundleDigest=item['runtime'],bundleNegotiated=True)
             if k=='A.offline':
                 f['offlinePair']=dict(reason='missing',source='bundled',networkAvailable=False,runtimeRequests=0,version=m['engine'],platform=target,
                     digest=item['runtime'],indexSha256=art['omni-runtime-api1-'+target+'.json'],
@@ -180,12 +177,6 @@ def test_dual():
         invalid(os,'A.verify',changes={'loadedSource':'online'})
         invalid(os,'A.verify',changes={'runtimeRequests':1})
         invalid(os,'A.health',changes={'runtimeRequests':1})
-        invalid(os,'A.upgrade',changes={'reason':'expired'})
-        invalid(os,'A.upgrade',changes={'bundleVerified':False})
-        invalid(os,'A.upgrade',changes={'bundleDigest':digest('wrong-bundle')})
-        invalid(os,'A.upgrade',changes={'bundleNegotiated':False})
-        invalid(os,'A.upgrade',changes={'loadedSource':'online','runtimeRequests':2})
-        invalid(os,'A.upgrade',{'downloads':1})
         invalid(os,'A.reuse',changes={'loadedSource':'bundled'})
         invalid(os,'B.runtime',changes={'loadedSource':'bundled'})
         invalid(os,'B.reuse',changes={'runtimeRequests':1})
@@ -205,7 +196,7 @@ def test_dual():
         invalid(os,'B.visitor',{'entry':'https://example.org/other'},{'url':'https://example.org/other'})
         invalid(os,'B.play',{'releaseId':row('A.second')['releaseId']})
         invalid(os,'A.slow',{'start':row('A.retry')['end']-1})
-        invalid(os,'A.upgrade',{'end':1609462802})
+        invalid(os,'A.restart',{'end':1609462802})
         t=row('A.slow')['start']
         for samples in ([[t,1],[t+10,100]],[[t,1],[t+5,50],[t+9,100]],
                         [[t,1],[t+5,50],[t+16,100]],[[t,1],[t,50],[t+10,100]],
