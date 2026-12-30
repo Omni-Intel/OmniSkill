@@ -209,6 +209,10 @@ def probe(path):
         args[-1]='local-app'
         link,expected=relay_identity(root)
         if link!=Path(args[-3]):raise RuntimeError('共享连接器已变化，请重新核验')
+        # The full inventory has already been verified. Some earlier relays
+        # cannot even launch a local-app client, so check the SDK first.
+        if not (root/'omni.pyc').is_file():
+            raise Incompatible('INCOMPATIBLE · 当前运行组件未提供本机直读 SDK，请确认更新。')
         with subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL,cwd=root,env=link_env(),close_fds=True,
                               creationflags=subprocess.CREATE_NO_WINDOW if windows else 0) as child:
@@ -220,10 +224,7 @@ def probe(path):
                 raise
             if child.returncode:
                 raise RuntimeError('共享设备服务未就绪，请检查安装版本与系统许可，已有连接不会被抢占。')
-            result=_validate(output,child.pid,expected)
-            if not (root/'omni.pyc').is_file():
-                raise Incompatible('INCOMPATIBLE · 安装中缺少本机读取 SDK，请确认更新。')
-            return result
+            return _validate(output,child.pid,expected)
     except subprocess.TimeoutExpired:
         raise RuntimeError('设备组件启动超时，请稍后重试。') from None
     except (OSError,KeyError):
