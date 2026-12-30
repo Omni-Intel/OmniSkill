@@ -1,27 +1,20 @@
-"""Open the Runtime-owned native manager only after authenticated discovery.
-
-No HTTP server, device operations, hardware SDK, or Wave dependency here.
-"""
+"""Skill step 03. One loopback HTML view, verified local relay, no capture owner."""
 import argparse
+import http.client
 import json
 import os
-import plistlib
 import queue
 import threading
-import time
 import re
 import subprocess
 import sys
+import tempfile
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 import runtime_loader as loader
+import runtime_probe as probe
 
-IDENTITY = 'runtime-ui-identity.json'
-MAC_SCHEMA = 'omni.runtime-device-ui/1'
-WINDOWS_SCHEMA = 'omni.runtime-device-ui/2'
-SCHEMA = MAC_SCHEMA
-BUNDLE_ID = 'cn.omni.runtime.devices'
-MAC_ENTRY = 'Applications/OmniRuntime.app'
 REQUEST_SCHEMA = 'omni.runtime.device-requirements/1'
 
 
@@ -34,84 +27,13 @@ class SharedSourceUnavailable(RuntimeError):
     pass
 
 
-SHARING_HINT = ('当前所选设备未出现在本机指标共享的活动来源中。请在 OmniRuntime 管理器核对设备仍已连接，'
+SHARING_HINT = ('当前所选设备未出现在本机指标共享的活动来源中。请在 Skill 设备页核对设备仍已连接，'
                 '由本人开启本机指标共享；不会替你开始采集或开启原始脑电共享。')
 
 
 def require(condition):
     if not condition:
-        raise ValueError('Runtime 设备管理入口身份或完整性异常，已停止。')
-
-
-def read_identity(root, signed):
-    # A missing entry in an otherwise verified inventory is capability absence,
-    # never a reason to try an unchecked file already present in Applications.
-    loader.check(root, signed)
-    raw_manifest = loader._binding_bytes(root / 'runtime.json', 8388608)
-    require(loader.sha(raw_manifest) == signed['manifest'])
-    manifest = json.loads(raw_manifest)
-    if IDENTITY not in manifest['files']:
-        raise ManagerUnavailable('INCOMPATIBLE · 本机 Runtime 不含独立设备管理界面；需获取支持该能力的正式发行版本。')
-    raw = loader._binding_bytes(root / IDENTITY, 4096)
-    require(loader.sha(raw) == manifest['files'][IDENTITY])
-    from runtime_probe import _unique
-    record = json.loads(raw, object_pairs_hook=_unique)
-    require(type(record) is dict and record.get('schema') in (MAC_SCHEMA, WINDOWS_SCHEMA))
-    return record
-
-
-def verify_mac(record):
-    require(record.get('schema') == MAC_SCHEMA and set(record) == {'schema', 'bundle_id', 'entry', 'image_sha256', 'cdhash'}
-            and record['bundle_id'] == BUNDLE_ID and record['entry'] == MAC_ENTRY
-            and type(record['image_sha256']) is str and re.fullmatch('[0-9a-f]{64}', record['image_sha256'])
-            and type(record['cdhash']) is str and re.fullmatch('[0-9a-f]{40}', record['cdhash']))
-    home = Path.home().resolve()
-    app = home / MAC_ENTRY
-    for p in (app.parent, app, app / 'Contents', app / 'Contents/MacOS'):
-        loader.safe(p)
-        require(p.is_dir() and p.resolve() == p)
-    plist = plistlib.loads(loader._binding_bytes(app / 'Contents/Info.plist', 65536))
-    require(plist.get('CFBundleIdentifier') == BUNDLE_ID and plist.get('CFBundleExecutable') == 'OmniRuntime')
-    executable = app / 'Contents/MacOS/OmniRuntime'
-    require(loader.sha(loader._binding_bytes(executable, 134217728)) == record['image_sha256']
-            and os.access(executable, os.X_OK))
-    # Ad-hoc code signatures are not publisher identity: the verified installed engine
-    # inventory above authenticates the exact image and cdhash. OS checks stay enabled.
-    verify = subprocess.run(['/usr/bin/codesign', '--verify', '--strict', '--all-architectures', str(app)],
-                            capture_output=True, timeout=30, check=False)
-    require(verify.returncode == 0)
-    detail = subprocess.run(['/usr/bin/codesign', '--display', '--verbose=4', str(app)],
-                            capture_output=True, timeout=10, check=False)
-    out = detail.stdout + detail.stderr
-    require(detail.returncode == 0 and
-            re.findall(rb'^CDHash=([0-9a-f]{40})$', out, re.M) == [record['cdhash'].encode()] and
-            re.findall(rb'^Identifier=([^\r\n]+)$', out, re.M) == [BUNDLE_ID.encode()])
-    return app
-
-
-def verify_windows(root, record):
-    require(set(record) == {'schema','platform','bundle_id','entry','image_sha256'} and
-            record['schema']==WINDOWS_SCHEMA and record['platform']=='Windows' and
-            record['bundle_id']==BUNDLE_ID and record['entry']=='device-manager/OmniRuntime.exe' and
-            type(record['image_sha256']) is str and re.fullmatch('[a-f0-9]{64}',record['image_sha256']))
-    base=root.parent
-    require(base == loader.target()[0])
-    exe=base/'device-manager'/'OmniRuntime.exe'
-    for directory in (base,exe.parent):
-        loader.safe(directory)
-        require(directory.is_dir() and directory.resolve()==directory)
-    require(exe.resolve()==exe and loader.sha(loader._binding_bytes(exe,134217728))==record['image_sha256'])
-    # The official installer owns the local protected tree and exact image.
-    # No custom thumbprint, app registration or anti-OS bypass.
-    return exe
-
-
-def verified_entry(root, signed):
-    record = read_identity(root, signed)
-    if sys.platform == 'darwin':
-        return verify_mac(record)
-    if sys.platform=='win32':return verify_windows(root,record)
-    raise ManagerUnavailable('UNSUPPORTED · 当前平台尚无适用的 Runtime 原生设备管理入口。')
+        raise ValueError('设备来源或接口校验异常，已停止。')
 
 
 def read_requirements(path):
@@ -138,83 +60,11 @@ def read_requirements(path):
     return req, loader.sha(raw)
 
 
-def open_manager(root, signed, request_path):
-    request_path = Path(request_path).absolute()
-    req, digest = read_requirements(request_path)
-    app = verified_entry(root, signed)
-    require(loader.discover(root.parent) == signed)
-    require(read_requirements(request_path) == (req, digest))
-    if sys.platform=='win32':
-        # Normal OS launch, no elevation or signature bypass. Do not wait for manager lifetime.
-        subprocess.Popen([str(app),str(request_path)],cwd=app.parent,stdin=subprocess.DEVNULL,
-                         stdout=subprocess.DEVNULL,stderr=subprocess.DEVNULL,close_fds=True)
-    else:
-        result=subprocess.run(['/usr/bin/open','-a',str(app),str(request_path)],capture_output=True,timeout=30,check=False)
-        if result.returncode:raise RuntimeError('系统未能打开 Runtime，请检查系统提示，不要绕过保护。')
-    return {'launch_requested': True, 'connected': None, 'runtime_version': signed['version'], 'requirements_sha256': digest,
-            'note': '已请求打开 OmniRuntime 设备管理器；请本人确认窗口、选择设备并开始采集。尚未验证窗口或连接。'}
-
-
-def current(confirmed=False):
+def current(_confirmed=False):
     root, _ = loader.ensure()
     signed = loader.discover(root.parent)
     require(signed and root.name == signed['version'])
-    try:
-        verified_entry(root, signed)
-    except ManagerUnavailable:
-        if not confirmed:
-            raise
-        if sys.platform not in ('darwin','win32'):raise
-        # Capability upgrade, not a forced reinstall. Existing verified service
-        # must be idle under the same install guard; never terminate another owner.
-        loader.acquire(incompatible=signed)
-        root, _ = loader.ensure()
-        signed = loader.discover(root.parent)
-        require(signed and root.name == signed['version'])
-        verified_entry(root, signed)
     return root, signed
-
-
-STATE_SCHEMA = 'omni.runtime-device-manager-state/1'
-
-
-def check_process_alive(pid):
-    # The receipt is an observational hint only. In particular, os.kill(pid, 0)
-    # is a POSIX liveness probe, NOT a safe Windows process query.
-    if os.name != 'nt':
-        os.kill(pid,0)
-        return
-    import ctypes as c
-    from ctypes import wintypes as w
-    require(1<pid<=0xffffffff)
-    k=c.WinDLL('kernel32.dll',use_last_error=True,winmode=0x800)
-    k.OpenProcess.argtypes=(w.DWORD,w.BOOL,w.DWORD);k.OpenProcess.restype=w.HANDLE
-    k.WaitForSingleObject.argtypes=(w.HANDLE,w.DWORD);k.WaitForSingleObject.restype=w.DWORD
-    k.CloseHandle.argtypes=(w.HANDLE,);k.CloseHandle.restype=w.BOOL
-    handle=k.OpenProcess(0x00100000,False,pid)  # SYNCHRONIZE only; no termination rights
-    require(bool(handle))
-    try:require(k.WaitForSingleObject(handle,0)==258)  # WAIT_TIMEOUT means still running
-    finally:k.CloseHandle(handle)
-
-
-def state_receipt(root, req):
-    """Only a fresh selection hint, not a grant or readiness proof."""
-    from runtime_probe import _unique
-    raw = loader._binding_bytes(root.parent / 'device-manager-state.json', 16384)
-    value = json.loads(raw, object_pairs_hook=_unique)
-    now = time.time()
-    require(type(value) is dict and value.get('schema') == STATE_SCHEMA and
-            set(value) == {'schema','pid','updatedAt','requirement','selected'} and
-            type(value['pid']) is int and value['pid'] > 1 and
-            type(value['updatedAt']) in (int,float) and 0 <= now-value['updatedAt'] <= 5 and
-            value['requirement'] == req)
-    check_process_alive(value['pid'])  # liveness only; receipt does not authorize a connection
-    selected = value['selected']
-    require(selected is None or (type(selected) is dict and set(selected)=={'id','source','epoch'} and
-            type(selected['id']) is str and 0<len(selected['id'])<=256 and selected['id'].isprintable() and
-            type(selected['source']) is str and bool(re.fullmatch('[A-Za-z][A-Za-z0-9_.-]{0,63}',selected['source'])) and
-            (type(selected['epoch']) is int or type(selected['epoch']) is str and 0<len(selected['epoch'])<=128)))
-    return value
 
 
 def status_match(req, selected, actual):
@@ -276,90 +126,371 @@ def shared_match(choices, selected):
     return share
 
 
-def reader_status(root, selected):
-    """Bind only an existing confirmed source with the Runtime reader role."""
-    from runtime_probe import relay_identity, link_args, link_env, request, response, health, capabilities, ApiError
-    exe = loader.verify_host()
-    link, expected = relay_identity(root)
-    args = link_args(exe, root)
-    require(Path(args[-3]) == link and args[-1] == 'skill')
-    args[-1] = 'reader'
-    with subprocess.Popen(args, cwd=root, env=link_env(), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
-                          stderr=subprocess.DEVNULL, close_fds=True,
-                          creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0)) as child:
-        messages = queue.Queue(maxsize=2)
+class Relay:
+    """Serialize calls to one authenticated, role-limited local connector."""
+    def __init__(self, root, role):
+        self.root, self.role = root, role
+        self.serial = 0
+
+    def __enter__(self):
+        link, expected = probe.relay_identity(self.root)
+        args = probe.link_args(loader.verify_host(), self.root)
+        require(Path(args[-3]) == link and args[-1] == 'skill')
+        args[-1] = self.role
+        self.child = subprocess.Popen(args, cwd=self.root, env=probe.link_env(),
+            stdin=subprocess.PIPE, stdout=subprocess.PIPE, stderr=subprocess.DEVNULL,
+            close_fds=True, creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0))
+        self.messages = queue.Queue(maxsize=2)
+
         def read():
             try:
-                for row in iter(lambda:child.stdout.readline(65537), b''):
-                    messages.put_nowait(row)
-                    if len(row)>65536: break
+                for line in iter(lambda:self.child.stdout.readline(65537), b''):
+                    self.messages.put_nowait(line)
+                    if len(line)>65536: break
             finally:
-                try: messages.put_nowait(b'')
-                except queue.Full: pass
+                self.messages.put_nowait(b'')
         threading.Thread(target=read,daemon=True).start()
-        serial=0
-        def call(op,key=''):
-            nonlocal serial
-            serial += 1
-            child.stdin.write(request(serial,op,key)); child.stdin.flush()
-            return response(messages.get(timeout=10), serial)
-        bound=False; sharing_phase=False
         try:
-            call('hello')
-            identity=health(call('health'),child.pid,expected=expected)
-            caps=capabilities(call('capabilities'),'shared.list','connect','status','disconnect')
-            policy=caps.get('source_sharing')
-            if not isinstance(policy,dict) or policy.get('policy')!='manager-owner-epoch/2':
-                raise ManagerUnavailable('INCOMPATIBLE · Runtime 未提供当前独立指标/原始共享契约，请核对发行版本。')
-            require(policy.get('metrics_default') is False and policy.get('raw_default') is False and
-                    policy.get('source_selection')=='user' and policy.get('attach_only') is True and
-                    policy.get('consumer_extends_capture') is False)
-            sharing_phase=True
-            initial=shared_match(call('shared.list'),selected)
-            call('connect',selected['id']); bound=True
-            first=call('status')
-            final=shared_match(call('shared.list'),selected)
-            second=call('status')  # verifies same reader binding after sharing snapshot; off/on cannot reuse a revoked reader
+            self.call('runtime.negotiate',versions=[probe.API])
+            self.identity = probe.health(self.call('runtime.health'),self.child.pid,expected=expected)
+            self.refresh()
+            return self
+        except BaseException:
+            self.close()
+            raise
 
-            health(call('health'),child.pid,identity)
+    def refresh(self):
+        caps = probe.capabilities(self.call('runtime.capabilities'),'shared.list','connect','status','disconnect')
+        policy = caps.get('source_sharing',{})
+        require(policy.get('policy')=='manager-owner-epoch/2' and
+                policy.get('metrics_default') is False and policy.get('raw_default') is False and
+                policy.get('source_selection')=='user' and policy.get('attach_only') is True and
+                policy.get('consumer_extends_capture') is False)
+        if self.role=='local-app':
+            control = caps.get('device_control',{})
+            methods = {'devices.'+k for k in ('managed.list','managed.select','disconnect',
+                'share.status','share.set','quality','confirmMapping','scan.start','scan.cancel','scan.results')}
+            if not (methods.issubset(caps['methods']) and control.get('policy')=='runtime-owner/1'
+                    and control.get('owner_lifetime')=='runtime' and control.get('user_action_required') is True):
+                raise ManagerUnavailable('INCOMPATIBLE · 缺少共享设备控制接口。')
+        self.caps = caps
+
+    def call(self, method, **params):
+        self.serial += 1
+        packet = dict(api=probe.API,id=self.serial,method=method,params=params)
+        self.child.stdin.write((json.dumps(packet,allow_nan=False)+'\n').encode())
+        self.child.stdin.flush()
+        try:
+            return probe.response(self.messages.get(timeout=15),self.serial)
+        except queue.Empty as exc:
+            self.close()
+            raise RuntimeError('设备响应超时，请重新打开设备页。') from exc
+
+    def close(self):
+        try: self.child.stdin.close()
+        except OSError: pass
+        try: self.child.wait(timeout=5)
+        except subprocess.TimeoutExpired:
+            self.child.kill()
+            self.child.wait()
+            raise RuntimeError('设备连接器未正常释放。')
+        self.child.stdout.close()
+        require(self.child.returncode==0)
+
+    def __exit__(self,*args):
+        self.close()
+
+
+def reader_status(root, selected):
+    with Relay(root,'reader') as relay:
+        call = relay.call
+        bound = False
+        try:
+            initial = shared_match(call('devices.shared.list'),selected)
+            call('devices.connect',key=selected['id'])
+            bound = True
+            first = call('devices.status')
+            final = shared_match(call('devices.shared.list'),selected)
+            second = call('devices.status')
+            probe.health(call('runtime.health'),relay.child.pid,relay.identity)
             return first,second,initial,final
-        except ApiError as exc:
-            if sharing_phase and exc.code in ('REVOKED','DISCONNECTED','NOT_AUTHORIZED'):
+        except probe.ApiError as exc:
+            if exc.code in ('REVOKED','DISCONNECTED','NOT_AUTHORIZED'):
                 raise SharedSourceUnavailable(SHARING_HINT) from exc
             raise
-        except queue.Empty as exc:
-            raise RuntimeError('Runtime 只读状态查询超时；本次设备未验证。') from exc
         finally:
-            try:
-                if bound: require(call('disconnect') is True)  # reader binding only, not collection owner
-            finally:
-                try: child.stdin.close()
-                except OSError: pass
-                try: child.wait(timeout=5)
-                except subprocess.TimeoutExpired:
-                    child.kill(); child.wait()
-                    raise RuntimeError('只读连接未正常释放，不能确认本次状态。')
-                require(child.returncode==0)
+            if bound: require(call('devices.release') is True)
+
+
+def preview(item, profiles):
+    """Only registry-bound layouts. A BLE name alone proves no wiring."""
+    source = item['source']
+    count = item.get('channels')
+    if source=='virtual':
+        matches = [p for p in profiles if p.get('category')=='synthetic' and p.get('device_id')==item['id']]
+    elif source=='replay':
+        matches = [p for p in profiles if p.get('category')=='public-replay' and p.get('model')==item['model']
+                   and p.get('hz')==item.get('hz') and p.get('channels')==count]
+    else:
+        matches = [p for p in profiles if p.get('id')==item.get('profile_id') and p.get('category')=='ble']
+    profile = matches[0] if len(matches)==1 else {}
+    if profile and source!='sdk':
+        require(profile['channels']==count and profile['hz']==item['hz'])
+    if source=='sdk' and not profile:
+        # The scan can declare a model without a binding. Show only its
+        # documented channel order, never infer electrode wiring or live Hz.
+        docs = [p for p in profiles if p.get('category')=='ble' and p.get('model')==item['model']
+                and p.get('channel_names') and p.get('channels')==len(p['channel_names'])]
+        if len(docs)==1:
+            profile = dict(channels=docs[0]['channels'],channel_names=docs[0]['channel_names'],
+                           mapping='型号档案仅声明通道顺序，实际接线和采样率待核实。')
+    n = profile.get('channels',count)
+    rows = []
+    if type(n) is int and 0<n<=4096:
+        names = profile.get('channel_names') or ['CH'+str(i+1) for i in range(n)]
+        require(len(names)==n)
+        rows = [dict(name=k,site=profile.get('sites',{}).get(k)) for k in names]
+    return dict(id=item['id'],label=item.get('label') or item['model'],source=source,
+                hz=item.get('hz') or profile.get('hz'),channels=rows,reference=profile.get('reference'),
+                basis=profile.get('mapping') or '未提供可核实的布局，连接后核对。')
+
+
+def selection(row):
+    return dict(id=row['id'],source=row['provenance'],epoch=row['epoch'])
+
+
+class Picker:
+    def __init__(self,relay,path):
+        self.relay, self.path = relay,path
+        self.req, self.digest = read_requirements(path)
+        self.selected = None
+        self.job = ''
+        self.scan = ''
+        self.found = []
+        self.revision = 0
+
+    def devices(self):
+        caps = self.relay.caps
+        return [preview(d,caps['profiles']) for d in self.found + caps['virtual_devices']]
+
+    def scanned(self,result):
+        self.scan = result['state']
+        self.job = result.get('job','') if self.scan=='scanning' else ''
+        if self.scan=='found':
+            self.found = [dict(d,source='sdk') for d in result['results']]
+
+    def snapshot(self):
+        call = self.relay.call
+        if self.job:
+            result = call('devices.scan.results',key=self.job)
+            require(result.get('job')==self.job)
+            self.scanned(result)
+        active = call('devices.managed.list')
+        current = None
+        if self.selected:
+            match = [r for r in active if r['selected'] and selection(r)==self.selected]
+            if len(match)==1:
+                state = call('devices.status')
+                check = status_match(self.req,self.selected,state)
+                quality = call('devices.quality')
+                require(all(quality.get(k)==state.get(k) for k in ('epoch','provenance','hz','connected')))
+                require([(r['name'],r.get('site')) for r in state['channels']]==
+                        [(r['name'],r.get('site')) for r in quality['channels']])
+                latest = status_match(self.req,self.selected,dict(state,channels=quality['channels']))
+                rows = [{k:r.get(k) for k in ('name','site','quality','valid')} for r in quality['channels']]
+                share = call('devices.share.status')
+                require(share['id']==self.selected['id'] and share['epoch']==self.selected['epoch'])
+                current = dict(self.selected,hz=check['hz'],channels=rows,reference=check['reference'],
+                    connected=check['connected'],compatible=check['compatible'],ready=check['ready'] and latest['ready'],
+                    confirmed=check['mapping_confirmed'],confirmable=bool(state.get('mapping_token')),
+                    overall=quality.get('overall'),share=share['share'],cursor=quality.get('cursor'))
+            else:
+                self.selected = None
+                self.revision += 1
+        return dict(requirement=self.req,devices=self.devices(),active=active,current=current,
+                    scan=self.scan,revision=self.revision,create='devices.synthetic.create' in self.relay.caps['methods'])
+
+    def dispatch(self, data):
+        require(read_requirements(self.path)==(self.req,self.digest))
+        op = data['action']
+        call = self.relay.call
+        if op=='state': return self.snapshot()
+        if op=='receipt':
+            self.snapshot()
+            return dict(selected=self.selected,revision=self.revision,requirements_sha256=self.digest)
+        require(data['revision']==self.revision)
+        self.revision += 1
+        if op=='scan':
+            require(not self.job)
+            self.found = []
+            self.scanned(call('devices.scan.start'))
+            self.selected = None
+        elif op=='cancel':
+            require(bool(self.job))
+            call('devices.scan.cancel',key=self.job)
+            self.job,self.scan = '','cancelled'
+        elif op=='create':
+            require('devices.synthetic.create' in self.relay.caps['methods'])
+            cfg = self.relay.caps['synthetic_config']
+            sites = [s['site'] for s in self.req['sites']]
+            hz = max(self.req['minHz'],cfg['minHz'])
+            if len(sites)>cfg['maxSites'] or hz>cfg['maxHz']:
+                raise ValueError('本次要求超出可生成的设备范围。')
+            call('devices.synthetic.create',sites=sites,hz=hz)
+            self.relay.refresh()
+        elif op in ('connect','select'):
+            key = data['id']
+            require(not self.job)
+            matches = [r for r in call('devices.managed.list') if r['id']==key]
+            if op=='select':
+                require(len(matches)==1 and matches[0]['epoch']==data['epoch'])
+                call('devices.managed.select',key=key)
+            else:
+                require(not matches and sum(d['id']==key for d in self.devices())==1)
+                call('devices.connect',key=key,consent=True)
+            self.selected = None
+            rows = [r for r in call('devices.managed.list') if r['id']==key and r['selected']]
+            require(len(rows)==1 and (op=='connect' or rows[0]['epoch']==data['epoch']))
+            self.selected = selection(rows[0])
+        else:
+            require(self.selected and data['id']==self.selected['id'] and data['epoch']==self.selected['epoch'])
+            state = call('devices.status')
+            status_match(self.req,self.selected,state)
+            if op=='disconnect':
+                call('devices.disconnect',key=data['id'],consent=True)
+                self.selected = None
+            elif op=='confirm':
+                require(data['channels']==[[r['name'],r.get('site')] for r in state['channels']])
+                call('devices.confirmMapping',key=state['mapping_token'])
+            elif op in ('metrics','raw'):
+                require(type(data['enabled']) is bool)
+                call('devices.share.set',scope='metrics.read' if op=='metrics' else 'channels.local',
+                     enabled=data['enabled'],consent=True,sourceId=data['id'],epoch=data['epoch'])
+            else: raise ValueError('未知操作')
+        return self.snapshot()
+
+
+class Handler(BaseHTTPRequestHandler):
+    def log_message(self,*args):
+        pass
+
+    def reply(self,status,data=None):
+        html = isinstance(data,bytes)
+        body = data if html else json.dumps(data,allow_nan=False).encode()
+        self.send_response(status)
+        self.send_header('Content-Type',('text/html' if html else 'application/json')+'; charset=utf-8')
+        self.send_header('Cache-Control','no-store')
+        self.send_header('Cross-Origin-Resource-Policy','same-origin')
+        self.send_header('Referrer-Policy','no-referrer')
+        self.send_header('X-Content-Type-Options','nosniff')
+        self.send_header('X-Frame-Options','DENY')
+        self.send_header('Content-Security-Policy',"default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'")
+        self.send_header('Content-Length',str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        if self.path!='/' or self.headers.get_all('Host')!=[self.server.host]:
+            return self.reply(403)
+        self.reply(200,Path(__file__).with_name('device_picker.html').read_bytes())
+
+    def do_POST(self):
+        h = self.headers.get_all
+        if (self.path!='/picker' or h('Host')!=[self.server.host] or
+            h('Origin')!=['http://'+self.server.host] or h('X-Open')!=['picker'] or
+            h('Sec-Fetch-Site') not in (None,['same-origin']) or h('Transfer-Encoding') or
+            h('Content-Type')!=['application/json'] or len(h('Content-Length',[]))!=1):
+            return self.reply(403)
+        try:
+            n = int(self.headers['Content-Length'])
+            require(0<n<=16384)
+            data = json.loads(self.rfile.read(n),object_pairs_hook=probe._unique,parse_constant=probe._nonfinite)
+            with self.server.lock:
+                result = self.server.picker.dispatch(data)
+        except probe.ApiError as exc:
+            message = ('本次操作未获授权，设备状态请以刷新结果为准。请将 NOT_AUTHORIZED 告知助手。'
+                       if exc.code=='NOT_AUTHORIZED' else str(exc))
+            return self.reply(409,dict(error=message))
+        except (OSError,RuntimeError,ValueError,KeyError,IndexError,TypeError,RecursionError):
+            return self.reply(409,dict(error='操作未核实，请检查设备和本次需求，刷新后重试。'))
+        self.reply(200,result)
+
+
+class Server(ThreadingHTTPServer):
+    allow_reuse_address = False
+
+    def __init__(self,picker):
+        self.lock = threading.Lock()
+        self.picker = picker
+        super().__init__(('127.0.0.1',0),Handler)
+        self.host = '127.0.0.1:'+str(self.server_port)
+
+    def get_request(self):
+        sock,addr = super().get_request()
+        sock.settimeout(10)
+        return sock,addr
+
+
+def locator(path):
+    # Only the listening port, never a source, permission or EEG record.
+    key = loader.sha(os.fsencode(Path(path).resolve()))
+    folder = Path.home()/'.quanyu-eeg'/'picker'
+    loader.safe(folder.parent)
+    folder.mkdir(mode=0o700,parents=True,exist_ok=True)
+    loader.safe(folder)
+    return folder/key
+
+
+def open_manager(root,signed,path):
+    with Relay(root,'local-app') as relay, Server(Picker(relay,path)) as server:
+        require(loader.discover(root.parent)==signed)
+        server.picker.snapshot()
+        portfile = locator(path)
+        with tempfile.NamedTemporaryFile(dir=portfile.parent,delete=False) as f:
+            f.write(str(server.server_port).encode())
+        os.replace(f.name,portfile)
+        try:
+            print(json.dumps(dict(url='http://'+server.host+'/',connected=None,
+                requirements_sha256=server.picker.digest)),flush=True)
+            server.serve_forever()
+        finally:
+            if portfile.exists() and portfile.read_bytes()==str(server.server_port).encode():
+                portfile.unlink()
+
+
+def state_receipt(path,digest):
+    port = int(loader._binding_bytes(locator(path),5))
+    require(1024<=port<=65535)
+    conn = http.client.HTTPConnection('127.0.0.1',port,timeout=10)
+    try:
+        conn.request('POST','/picker',b'{"action":"receipt"}',headers={
+            'Origin':'http://127.0.0.1:'+str(port),'X-Open':'picker','Content-Type':'application/json'})
+        response = conn.getresponse()
+        require(response.status==200)
+        result = json.loads(response.read(8192),object_pairs_hook=probe._unique)
+        require(result['requirements_sha256']==digest)
+        return port,result
+    finally:
+        conn.close()
 
 
 def manager_status(root, signed, request_path):
     req,digest=read_requirements(request_path)
-    verified_entry(root,signed)
     result={'ready':False, 'connected':False, 'compatible':False, 'metrics_shared_verified':False,
             'raw_sharing_verified':False,'requirements_sha256':digest}
-    try:before=state_receipt(root,req)
-    except FileNotFoundError:return dict(result,connected=None,compatible=None,reason='尚未收到 Runtime 管理器的当前选择；请打开管理器，选择设备并共享本机指标后重试。')
-    selected=before['selected']
+    try:before=state_receipt(request_path,digest)
+    except (FileNotFoundError,ConnectionError):return dict(result,connected=None,compatible=None,reason='尚未收到 Skill 设备页的当前选择；请打开设备页，选择设备并共享本机指标后重试。')
+    selected=before[1]['selected']
     if selected is None:
-        return dict(result,connected=None,compatible=None,reason='尚未选择本次应用的来源，请在 Runtime 管理器明确选择；其他活动连接可能仍在采集。')
+        return dict(result,connected=None,compatible=None,reason='尚未选择本次应用的来源，请在 Skill 设备页明确选择；其他活动连接可能仍在采集。')
     try:
         first,second,initial_share,final_share=reader_status(root,selected)
     except SharedSourceUnavailable:
         return dict(result, connected=None, compatible=None, metrics_shared_verified=False,
                     raw_sharing_verified=False, reason=SHARING_HINT)
     one,two=status_match(req,selected,first),status_match(req,selected,second)
-    after=state_receipt(root,req)
-    require(before['pid']==after['pid'] and before['selected']==after['selected'] and
+    after=state_receipt(request_path,digest)
+    require(before==after and
             read_requirements(request_path)==(req,digest) and loader.discover(root.parent)==signed)
     # No continuity claim: two snapshots only establish stable identity and
     # matching status. If a required field changed or poor quality was seen, fail closed.
@@ -379,14 +510,13 @@ def main(argv):
     action.add_argument('--open', action='store_true')
     action.add_argument('--status', action='store_true')
     parser.add_argument('--requirements', type=Path, required=True)
-    parser.add_argument('--confirm', action='store_true', help='仅本人确认升级设备组件时使用')
     args = parser.parse_args(argv)
     try:
         read_requirements(args.requirements)  # reject incomplete input before install or launch
-        if args.confirm and not args.open:
-            parser.error('--confirm 仅用于本人确认的打开/升级动作')
-        root, signed = current(args.confirm)
-        report = open_manager(root, signed, args.requirements) if args.open else manager_status(root,signed,args.requirements)
+        root,signed = current()
+        if args.open:
+            return open_manager(root,signed,args.requirements)
+        report = manager_status(root,signed,args.requirements)
         print(json.dumps(report, ensure_ascii=False))
     except (ManagerUnavailable, ValueError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
         parser.exit(2, str(exc) + '\n')

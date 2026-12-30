@@ -16,7 +16,7 @@
 
 从 GitHub 固定版本页面复制安装指令或版本链接，粘贴到 WorkBuddy 普通空白对话，请助手安装全域脑电 Skill。助手按客户端安全流程取得指定 GitHub 源码提交与 skills/omni-eeg 子目录，核对源码树摘要和实际加载版本；普通用户无需下载或导入 ZIP。已有同版可复用，遇到冲突先保留原文件并征求确认。新开对话输入「我要开发一个脑电应用。」。详见[创建者安装验收](docs/product/SKILL_INSTALL.md)。
 
-[Omni EEG Skill](skills/omni-eeg/SKILL.md) 按五阶段十一步引导创作。第 02 步确认指标和点位。作品按目标确定输入、采样率、算法和模型，见[两份可重建的工程示例](skills/omni-eeg/references/omni-app.md)。第 03 步由助手检查共享 Runtime，传入第02步确认的结构化点位和最低采样率，并打开独立的 Runtime 原生设备管理器。本人在其中选择、连接设备，主动开启本机指标共享并核对输入匹配；无需安装或打开 Wave。原始脑电共享另行由本人决定，不因指标共享自动开放。若当前发行版本尚不支持管理器，明确停点，不以旧网页替代。本人可任选实际满足点位和采样率的来源，真实、随机模拟及公开回放分别标明。公开回放按实际有效点位映射和质量判断；例如当前 MUSMET 未核实所需点位时不能充当对应原始通道。
+[Omni EEG Skill](skills/omni-eeg/SKILL.md) 按五阶段十一步引导创作。第 02 步确认指标和点位。作品按目标确定输入、采样率、算法和模型，见[两份可重建的工程示例](skills/omni-eeg/references/omni-app.md)。第 03 步由助手检查共享 Runtime，传入第02步确认的结构化点位和最低采样率，并在 Agent 内打开 Skill 的本机 HTML 设备页。本人在其中选择、连接设备，主动开启本机指标共享并核对输入匹配；无需安装或打开 Wave。原始脑电共享另行由本人决定，不因指标共享自动开放。若控制接口不可用或操作被拒绝，明确停点，不绕过授权。本人可任选实际满足点位和采样率的来源，真实、随机模拟及公开回放分别标明。公开回放按实际有效点位映射和质量判断；例如当前 MUSMET 未核实所需点位时不能充当对应原始通道。
 
 第 04–06 步分别检查实际点位、质量和预处理，第 07 步由本人确认模型、规则或无模型，第 08 步执行本任务具体验证。换设备会使相关旧记录失效；每步显示结论或不适用理由，不能跳到09。规则演示无需下载权重。模拟信号仅验证软件流程，不能代替真人校准或模型验证。参阅[设备与环境](skills/omni-eeg/references/devices.md)和[模型与算法](skills/omni-eeg/references/omnieeg.md)。
 
@@ -28,7 +28,7 @@
 
 同一系统用户下，Skill 和 Wave 复用一个 [OmniRuntime](https://github.com/Omni-Intel/OmniRuntime)。Skill 按 API 1.0 和当前实际能力复用本机已核验的服务。有输入的作品需核对当前服务的通道能力。Apple 芯片 Mac 通过原生入口核验 Runtime 自带的私有运行环境。Windows x64 复用 Runtime 安装包内已经核验的共享私有解释器；缺失时自动获取同一个官方 Runtime 安装包。无需手动安装 Python，不修改系统解释器或 PATH。系统保护、权限或文件异常时停止。Windows 实机与真机采集尚未验收。
 
-宿主通过 macOS 的 Unix 域套接字或 Windows 的命名管道连接服务。原生设备管理器仅在本机打开，无网页链接；普通连接和作品输入兼容须分别核对。有输入的作品只接收本次授权的必要通道，原始脑电默认留在本机。结束本次作品时撤权并释放其订阅；Runtime 的全局设备连接由本人明确断开才停止。换设备或重新开局须再次确认。其他应用独立授权。
+宿主通过 macOS 的 Unix 域套接字或 Windows 的命名管道连接服务。Skill 设备页只在本机提供，Runtime 无界面；普通连接和作品输入兼容须分别核对。有输入的作品只接收本次授权的必要通道，原始脑电默认留在本机。结束本次作品时撤权并释放其订阅；Runtime 的全局设备连接由本人明确断开才停止。换设备或重新开局须再次确认。其他应用独立授权。
 
 开发者从仓库根目录可用 `skills/omni-eeg/scripts/setup-mac.command` 检查 Mac 环境，用 `skills/omni-eeg/scripts/setup-mac.command --brain runtime manager --status --requirements <本次需求文档绝对路径>` 查询当前已选择并共享的设备。Windows 入口为 `skills/omni-eeg/scripts/setup-windows.ps1`。两端默认均不下载、不选择设备。安装确认和后续命令见[设备与环境](skills/omni-eeg/references/devices.md)。普通用户由助手执行。
 

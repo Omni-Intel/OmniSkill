@@ -123,6 +123,7 @@ runtime_control.py
 runtime_core.py
 runtime_decoder.py
 runtime_device_manager.py
+device_picker.html
 runtime_direct.py
 runtime_fetch.py
 runtime_gui.py

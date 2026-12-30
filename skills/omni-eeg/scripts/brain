@@ -25,7 +25,7 @@ if sys.argv[1:3]==['runtime','manager']:
     runtime_device_manager.main(sys.argv[3:])
     sys.exit(0)
 if sys.argv[1:3]==['runtime','view']:
-    sys.exit('默认设备管理已移至 brain runtime manager --open。不会启用旧临时设备页；请核对 Runtime 是否支持原生设备管理。')
+    sys.exit('默认设备管理已移至 brain runtime manager --open。不会启用旧临时设备页；请按本次需求打开 Skill 设备页。')
 if sys.argv[1:3]==['runtime','view-advanced']:
     import linked_view
     linked_view.main(sys.argv[3:])
