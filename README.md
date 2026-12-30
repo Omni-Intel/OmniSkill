@@ -1,6 +1,12 @@
+# 历史审阅分支 · 已停止 ZIP 分发 / Archived review branch
+
+本分支仅保留历史源代码与版本记录，不再提供ZIP安装入口。当前公开源码路径：https://github.com/Omni-Intel/OmniSkill/tree/016646190eb54259650d2451ae81c0c4b2a1ae08/skills/omni-eeg。请在普通创作助手对话中使用该路径，按客户端安全流程固定提交并核验加载版本。当前真实新手完整验收尚未通过；不得沿用下方历史安装方式。
+
+<details><summary>历史审阅记录（非安装指引）</summary>
+
 # Omni EEG · 全域脑电（omni-eeg）
 
-**统一使用 GitHub main 上的 omni-eeg。** [下载一个 omni-eeg.zip](https://raw.githubusercontent.com/Omni-Intel/OmniSkill/refs/heads/main/omni-eeg.zip) 即可使用内置 Runtime、虚拟源、真机接入、官网授权和商店投稿。真机依赖按设备另装，须本人确认采集。客户端具备入口不保证目标服务器已升级。
+**统一使用 GitHub main 上的 omni-eeg。** [下载一个 omni-eeg.zip](旧 ZIP 链接已停用) 即可使用内置 Runtime、虚拟源、真机接入、官网授权和商店投稿。真机依赖按设备另装，须本人确认采集。客户端具备入口不保证目标服务器已升级。
 
 ## WorkBuddy 从 GitHub 安装
 
@@ -38,7 +44,7 @@ repo=$(mktemp -d) && git clone --depth 1 --branch main https://github.com/Omni-I
 
 ## 安装入口
 
-[Codex 安装命令](#install) · [下载 omni-eeg.zip](https://raw.githubusercontent.com/Omni-Intel/OmniSkill/refs/heads/main/omni-eeg.zip) · [发布记录](https://github.com/Omni-Intel/OmniSkill/releases)
+[Codex 安装命令](#install) · [下载 omni-eeg.zip](旧 ZIP 链接已停用) · [发布记录](https://github.com/Omni-Intel/OmniSkill/releases)
 
 ## 第一次使用
 
@@ -134,3 +140,6 @@ Codex 安装位置为 `~/.agents/skills/omni-eeg`。重复安装会校验文件�
 ## OmniCloud 统一账号
 
 通过官网账号授权 Skill，先核对标识再确认。使用 `brain platform remote` 浏览公开目录，投稿通过 `brain platform submit` 明确范围和权利确认。短期授权只存内存，完成后退出。旧令牌和 18443 接口停用。本地 HTML 宿主只读取内置与本机作品，云端应用在 OmniWave 验证运行。离线演练不计为云端投稿。
+
+
+</details>
