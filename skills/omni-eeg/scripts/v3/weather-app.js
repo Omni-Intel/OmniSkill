@@ -3,16 +3,16 @@ const scene=(()=>{
   $('#chapter').textContent='ATMOSPHERE   /   02';
   $('h1').textContent='山间气候';
   $('#caption').textContent='空间投影  ·  纹理强度';
-  $('#hint').textContent='点击天空移动光源。切换色调，观察十六路虚拟信号绘成的山脊。';
-  let t=0,active=false,x=800,y=229,palette=0,v=[0,0,0,0];
+  $('#hint').textContent='点击天空移动光源。切换色调，观察十六路信号绘成的山脊。';
+  let t=0,active=false,terminated=false,x=800,y=229,palette=0,v=[0,0,0,0];
   const colors=[['#ffd796','#df8493','#673d81','#17244e'],['#a2ffe2','#66c8d8','#38568c','#102a42']];
   const buttons=['晚霞','极光'].map((name,i)=>{
     const b=document.createElement('button');b.textContent=name;
-    b.onclick=()=>{palette=i;buttons.forEach((btn,j)=>btn.setAttribute('aria-pressed',i===j));};
+    b.onclick=()=>{if(terminated)return;palette=i;buttons.forEach((btn,j)=>btn.setAttribute('aria-pressed',i===j));};
     $('nav').append(b);return b;
   });
   buttons[0].click();
-  $('canvas').onpointerdown=e=>{x=1200*e.clientX/innerWidth;y=Math.max(120,Math.min(400,690*e.clientY/innerHeight));};
+  $('canvas').onpointerdown=e=>{if(terminated)return;x=1200*e.clientX/innerWidth;y=Math.max(120,Math.min(400,690*e.clientY/innerHeight));};
   function paint(){
     const [light,mist,far,near]=colors[palette];
     c.clearRect(0,0,1200,690);
@@ -43,7 +43,8 @@ const scene=(()=>{
   }
   paint();
   return {
-    update(out,dt){active=true;t+=dt;v=v.map((n,i)=>n+.18*(out[i]-n));},
-    stop(){active=false;v=[0,0,0,0];t=0;}
+    update(out,dt){if(terminated)return;active=true;t+=dt;v=v.map((n,i)=>n+.18*(out[i]-n));},
+    stop(){active=false;v=[0,0,0,0];t=0;},
+    terminate(){terminated=true;active=false;x=800;y=229;t=0;v=[0,0,0,0];palette=0;buttons.forEach(b=>b.disabled=true);$('#hint').textContent='本局已结束，请重新选择设备并授权。';}
   };
 })();

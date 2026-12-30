@@ -13,9 +13,9 @@ class Processor:
         self.spec=get_eeg_requirements()
     def add(self,status):
         spec=self.spec
-        missing={site for g in spec['regions'] for site in g['sites']}
+        missing={site.upper() for g in spec['regions'] for site in g['sites']}
         valid=[row for row in status['channels'] if row['valid'] is True]
-        missing.difference_update(row['site'] for row in valid)
+        missing.difference_update(row['site'].upper() for row in valid)
         reason=''
         if not status['connected']:reason='尚未连接'
         elif status['active']=='replay':reason='回放点位未核实，仅查看质量'

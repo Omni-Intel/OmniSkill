@@ -1,14 +1,14 @@
-## Windows 首次准备，先于任何 brain 命令
+## 运行前检查
 
-仅讨论创意时不执行。实际需要运行时，助手用 PowerShell 对本技能绝对路径执行 `& "$scripts\python-windows.cmd" check`，其中 $scripts 为安装目录中的 scripts 绝对路径。读取 $LASTEXITCODE。基础脚本支持 3.9 及以上，设备组件另按下方系统要求核验。无需用户操作命令。
+只讨论创意时不执行。实际需要运行时由助手使用本技能安装目录内的绝对路径，保持项目工作目录。下方 `$scripts` 是安装目录中的 scripts 绝对路径。无参数只核验本机可用性，不联网查新，不授权。只在缺失或明确接口不兼容、用户同意安装或升级后加入确认参数，失败时报告实际原因。签名、系统权限、文件或占用异常不得当作缺失。
 
-- 0 表示找到可用解释器。取输出的绝对路径为 $python，以 `& $python -IB -X utf8 "$scripts\brain" env plan --need demo` 验证模拟环境。所有后续操作都用这个路径，包括新对话再次检查后，不依赖 PATH。不要重复安装。
-- 3 表示当前命令没有兼容的系统解释器。提示升级已有 Python 后重新检查。其他错误按版本、架构、来源或系统权限给出原因，不改动用户的环境。
-- Mac 与 Windows 均只复用现有 Python。禁止为了补环境而下载 Python、启动安装器、修改 PATH 或在应用包里复制解释器。共享组件复用 Apple 芯片 Mac 的官方 CPython 3.12，或 Windows x64 的官方 CPython 3.12、3.13。版本较新时提示等待匹配的组件，不建议降级。
+- Apple 芯片 Mac 先运行 `"$scripts/setup-mac.command"`。确认后用 `"$scripts/setup-mac.command" --confirm`。原生入口校验共享服务的签发记录和私有宿主，缺失时从官方 GitHub 稳定发行获取经过签发的 Runtime 安装器。无需另装 Python。后续 `brain` 操作使用 `"$scripts/setup-mac.command" --brain`，合成检查用 `"$scripts/setup-mac.command" --virtual-check`。
+- Windows x64 用 PowerShell 执行 `& "$scripts\setup-windows.ps1"`。确认后加 `-InstallConfirmed`。优先复用受信解释器，缺失时经同意从 Python.org 获取与 ABI 匹配的官方嵌入版 CPython 3.13.17 或 3.12.10，核验后仅供本机私有使用。核验通过后单独执行 `$python = & "$scripts\setup-windows.ps1" -PrintInterpreter`，检查退出码为零后用 `& $python -ISB -X utf8 "$scripts\brain"` 加子命令。不要把查询路径和安装确认参数组合。
+- 只在安装健康检查返回 `health=ready` 和 `service.api_version=1.0` 后继续。不改 PATH，不让用户操作安装器或终端。仅 Wave 支持离线首装备选，Skill 未获得可信发行时停止。
 
 ### 第 03 步 · 选择设备并开始采集
 
-助手在用户电脑上从安装目录运行，macOS 用 `python3 -IB -X utf8 "<技能目录>/scripts/brain" runtime view --link`，Windows 完成上方检查后用 `& $python -IB -X utf8 "$scripts\brain" runtime view --link`。保持同一项目工作目录，命令通过已校验的连接器加入同一服务，只启动本项目短期设备页，不弹浏览器、不发起真实扫描、不代替任何授权。只把返回的 link 作为可点击 Markdown 链接发给本人。链接含临时票据，不转发、不写进日志、报告、作品或截图。过期或刷新丢失票据时，重新执行 `brain runtime view --link` 获取可用地址。默认页面只在本机开放十分钟，不自动延长。
+Mac 用 `"$scripts/setup-mac.command" --brain runtime view --link`，Windows 用 `& $python -ISB -X utf8 "$scripts\brain" runtime view --link`。保持同一项目工作目录，命令通过已校验的连接器加入同一服务，只启动本项目短期设备页，不弹浏览器、不发起真实扫描、不代替任何授权。只把返回的 link 作为可点击 Markdown 链接发给本人。链接含临时票据，不转发、不写进日志、报告、作品或截图。过期或刷新丢失票据时，重新执行 `brain runtime view --link` 获取可用地址。默认页面只在本机开放十分钟，不自动延长。
 
 先检查真实设备权限。仅在用户主动选择虚拟设备后，由本人在页面选择随机模拟 A/B 或 MUSMET 公开回放并主动开始。模拟来源有合成点位，MUSMET 仅核对回放质量，未证实 O1/O2。真实设备需本人在 Wave 桌面端的「硬件」页搜索、核对后主动选择并连接，按系统提示授权并确认点位，Skill 此页不能读取真实信号，也不承接 Wave 的授权。不要将 Wave 的活跃状态当作本页已连接。无可信硬件入口时明确停点，不代选模拟。
 

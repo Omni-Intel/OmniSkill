@@ -16,7 +16,7 @@ button,select{font:inherit;padding:10px 18px;border-radius:12px;background:white
 button:enabled:hover{box-shadow:0 2px 10px #073e3026}
 input{width:20px;height:20px;flex:none;margin:.25em 0;accent-color:#075b47}
 label{display:flex;align-items:flex-start;gap:10px;margin:18px 0}
-#sites{display:flex;flex-wrap:wrap;gap:6px}#sites span{background:#eff6f2;border-radius:9px;font-size:14px;padding:6px 10px}
+@mappingCSS
 #notice:not(:empty){padding:12px 16px;background:#ffefcf;color:#624214;border-radius:14px}
 #round{color:white;background:#0e3033}#round p{color:#ddf8f2;margin-bottom:0}
 canvas,iframe{width:100%;margin:14px 0 0;border:none;border-radius:12px;background:#0b2331;vertical-align:middle}
@@ -26,7 +26,7 @@ small{color:#526760}
 <main>
 <header><strong>Omni · 作品预览</strong><span id="author"></span></header>
 <h1 id="name">正在核验作品…</h1>
-<p id="guide"></p>
+<p id="guide"></p><p id="needs"></p>
 <p id="notice" role="status"></p>
 <section id="devices" hidden>
 <h2>真实设备</h2>
@@ -37,16 +37,16 @@ small{color:#526760}
 <p>随机模拟只能检查操作流程。公开回放未核实后脑点位，只能查看信号质量。</p>
 <select aria-label="虚拟设备" id="source">
 <option value="" disabled selected>请选择设备</option>
-<option value="virtual">随机模拟 A</option><option value="virtual2">随机模拟 B</option>
-<option value="musmet">MUSMET 公开回放</option>
 </select>
 <button id="connect" disabled>连接所选设备</button>
+<p id="previewReason" role="status"></p>
+<div id="mapping" class="mapTable" tabindex="0" aria-label="连接前的通道布局"></div>
 </details>
 </section>
 <section id="quality" hidden>
 <div class="bar"><h2 id="signal"></h2><button id="disconnect">断开连接</button></div>
 <p id="detail" role="status"></p>
-<div id="sites"></div>
+<div id="sites" class="mapTable" tabindex="0" aria-label="当前通道与质量"></div>
 <label><input type="checkbox" autocomplete="off" id="consent"><span id="permission"></span></label>
 <button class="primary" id="start" disabled>开始游戏</button>
 </section>
@@ -64,6 +64,8 @@ small{color:#526760}
 'use strict';
 @scene
 @session
+@mappingJS
+let profiles=[],demand
 // Only numeric declarations are accepted for an .omniapp. An editable local
 // control project uses a sandboxed document and never gets a service handle.
 const $=id=>document.getElementById(id),canvas=document.querySelector('canvas')
@@ -123,11 +125,7 @@ function signal(s){
  if(!s.ready)consent.checked=false
  text('signal',s.label+' · '+s.hz+' Hz')
  text('detail',s.ready?'信号'+s.overall+'，后脑点位已就绪。':s.reason)
- $('sites').replaceChildren(...s.channels.map(c=>{
-  const el=document.createElement('span')
-  el.textContent=(c.site||c.name)+' · '+c.quality
-  return el
- }))
+ showChannels($('sites'),{...s,id:s.selected},false)
  text('permission','仅允许《'+info.name+'》本局读取'+s.label+'的控制事件，最长 15 分钟。')
  wait('status',2000)
 }
@@ -180,7 +178,7 @@ function start(){
  }
  canvas.width=board?900:1020;canvas.height=board?760:600
  const plan=info.plan?.schema==='omni.scene.v1'?info.plan:{players:1,scene:info.plan}
- runner=RelaxSession(plan,canvas.getContext('2d'))
+ runner=RelaxSession(plan,canvas.getContext('2d'),demand)
  paused=false;consent.checked=false
  text('pause','暂停');text('score',device.label);text('progress','正在校准，请保持放松')
  wait('event',0)
@@ -192,7 +190,7 @@ async function stop(message,unconfirmed=false){
  runner?.freeze()
  runner=null;device=null;busy=true
  frame.removeAttribute('srcdoc')
- ptr.value='';consent.checked=false
+ ptr.value='';consent.checked=false;selection()
  text('notice','正在结束本次连接…')
  controls()
  try{
@@ -213,7 +211,8 @@ async function send(op){
   const data=await ask(op)
   if(turn!==generation)return
   if(op==='load'){
-   ticket=data.ticket;info=data.info
+   ticket=data.ticket;info=data.info;profiles=data.profiles;demand=data.demand
+   fillSources(ptr,profiles);showInput($('needs'),data.demand)
    text('name',info.name);text('guide',info.guide);text('author',info.author+' · v'+info.version)
    document.title=info.name+' · Omni'
   }else if(op==='allow'){
@@ -240,10 +239,16 @@ async function send(op){
   }else return stop(error.reason||'预览处理异常，请重新打开作品',error.code==='RELEASE_UNCONFIRMED')
  }finally{if(turn===generation){busy=false;controls()}}
 }
-$('scan').onclick=()=>text('physical','在 Wave 中搜索并核对型号和尾号，选中设备后点「连接」。按系统提示授权，再检查后脑左右两点 O1、O2 和至少 250 Hz 的采样率。')
+$('scan').onclick=()=>text('physical','在 Wave 中搜索并核对型号和尾号，选中设备后点「连接」。按系统提示授权，再核对作品所需的点位和采样率。')
 $('connect').onclick=()=>{if(ptr.value)send(ptr.value)}
 $('disconnect').onclick=()=>stop('已停止预览')
-consent.onchange=ptr.onchange=controls
+function selection(){
+ const p=profiles.find(p=>p.id===ptr.value)
+ text('previewReason',p?(p.channels.length?p.channels.length+' 通道 · ':'')+p.reason:'')
+ showChannels($('mapping'),p,true)
+ controls()
+}
+consent.onchange=controls;ptr.onchange=selection
 $('start').onclick=()=>{if(consent.checked&&device?.ready)send('allow')}
 $('exit').onclick=()=>stop('已退出本局，授权已撤回')
 $('pause').onclick=()=>{

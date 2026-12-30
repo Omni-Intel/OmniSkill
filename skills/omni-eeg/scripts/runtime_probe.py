@@ -8,8 +8,10 @@ import re
 import subprocess
 import sys
 
-_LOCK = json.loads(Path(__file__).with_name("runtime-lock.json").read_bytes())
-LINK_SHA256 = 'bd0f9f220d2016f691bc287dca6abbf907ce47775ba81cc09562050816425f99'
+from runtime_loader import PROTOCOL
+
+class Incompatible(RuntimeError):pass
+
 API = '1.0'
 METHODS = {
     'hello':'runtime.negotiate', 'health':'runtime.health',
@@ -64,6 +66,7 @@ def response(line,number):
                 or not re.fullmatch('[A-Z][A-Z0-9_]{0,63}',e['code'])
                 or type(e.get('retryable')) is not bool or not isinstance(e.get('message'),str)):
             raise RuntimeError('设备服务返回了不完整的错误信息')
+        if number<=2 and e['code']=='INCOMPATIBLE':raise Incompatible('INCOMPATIBLE · 共享接口需要更新。')
         raise ApiError(e)
     result=packet['result']
     if number==1 and (type(result) is not dict or result.get('api_version')!=API):
@@ -71,25 +74,42 @@ def response(line,number):
     return result
 
 
-_REQUEST=b''.join(request(i,op) for i,op in enumerate(('hello','status','event','health'),1))
+_REQUEST=b''.join(request(i,op) for i,op in enumerate(('hello','capabilities','status','event','health'),1))
 
 
-def _on313():
-    if os.name!='nt':return False
-    index=Path(os.environ['LOCALAPPDATA'])/'OmniRuntime'/_LOCK['version']/'runtime.json'
-    return index.is_file() and not index.is_symlink() and hashlib.sha256(index.read_bytes()).hexdigest()=='f13d1c6a83f5d5dff078883f70e5c441f086cdf0793d34ca74856b1f0e194172'
+def relay_identity(root):
+    """Use only the authenticated installation relay."""
+    from runtime_loader import discover, target
+    base=target()[0]
+    signed=discover(base)
+    if not signed:raise RuntimeError('共享服务缺少签发记录')
+    digest=signed['relay']
+    link=base/'clients'/digest/'runtime_link.pyc'
+    version=signed['version']
+    if (Path(root)!=base/version or not re.fullmatch('[0-9a-f]{64}',digest)
+            or link.is_symlink() or not link.is_file() or getattr(link.lstat(),'st_file_attributes',0)&0x400
+            or hashlib.sha256(link.read_bytes()).hexdigest()!=digest):
+        raise RuntimeError("共享连接器缺失或校验未通过，请重新核验设备组件。")
+    return link,dict(version=version,link_sha256=digest)
 
-def _expected_link():
-    return '158377553350832f218d52ca03c245bdf0d4caf0d3af71e45c859aa565ea13cb' if _on313() else LINK_SHA256
 
 def link_args(exe,root):
-    """Execute only the sibling connector using a host verified by runtime_loader."""
-    link=Path(__file__).resolve().with_name('runtime_link313.pyc' if _on313() else 'runtime_link.pyc')
-    if (not re.fullmatch('[0-9a-f]{64}',_expected_link()) or link.is_symlink() or
-            not link.is_file() or getattr(link.lstat(),'st_file_attributes',0)&0x400 or
-            hashlib.sha256(link.read_bytes()).hexdigest()!=_expected_link()):
-        raise RuntimeError("共享连接器缺失或校验未通过，请重新获取同一版本的 Skill。")
+    link,_=relay_identity(root)
     return [str(exe),'-ISB','-X','pycache_prefix=/dev/null',str(link),str(root),'skill']
+
+
+def capabilities(value,*operations):
+    required={METHODS[k] for k in ('hello','health','capabilities',*operations)}
+    if (type(value) is not dict or value.get('api_version')!=API
+            or type(value.get('methods')) is not list or not all(type(v) is str for v in value['methods'])
+            or not required.issubset(value['methods']) or value.get('raw_eeg') is not False
+            or value.get('requires_physical_consent') is not True):
+        if (type(value) is dict and value.get('api_version')==API and type(value.get('methods')) is list
+                and all(type(v) is str for v in value['methods']) and not required.issubset(value['methods'])
+                and value.get('raw_eeg') is False and value.get('requires_physical_consent') is True):
+            raise Incompatible('INCOMPATIBLE · 共享服务缺少必要方法，请确认后更新。')
+        raise RuntimeError('共享服务缺少必要接口或授权保护，已停止本次连接。')
+    return value
 
 
 def link_env():
@@ -102,10 +122,11 @@ def link_env():
     return env
 
 
-def health(value,pid,previous=None):
-    if (not isinstance(value,dict) or value.get('protocol')!=_LOCK['protocol'] or
-            value.get('version')!=_LOCK['version'] or value.get('link_sha256')!=_expected_link() or
-            not re.fullmatch('[0-9a-f]{64}',_expected_link()) or
+def health(value,pid,previous=None,*,expected=None):
+    trust=expected or previous
+    if (not isinstance(value,dict) or value.get('protocol')!=PROTOCOL or
+            not trust or value.get('version')!=trust['version'] or value.get('link_sha256')!=trust['link_sha256'] or
+            not re.fullmatch('[0-9a-f]{64}',trust['link_sha256']) or
             not isinstance(value.get('session'),str) or not re.fullmatch('[0-9a-f]{32}',value['session']) or
             type(value.get('client_pid')) is not int or value['client_pid']!=pid or
             type(value.get('pid')) is not int or value['pid']<=0 or value['pid']==pid or
@@ -116,15 +137,16 @@ def health(value,pid,previous=None):
     return {k:value[k] for k in ('version','protocol','pid','instance','client_pid','link_sha256','devices','active_sources','consumers','session')}
 
 
-def _validate(output,pid):
+def _validate(output,pid,expected):
     try:
-        a,b,c,d=output.splitlines()
-        first,status,last=response(a,1),response(b,2),response(d,4)
-        try:response(c,3)
+        a,caps,b,c,d=output.splitlines()
+        first=health(response(a,1),pid,expected=expected)
+        capabilities(response(caps,2),'list','status','connect','quality','disconnect','event')
+        status,last=response(b,3),response(d,5)
+        try:response(c,4)
         except ApiError as exc:
             if exc.code!='NOT_AUTHORIZED':raise
         else:raise RuntimeError('探测会话意外获得控制权限')
-        first=health(first,pid)
         last=health(last,pid,first)
         # Other consumers may connect or disconnect during this probe.
         if (first['devices']!=0 or last['devices']!=0 or
@@ -151,7 +173,10 @@ def probe(path):
     if not windows and not os.access(exe,os.X_OK):
         raise RuntimeError('设备组件无法执行，请检查系统许可。')
     try:
-        with subprocess.Popen(link_args(exe,root),stdin=subprocess.PIPE,stdout=subprocess.PIPE,
+        args=link_args(exe,root)
+        link,expected=relay_identity(root)
+        if link!=Path(args[-3]):raise RuntimeError('共享连接器已变化，请重新核验')
+        with subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
                               stderr=subprocess.DEVNULL,cwd=root,env=link_env(),close_fds=True,
                               creationflags=subprocess.CREATE_NO_WINDOW if windows else 0) as child:
             try:
@@ -162,7 +187,7 @@ def probe(path):
                 raise
             if child.returncode:
                 raise RuntimeError('共享设备服务未就绪，请检查安装版本与系统许可，已有连接不会被抢占。')
-            return _validate(output,child.pid)
+            return _validate(output,child.pid,expected)
     except subprocess.TimeoutExpired:
         raise RuntimeError('设备组件启动超时，请稍后重试。') from None
     except (OSError,KeyError):

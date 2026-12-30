@@ -1,5 +1,4 @@
 """Loopback only. The UI owns no capture lock or driver, only its own API session."""
-import argparse
 import hashlib
 import json
 import os
@@ -11,17 +10,17 @@ import sys
 import time
 import webbrowser
 
-from linked_view import HOST, Local, Page, SOURCES, snapshot
+from linked_view import HOST, Local, Page, MAPPING_CSS, MAPPING_JS, snapshot
 from runtime_loader import ensure, verify_host
 from runtime_probe import ApiError, health, link_args, link_env
-from shared_device import ControlError, ControlStream, Pipe, require
+from shared_device import ControlError, ControlStream, Pipe, require, sources, options, control_input
 
 HERE = Path(__file__).resolve().parent
 API_ERRORS = frozenset(('REVOKED','EXPIRED','STALE','DISCONNECTED','QUALITY_INSUFFICIENT',
     'MAPPING_REQUIRED','DEVICE_BUSY','NOT_AUTHORIZED','IDENTITY_MISMATCH','INCOMPATIBLE',
     'CALIBRATING','NO_NEW_EVENT','INVALID_REQUEST','UNSUPPORTED','INTERNAL'))
 ASSETS = ('preview_host.py','preview.html','preview_scene.js','preview_session.js',
-          'linked_view.py','shared_device.py','runtime_probe.py','runtime_link.pyc','runtime_link313.pyc',
+          'linked_view.py','shared_device.py','runtime_probe.py',
           'runtime_control.py','eeg_input.py')
 ENTRY = """import sys
 from pathlib import Path
@@ -33,22 +32,7 @@ if __name__=='__main__':
 
 
 def package(path):
-    import runtime_apps, recipe
-    import v3_project
-    require(not v3_project.is_v3(path),
-            'v3 须在同版 Mac OmniWave Preview 中选择原包和虚拟设备，由本人授权运行。')
-    raw = runtime_apps.read(path)
-    plan = recipe.verify(raw)
-    info = runtime_apps.check(raw)
-    require(info.get('schema')!='omni.app.v2',
-            'v2 需要支持 channels.local 的原生 Wave。此网页不接收通道数据，尚未授权、连接或开局。')
-    require(plan.get('schema') in ('omni.scene.v1','omni.constellation.v1'),
-            '此包由 Wave 专用渲染器支持，请在对应的 Wave 中验证。')
-    require(info['permissions']==['events'] and hashlib.sha256(raw).hexdigest()==info['digest'],
-            '作品声明不匹配')
-    key='/'.join([info['id'],info['version'],info['digest']])
-    return key,dict(name=info['name'],author=info['author'],guide=info['guide'],
-                    version=info['version'],plan=plan)
+    raise ValueError('请在普通 Wave 的「应用 → 导入本地应用」选择已核验的 v3 原包。')
 
 
 def project(folder):
@@ -63,7 +47,7 @@ def project(folder):
         fields[name]=path.read_text(encoding='utf-8')
     spec=eeg_input.validate(json.loads(fields['eeg-input.json']))
     controls=json.loads(fields['control.json'])
-    require(spec['mode']=='sites' and [p for g in spec['regions'] for p in g['sites']]==['O1','O2']
+    require(spec['mode']=='sites' and [p for g in spec['regions'] for p in g['sites']]==control_input()['names']
             and spec['min_hz']<=POSTERIOR['min_hz'] and spec['reference'] is None,
             '共享控制需要后脑 O1、O2 和至少 250 Hz，不能替换该工程的点位或参考。')
     require('default' in controls and all(c==declaration(c['kind']) for c in controls.values()),
@@ -91,7 +75,9 @@ class Preview:
         self.timeout=None
         self.stream=None
         self.expiry=0
-        self.sources=[]
+        self.sources={}
+        self.demand=control_input()
+        self.binding=None
         self.deadline=time.monotonic()+1800
 
     def attach(self):
@@ -103,10 +89,11 @@ class Preview:
             close_fds=True,creationflags=subprocess.CREATE_NO_WINDOW if os.name=='nt' else 0)
         self.pipe=Pipe(self.child)
         self.call=self.pipe.send
-        self.identity=health(self.call('health'),self.child.pid)
+        self.identity=self.call('health')
         require(self.identity['devices']==0,'此页不得继承其他会话的设备或授权。')
-        self.sources=self.call('list')
-        require(set(self.sources)<=set(SOURCES),'来源超出支持范围')
+        choices=sources(self.call,control=True)
+        require(not self.sources or choices==self.sources,'设备目录已变化，请重新打开预览')
+        self.sources=choices
 
     def close(self):
         if self.child is None:return
@@ -131,6 +118,7 @@ class Preview:
             self.child=self.pipe=self.call=self.stream=None
             self.app_open=self.playing=False
             self.expiry=0
+            self.binding=None
             # EOF only on this forwarding process. Never kill the service owner.
             checked('relay',lambda:child.stdin.close() is None)
             try:
@@ -165,9 +153,9 @@ class Preview:
         if op=='stop':
             self.close()
             return {'released':True}
-        if self.timeout and op not in SOURCES:
+        if self.timeout and op not in self.sources:
             return {'error':self.timeout}
-        if op in SOURCES:
+        if op in self.sources:
             require(not self.playing,'请先退出本局')
             self.close()
             self.attach()
@@ -178,14 +166,21 @@ class Preview:
         if op=='status':
             require(not self.playing,'本局已开始')
             self.expiry=time.monotonic()+25
-            return snapshot(self,'status')
+            prior=self.binding
+            state=snapshot(self,'status')
+            require(not prior or prior==self.binding,'设备已变化，请重新核对','BINDING_CHANGED')
+            return state
         if op=='allow':
-            require(not self.playing and snapshot(self,'status')['ready'],'请确认来源和设备质量')
+            prior=self.binding
+            require(not self.playing and prior and snapshot(self,'status')['ready'] and prior==self.binding,
+                    '请确认来源和设备质量','BINDING_CHANGED')
             require(self.call('app',self.key) is True,'应用会话打开失败')
             self.app_open=True
             require(self.pipe.denied(self.key,{'NOT_AUTHORIZED'}),'意外继承了控制权限')
             require(self.call('allow',self.key,confirmed=True) is True,'本次控制授权失败')
-            self.stream=ControlStream()
+            require(snapshot(self,'status')['ready'] and self.binding==prior,
+                    '授权期间设备已变化','BINDING_CHANGED')
+            self.stream=ControlStream(self.binding)
             self.playing=True
             self.expiry=time.monotonic()+1.8
             return {'authorized':True}
@@ -217,10 +212,12 @@ class PreviewPage(Page):
         if data==b'load' and not server.claimed:
             server.ticket=secrets.token_urlsafe(32)
             server.claimed=True
-            result=dict(ticket=server.ticket,info=server.game.info)
-        elif server.claimed and data in (b'stop',b'virtual',b'virtual2',b'musmet',
-                                           b'status',b'allow',b'event',b'quit'):
-            op=data.decode()
+            result=dict(ticket=server.ticket,info=server.game.info,demand=server.game.demand,
+                        profiles=options(server.game.sources,server.game.demand))
+        elif server.claimed:
+            op=data.decode('ascii','replace')
+            if op not in ('stop','status','allow','event','quit') and op not in server.game.sources:
+                return self.reply(403)
             if op=='quit':
                 server.game.deadline=0
                 op='stop'
@@ -234,6 +231,10 @@ def serve(work,no_browser=False):
     exe=verify_host()
     link_args(exe,root)
     game=Preview(root,exe,*work)
+    # Fetch metadata without connecting, acquiring a grant, or keeping a relay.
+    try:game.attach()
+    finally:game.close()
+    require(not game.release_error,'设备目录会话未正常结束')
     with Local((HOST,0),PreviewPage) as server:
         server.authority=HOST+':'+str(server.server_port)
         server.ticket=secrets.token_urlsafe(32)
@@ -241,6 +242,7 @@ def serve(work,no_browser=False):
         server.game=game
         server.timeout=.25
         html=(HERE/'preview.html').read_text(encoding='utf-8')
+        html=html.replace('@mappingCSS',MAPPING_CSS).replace('@mappingJS',MAPPING_JS)
         for section in ('scene','session'):
             html=html.replace('@'+section,(HERE/('preview_'+section+'.js')).read_text(encoding='utf-8'))
         server.html=html
@@ -259,15 +261,3 @@ def serve(work,no_browser=False):
 
 def run_project(path):
     serve(project(path),'--no-browser' in sys.argv)
-
-
-def main(argv):
-    parser=argparse.ArgumentParser(prog='brain platform preview',allow_abbrev=False)
-    parser.add_argument('path',type=Path)
-    parser.add_argument('--no-browser',action='store_true')
-    args=parser.parse_args(argv)
-    try:
-        work=project(args.path) if args.path.is_dir() else package(args.path)
-        serve(work,args.no_browser)
-    except (OSError,ValueError,RuntimeError,KeyError,TypeError) as exc:
-        parser.error(str(exc) if isinstance(exc,(RuntimeError,ValueError)) else '无法打开作品，请先校验包和共享服务。')

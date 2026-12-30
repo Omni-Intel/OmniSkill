@@ -19,14 +19,17 @@ class StoreSkill(unittest.TestCase):
                 return run('brain', 'platform', *args)
             platform('create', 'demo', '--id', 'lab.example.scene', '--name', 'Demo',
                      '--author', 'Example', '--kind', 'continuous')
-            run('scene.py', SKILL/'references/example.html', 'demo')
+            with self.assertRaises(subprocess.CalledProcessError):
+                run('scene.py', 'untrusted.html', 'demo')
             platform('check', 'demo')
             platform('pack', 'demo', '--out', 'demo.omniapp')
             platform('check', 'demo.omniapp')
             with zipfile.ZipFile(Path(tmp)/'demo.omniapp') as archive:
-                self.assertEqual(json.loads(archive.read('index.html'))['schema'], 'omni.scene.v1')
-                self.assertEqual(json.loads(archive.read('manifest.json'))['permissions'], ['events'])
-            (Path(tmp)/'demo/index.html').write_text('<script>alert(1)</script>')
+                manifest=json.loads(archive.read('manifest.json'))
+                self.assertEqual(manifest['schema'],'omni.app.v3')
+                self.assertEqual(manifest['permissions'],['channels.local'])
+                self.assertIn(manifest['entry'],manifest['files'])
+            (Path(tmp)/'demo/main.html').unlink()
             with self.assertRaises(subprocess.CalledProcessError):
                 platform('check', 'demo')
 

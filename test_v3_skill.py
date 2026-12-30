@@ -34,8 +34,11 @@ def main(package):
             assert digest in cli('check',path)
             print('PASS create/check/pack/check',name,path.stat().st_size,digest)
             return path
-        build('legacy','旧版','--kind','trigger')
-        build('tidelight','潮光','--format','v2','--sites','O1,O2','--min-hz','250','--model','rms')
+        for old in ('v1','v2'):
+            cli('create','legacy','--id','lab.demo.legacy','--name','历史','--author','Example',
+                '--format',old,'--kind','trigger',ok=False)
+            assert not (home/'legacy').exists()
+        assert app_v3.verify(build('general','光涟','--kind','trigger'))['schema']=='omni.app.v3'
         for kind,name,count,hz in [('reef','深海拾光',2,250),('weather','山间气候',16,1250)]:
             path=build(kind,name,'--format','v3','--example',kind)
             doc=app_v3.verify(path)

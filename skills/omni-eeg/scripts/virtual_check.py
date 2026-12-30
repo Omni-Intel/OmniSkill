@@ -168,7 +168,8 @@ if __name__=='__main__':
         project=Path(sys.argv[2]).resolve() if len(sys.argv)>2 else None
         sys.path.insert(0,str(code))
         import runtime_loader as loader
-        root=loader.check(Path(os.environ['OMNI_QA_RUNTIME']),loader.target()[1])
+        candidate=Path(os.environ['OMNI_QA_RUNTIME'])
+        root=loader.check(candidate,loader.discover(candidate.parent))
         loader.activate=lambda:root
         sys.path.insert(0,str(root))
         if project and not (project/'control.json').exists():sys.path.insert(0,str(project))

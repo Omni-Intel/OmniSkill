@@ -1,4 +1,4 @@
-"""Discover the registered, signed Windows x64 interpreter without PATH fallback."""
+"""Discover a registered or verified private Windows x64 interpreter without PATH fallback."""
 import ctypes
 import os
 from pathlib import Path
@@ -34,6 +34,72 @@ function Test-OmniRoot([string]$p) {
     return ($p -match '^[a-zA-Z]:\\' -and
         [string]::Equals([IO.Path]::GetFullPath($p),$p,[StringComparison]::OrdinalIgnoreCase))
 }
+# Application-private interpreters use the unmodified PSF archive. No registry or PATH registration.
+$script:EmbedLocks=@()
+function Get-OmniEmbedPin($abi) {
+    if ($abi -ceq '313') {
+        return @{release='3.13.17';count=34;size=11441267;
+            archive='9E35319BFFEDAB8B36AD44D8F377CB4F1733BCEC257A0B6D04D94F01486DDB38';
+            tree='20FDA1D8B6FEDCADABCC8048539E7CF0F74E7059492FCCBCD903D0536B606D09'}
+    }
+    if ($abi -ceq '312') {
+        return @{release='3.12.10';count=35;size=11133606;
+            archive='4ACBED6DD1C744B0376E3B1CF57CE906F9DC9E95E68824584C8099A63025A3C3';
+            tree='7D071FCB40E36EF6245F1DB1928BACC74AEF10EB5CB6B57A0A74EBEF4D8BD97E'}
+    }
+    throw 'Unsupported private interpreter ABI.'
+}
+function Find-OmniEmbedFolder([string]$base,[string]$child) {
+    $parent=[IO.DirectoryInfo]$base
+    Confirm-Protected $parent
+    $entries=$parent.GetFileSystemInfos($child)
+    if (!$entries.Length) {return $null}
+    if ($entries.Length -ne 1 -or $entries[0] -isnot [IO.DirectoryInfo]) {throw 'Invalid private folder.'}
+    $folder=$entries[0]
+    Confirm-Protected $folder
+    return $folder.FullName
+}
+function Confirm-OmniEmbed([string]$dir,[string]$abi,$pin) {
+    $folder=[IO.DirectoryInfo]$dir
+    Confirm-Protected $folder
+    $list=$folder.GetFileSystemInfos()
+    if ($list.Length -ne $pin['count']) {throw 'Incomplete private interpreter.'}
+    $lines=@()
+    foreach ($item in $list) {
+        if ($item -isnot [IO.FileInfo] -or $item.Name -cnotmatch '^[A-Za-z0-9_.-]+$' -or $item.Length -gt 25000000) {throw 'Unexpected interpreter file.'}
+        Confirm-Protected $item
+        $stream=[IO.File]::Open($item.FullName,'Open','Read','Read')
+        $script:EmbedLocks+=$stream
+        $lines+=$item.Name+':'+(Get-FileHash -InputStream $stream -Algorithm SHA256).Hash
+    }
+    [Array]::Sort($lines,[StringComparer]::Ordinal)
+    $tree=[Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::ASCII.GetBytes(($lines -join '|')))
+    if ([BitConverter]::ToString($tree).Replace('-','') -cne $pin.tree) {throw 'Private interpreter digest mismatch.'}
+    foreach ($item in @('python.exe',('python'+$abi+'.dll'),'python3.dll')) {
+        $sig=Get-AuthenticodeSignature -LiteralPath ($dir+'\'+$item)
+        if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.GetNameInfo('SimpleName',$false) -cne 'Python Software Foundation') {throw 'Invalid PSF signature.'}
+    }
+}
+function Find-OmniEmbed([string]$abi) {
+    if ($elevated -or !$local -or !(Test-OmniRoot $local)) {throw 'Use a standard account.'}
+    $permitUser=$true
+    $pin=Get-OmniEmbedPin $abi
+    $base=$local
+    foreach ($child in @('OmniRuntime','hosts',('psf-'+$pin.release+'-win-x64'))) {
+        $base=Find-OmniEmbedFolder $base $child
+        if (!$base) {return $null}
+    }
+    $dir=Find-OmniEmbedFolder $base ('Python'+$abi)
+    if (!$dir) {return $null}
+    Confirm-OmniEmbed $dir $abi $pin
+    $exe=$dir+'\python.exe'
+    $version=$pin.release.Replace('.',',')
+    $probe='import sys,ssl,sqlite3,ctypes,zipfile,sysconfig;sys.exit(0 if sys.version_info[:3]==('+$version+') and sys.implementation.name==''cpython'' and sys.maxsize>2**32 and not sysconfig.get_config_var(''Py_GIL_DISABLED'') and sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode and sys.prefix==sys.base_prefix else 1)'
+    & $exe -ISB -X utf8 -c $probe
+    if ($LASTEXITCODE -ne 0) {throw 'Private interpreter self-test failed.'}
+    $script:SelectedAbi=$abi
+    return $exe
+}
 function Find-OmniPython {
     if (![Environment]::Is64BitProcess) {exit 21}
     $hint=$env:OMNI_WAVE_INTERPRETER
@@ -68,16 +134,8 @@ function Find-OmniPython {
     $userSid=$me.User.Value
     $principal=New-Object Security.Principal.WindowsPrincipal($me)
     $elevated=$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-    $order=@('312','313')
-    $installed=Join-Path $local 'OmniRuntime\2026.12.29.7\runtime.json'
-    if ([IO.File]::Exists($installed)) {
-        if ((Get-Item -LiteralPath $installed).Attributes -band [IO.FileAttributes]::ReparsePoint) {exit 28}
-        switch ((Get-FileHash -LiteralPath $installed -Algorithm SHA256).Hash) {
-            '157400c03bf2ebd0e47d7615057c0e4b64e5c6c3ccdf73ef64cd00388d6bda14' {$order=@('312')}
-            'f13d1c6a83f5d5dff078883f70e5c441f086cdf0793d34ca74856b1f0e194172' {$order=@('313')}
-            default {exit 28}
-        }
-    }
+    $order=@('313','312')
+    if ($env:OMNI_SIGNED_ABI -in @('312','313')) {$order=@($env:OMNI_SIGNED_ABI)}
     if ($hint) {
         if ($wanted -notin $order) {exit 28}
         $order=@($wanted)
@@ -180,12 +238,19 @@ function Find-OmniPython {
         }
     }
     if ($hint -and !$best -and $found -in @(20,21,22)) {$found=31}
+    # Never substitute an interpreter for an invalid registration, ACL or signer.
+    if (!$hint -and !$best -and $found -in @(20,21,22) -and !$elevated) {
+        foreach ($abi in $order) {
+            $privateExe=Find-OmniEmbed $abi
+            if ($privateExe) {return $privateExe}
+        }
+    }
     exit $found
 }
 
 [Console]::WriteLine((Find-OmniPython))
 """
-_ERRORS={20: '没有找到已登记的 Python。需要 64 位 Python 3.12 或 3.13。不会另装 Python。', 21: 'Python 版本或架构不兼容。此版支持 Windows x64 的 Python 3.12 和 3.13。', 22: '已有 Python 版本较低，请将它升级至 64 位 3.12 或 3.13。', 23: '无法读取 Python 安装信息。请从普通用户账户重试。', 25: '未找到匹配的 Python 程序。请确认使用当前账户，且安装路径未变更。', 26: 'Python 目录权限或文件布局异常，已保留现有安装。', 27: '无法确认 Python 官方发行者或文件完整性。请检查现有安装。', 28: '已安装的设备组件版本不匹配或已损坏。已保留原有文件。', 29: 'Python 自检失败。请检查现有安装能否加载标准库。', 30: '启动方提供的 Python 路径与版本不完整。请重新打开应用。', 31: '未找到应用当前使用的 Python 登记。请在同一 Windows 账户重试。', 32: '未能读取已登记的 Python 安装目录。请核对当前账户和安装记录。', 33: '登记的 Python 启动程序与安装目录不一致。请检查现有安装。', 34: '已登记的 Python 程序无法访问。请核对文件和当前账户权限。', 35: '请使用普通权限打开应用。请勿以管理员身份启动。', 36: '无法确认当前账户的应用目录。请在同一 Windows 账户重试。', 37: '无法确认当前系统的程序目录。请检查 Windows 目录权限。', 38: 'Python 安装目录不符合当前账户和版本的要求。请核对现有安装。', 39: '应用使用的 Python 与登记路径不一致。请重新打开应用后再试。'}
+_ERRORS={20: '未找到可信解释器。确认准备组件后可自动获取私有环境。', 21: 'Python 版本或架构不兼容。此版支持 Windows x64 的 Python 3.12 和 3.13。', 22: '已有 Python 版本较低，请将它升级至 64 位 3.12 或 3.13。', 23: '无法读取 Python 安装信息。请从普通用户账户重试。', 25: '未找到匹配的 Python 程序。请确认使用当前账户，且安装路径未变更。', 26: 'Python 目录权限或文件布局异常，已保留现有安装。', 27: '无法确认 Python 官方发行者或文件完整性。请检查现有安装。', 28: '已安装的设备组件版本不匹配或已损坏。已保留原有文件。', 29: 'Python 自检失败。请检查现有安装能否加载标准库。', 30: '启动方提供的 Python 路径与版本不完整。请重新打开应用。', 31: '未找到应用当前使用的 Python 登记。请在同一 Windows 账户重试。', 32: '未能读取已登记的 Python 安装目录。请核对当前账户和安装记录。', 33: '登记的 Python 启动程序与安装目录不一致。请检查现有安装。', 34: '已登记的 Python 程序无法访问。请核对文件和当前账户权限。', 35: '请使用普通权限打开应用。请勿以管理员身份启动。', 36: '无法确认当前账户的应用目录。请在同一 Windows 账户重试。', 37: '无法确认当前系统的程序目录。请检查 Windows 目录权限。', 38: 'Python 安装目录不符合当前账户和版本的要求。请核对现有安装。', 39: '应用使用的 Python 与登记路径不一致。请重新打开应用后再试。'}
 def _system_directory():
     if sys.platform!='win32':raise RuntimeError(_ERRORS[21])
     path=ctypes.create_unicode_buffer(32768)
@@ -215,10 +280,13 @@ def windows_environment(system,interpreter=None):
         env.update(OMNI_WAVE_INTERPRETER=str(exe),OMNI_WAVE_ABI=abi[6:])
     return env
 
-def discover_python():
+def discover_python(abi=None):
     system=_system_directory()
     ps=system/'WindowsPowerShell/v1.0/powershell.exe'
     env=windows_environment(system)
+    if abi is not None:
+        if abi not in ('312','313'):raise ValueError('设备组件 ABI 无效')
+        env['OMNI_SIGNED_ABI']=abi
     try:
         p=subprocess.run([str(ps),'-NoLogo','-NoProfile','-NonInteractive','-Command',_PROBE],
             creationflags=getattr(subprocess,'CREATE_NO_WINDOW',0),cwd=system,env=env,

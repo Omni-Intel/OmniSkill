@@ -10,7 +10,7 @@ def app_files(a,dest):
     dest.mkdir(parents=True)
     if a.entry.lower() in ASSETS or a.html.lower() in ASSETS:
         raise ValueError('文件名与共享适配器冲突')
-    if a.entry.lower() in {'python_host.py','runtime_client.py','runtime_home.py','eeg_input.py','runtime_loader.py','runtime_fetch.py','runtime_probe.py','runtime_link.py','runtime_link.pyc'}:
+    if a.entry.lower() in {'python_host.py','runtime_client.py','runtime_home.py','eeg_input.py','runtime_latest.py','runtime_loader.py','runtime_fetch.py','runtime_probe.py','runtime_link.py','runtime_link.pyc'}:
         raise ValueError('入口文件与受信适配器同名，请使用其他名称')
     for name in [a.entry,a.html]:
         source=a.project/name
@@ -19,12 +19,16 @@ def app_files(a,dest):
         shutil.copyfile(source,dest/name)
     builtin=a.project/'builtin'
     if builtin.is_dir() and not builtin.is_symlink():
-        from runtime_apps import check,read
+        import app_v3
         (dest/'builtin').mkdir()
         for path in builtin.glob('*.omniapp'):
-            data=read(path)
-            check(data)
-            (dest/'builtin'/path.name).write_bytes(data)
+            doc=app_v3.verify(path)
+            digest=app_v3.sha256(path)
+            target=dest/'builtin'/path.name
+            with app_v3._open(path) as source,target.open('xb') as out:
+                shutil.copyfileobj(source,out,app_v3.BLOCK)
+            if app_v3.verify(target)!=doc or app_v3.sha256(target)!=digest:
+                raise ValueError('内置作品已变更，请重新核验。')
     import eeg_input
     spec=a.project/'eeg-input.json'
     if spec.exists() or spec.is_symlink() or 'eeg_input' in (a.project/a.entry).read_text(encoding='utf8'):
@@ -48,7 +52,7 @@ def app_files(a,dest):
         for asset in ASSETS:shutil.copyfile(ROOT/asset,dest/asset)
     (dest/'app-id.txt').write_text(a.app_id,encoding='ascii')
     (dest/'app-name.txt').write_text(a.name,encoding='utf8')
-    for name in ('runtime_loader.py','runtime-lock.json','runtime_fetch.py','runtime_probe.py','runtime_link.pyc','runtime_link313.pyc','python_host.py'):
+    for name in ('runtime_loader.py','runtime_latest.py','runtime_fetch.py','runtime_probe.py','python_host.py'):
         shutil.copyfile(ROOT/name,dest/name)
     # Isolate verification from project modules and never provision during launch.
     (dest.parent/'Start.py').write_text("""import sys

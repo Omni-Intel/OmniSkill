@@ -11,7 +11,7 @@ import unittest
 
 ROOT=Path(__file__).parent/'skills/omni-eeg/scripts'
 sys.path.insert(0,str(ROOT.resolve()))
-from runtime_probe import API,ApiError,request,response,LINK_SHA256
+from runtime_probe import API,ApiError,request,response
 from shared_device import ControlStream
 from preview_host import Preview,PreviewPage,Local,project
 from runtime_control import POSTERIOR,declaration
@@ -20,12 +20,11 @@ from runtime_control import POSTERIOR,declaration
 class Shared(unittest.TestCase):
     def test_pinned_version_and_scope(self):
         from runtime_probe import link_args
+        from unittest.mock import patch
         from preview_host import ASSETS
-        link=ROOT/'runtime_link.pyc'
-        self.assertEqual(hashlib.sha256(link.read_bytes()).hexdigest(),LINK_SHA256)
-        self.assertFalse(link.with_suffix('.py').exists())
-        self.assertIn(link.name,ASSETS)
-        self.assertEqual(Path(link_args(sys.executable,ROOT)[4]),link.resolve())
+        self.assertNotIn('runtime_link.pyc',ASSETS)
+        with tempfile.TemporaryDirectory() as tmp, patch('runtime_loader.target',return_value=(Path(tmp),'mac-arm64')):
+            with self.assertRaises(RuntimeError):link_args(sys.executable,ROOT)
         self.assertEqual(json.loads(request(1,'hello')),dict(api='1.0',id=1,method='runtime.negotiate',
                                                             params={'versions':['1.0']}))
         for bad in (False,1,'yes',None):

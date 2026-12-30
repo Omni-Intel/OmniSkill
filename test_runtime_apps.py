@@ -9,7 +9,7 @@ class CatalogTests(unittest.TestCase):
         self.addCleanup(tmp.cleanup)
         self.root=Path(tmp.name)
         self.src=self.root/'src'
-        apps.main(['create',str(self.src),'--kind','trigger','--name','星','--author','QA','--id','cn.example.star'])
+        apps.main(['create',str(self.src),'--format','v1','--kind','trigger','--name','星','--author','QA','--id','cn.example.star'])
         (self.src/'cover.jpg').write_bytes(b'\xff\xd8\xff\xff\xd9')
         self.store=apps.Catalog(root=self.root/'user')
 

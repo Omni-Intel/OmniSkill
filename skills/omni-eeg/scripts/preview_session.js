@@ -1,5 +1,5 @@
 // Native adapters supply one authorized batch. Dual batches require synchronized windows.
-function RelaxSession(plan,g){
+function RelaxSession(plan,g,demand){
  const game=plan.schema==='omni.scene.v1'?CustomScene(plan):RelaxGame(plan.scene),n=plan.players
  let stamp=null,bound='',prev=[],armed=[],until=0,last=0,ended=false,dead=false,waiting=true
  function freeze(reason){
@@ -23,10 +23,10 @@ function RelaxSession(plan,g){
      ['unavailable','calibrating'].includes(rows[0].state))
    return freeze('正在校准，请保持稳定')
   if(rows.some(v=>!v||!['sdk','brainflow','virtual'].includes(v.source)||v.schema!=='omni.control.v1'||
-     !Number.isInteger(v.hz)||v.hz<250||v.hz>2000||JSON.stringify(v.positions)!=='["O1","O2"]'||
+     !Number.isInteger(v.hz)||v.hz<demand.minHz||v.hz>2000||JSON.stringify(v.positions)!==JSON.stringify(demand.names)||
      typeof v.session!=='string'||!v.session.trim()||!(typeof v.epoch==='string'&&v.epoch||Number.isInteger(v.epoch))||
      !Number.isInteger(v.generation)||!Number.isSafeInteger(v.event_id)||v.event_id<0))
-    return stop('请核对信号源、O1 / O2 和采样率')
+    return stop('请核对信号来源、所需点位和采样率')
   const id=JSON.stringify(rows.map(v=>[v.device,v.session,v.source,v.hz,v.epoch,v.generation]))
   if(bound&&bound!==id)return stop('设备或校准已变化，请重新授权')
   bound=id

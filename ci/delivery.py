@@ -39,52 +39,192 @@ def stamp(value):
 
 WIN_ROUTES = {'direct': 'windows-codex', 'UU': 'office-mac'}
 CLIENTS = {'Windows': ('Codex', 'OpenCode'), 'Mac': ('WorkBuddy',)}
-NAME = 'OmniRuntime-2026.12.29.7.zip'
-MEMBER = 'portable/payload.zip'
+PLATFORM_KEY = {'Mac':'mac-arm64','Windows':'windows-x64'}
+# Local review key only. Production distribution needs a separately reviewed anchor.
+CHANNEL_KEY = b"""-----BEGIN PUBLIC KEY-----
+MIIBojANBgkqhkiG9w0BAQEFAAOCAY8AMIIBigKCAYEA5gsn9cuz8o8n40THemcQ
+ETlpKKykojy0OhC6v+NxvjIQHejNjx8hZ1NKp/WN2MWFq3dQ5GY//SErk7mytSOc
+Sz/7al7Qm+0gPO1sYpAnfADJ+Gs01KZqp/i7i+sWXsbUt52ZxaKIWL+fkkLWTHsT
+MfSJhDXcrVZOBb/miTFlGVLtLScIA619DlkZZ+WTsEeY77ZnCupqtk/ppwP2bWL2
++Cra3c5Z9C4/zUG1ykh/pnsDS+mQAkq6dk2NS9OagHPgr13aH3h/V6ZM85ruPAxp
+s/FACoMjfw1XUxweORly7RID4Dz/UkhmmuXCJl2fQ53l32FFg8t2EPI7uWAJSUhB
+sAlS6An+8vLiY5Xqqh+finyf9Wa7JaCKNj0mae3DbDYDPQrgO/OA88bd8paTB2n0
+/5ETs6GNuRxNp84rsUEFMMqxgewf00uS3NVWrbjTtuHCLOmwQOQ9FIOaPwGlT2kS
+hulXpNLngQjpd9HewpadF13frGNIee57KMiTkq0Kbm7/AgMBAAE=
+-----END PUBLIC KEY-----
+"""
+WINDOWS_MODULES = {
+    b'"""Runtime-owned authenticated discovery.':(5297,'6414d00d03eb204d18ec4dd6513ce4ba4d922f0c0bee1be4b237186dc1a28a55'),
+    b'"""Fetch only a fresh, signed API 1 installation':(12845,'14f30655010a0bb9f8e700616ffede5025e74164a21c3b0bcdcbf8db31932cb7')}
+INTERPRETERS = {
+    '313':(34,'20fda1d8b6fedcadabcc8048539e7cf0f74e7059492fccbcd903d0536b606d09'),
+    '312':(35,'7d071fcb40e36ef6245f1db1928bacc74aef10eb5cb6b57a0a74ebef4d8bd97e')}
 PORTABLE = '7c2fc2b303a4ee3cc14cc17b47bc6e8bca98c78792edd123b846a560da44b203'
 VPS_EMPTY = ('otherReleaseHandles','caches','temp','timers','cron','gpu')
 
 
-def embedded_wave(path, m):
-    """Static inspection of the exact artifact, never execution or extraction."""
-    import io, stat, zipfile
-    wave = 'OmniWave-Windows.zip'
-    require(not path.is_symlink() and path.is_file() and path.stat().st_size == m['sizes'][wave]
-            and sha(path) == m['artifacts'][wave], 'wrong Windows client')
-    def inspect(z):
-        names = set()
-        for i in z.infolist():
-            name = i.filename
-            require(not name.startswith('/') and chr(92) not in name and ':' not in name
-                    and not {'..','.'}.intersection(name.split('/'))
-                    and name.casefold() not in names and not i.flag_bits & 1
-                    and not stat.S_ISLNK(i.external_attr >> 16), 'unsafe archive member')
-            names.add(name.casefold())
+def runtime_name(m,platform):
+    return 'OmniRuntime-'+m['engine']+'-'+PLATFORM_KEY[platform]+('.exe' if platform=='Windows' else '.zip')
+
+
+def channel_name(platform):
+    return 'omni-runtime-api1-'+PLATFORM_KEY[platform]+'.json'
+
+
+def verify_latest(raw,platform,version):
+    """Verify the exact signed bytes, independent of claims in a candidate receipt."""
+    import base64, subprocess, tempfile, time
+    def unique(pairs):
+        require(len(dict(pairs))==len(pairs),'duplicate signed field')
+        return dict(pairs)
+    require(0<len(raw)<=32768,'oversize Runtime channel')
+    env=json.loads(raw.decode('utf8'),object_pairs_hook=unique)
+    require(type(env) is dict and set(env)=={'payload','signature'}
+            and all(type(x) is str for x in env.values()),'unsigned Runtime channel')
+    data=base64.b64decode(env['payload'],validate=True)
+    sig=base64.b64decode(env['signature'],validate=True)
+    require(len(sig)==384,'Runtime RSA signature size')
+    with tempfile.TemporaryDirectory() as tmp:
+        key,signature=Path(tmp)/'public.pem',Path(tmp)/'detached.sig'
+        key.write_bytes(CHANNEL_KEY)
+        signature.write_bytes(sig)
+        result=subprocess.run(['/usr/bin/openssl','dgst','-sha256','-verify',str(key),'-signature',str(signature)],
+                              input=data,stdout=subprocess.PIPE,stderr=subprocess.PIPE,
+                              env={'PATH':'/usr/bin:/bin','OPENSSL_CONF':'/dev/null'},timeout=5)
+        require(result.returncode==0,'Runtime signature mismatch')
+    doc=json.loads(data.decode('utf8'),object_pairs_hook=unique)
+    now=time.time()
+    require(type(doc) is dict and set(doc)==set('schema api platform version issued expires size sha256 relay manifest'.split())
+            and doc['schema']=='omni.runtime.latest/1' and doc['api']=='1.0'
+            and doc['platform']==PLATFORM_KEY[platform] and doc['version']==version
+            and re.fullmatch(r'[0-9]{1,8}(?:\.[0-9]{1,8}){3}',version)
+            and all(type(doc[k]) is int for k in ('issued','expires','size'))
+            and 0<doc['expires']-doc['issued']<=604800 and doc['issued']<=now+300 and now<doc['expires']
+            and 0<doc['size']<=268435456 and all(digest(doc[k]) for k in ('sha256','manifest','relay')),
+            'Runtime platform, version, expiry or digest')
+    return doc
+
+
+def check_channel(folder,m,platform):
+    name,index=runtime_name(m,platform),channel_name(platform)
+    def read(name,limit):
+        file=folder/name
+        require(not file.is_symlink() and file.is_file() and file.resolve().is_relative_to(folder.resolve())
+                and 0<file.stat().st_size==m['sizes'][name]<=limit,'missing or oversized '+name)
+        raw=file.read_bytes()
+        require(hashlib.sha256(raw).hexdigest()==m['artifacts'][name],'artifact drift '+name)
+        return raw
+    doc=verify_latest(read(index,32768),platform,m['engine'])
+    require(m['runtimeLatest'][platform]==doc and doc['size']==m['sizes'][name]
+            and doc['sha256']==m['artifacts'][name], 'unbound latest installer')
+    body=read(name,268435456)
+    if platform=='Windows':
+        require(body.startswith(b'MZ') and len(body)>=64,'not a Windows installer')
+        pe=int.from_bytes(body[60:64],'little')
+        require(body[pe:pe+6]==b'PE\0\0\x64\x86','not a Windows x64 installer')
+    else:
+        import io, stat, zipfile
+        with zipfile.ZipFile(io.BytesIO(body)) as z:
+            entries=z.infolist()
+            require(len(entries)==1 and entries[0].orig_filename=='runtime-install'
+                    and 0<entries[0].file_size<=536870912 and not entries[0].flag_bits&1
+                    and stat.S_ISREG(entries[0].external_attr>>16) and (entries[0].external_attr>>16)&0o111,
+                    'not a single executable Mac installer')
+
+
+def check_windows_host(path,m):
+    """Audit the launcher separately. The distribution gate also requires both offline assets."""
+    import ast,stat,zipfile
+    wave='OmniWave-Windows.zip'
+    require(not path.is_symlink() and path.is_file() and path.stat().st_size==m['sizes'][wave]
+            and sha(path)==m['artifacts'][wave],'wrong Windows client')
     try:
         with zipfile.ZipFile(path) as z:
-            inspect(z)
-            require([n for n in z.namelist() if n.casefold().endswith('/payload.zip') or n.lower()=='payload.zip']==[MEMBER]
-                    and z.getinfo(MEMBER).file_size == m['sizes'][NAME] < 32_000_000, 'Windows payload missing or duplicate')
-            body = z.read(MEMBER)
-            require(hashlib.sha256(body).hexdigest()==m['artifacts'][NAME], 'Windows payload differs from GitHub')
-            exe = 'portable/support/Python313/python.exe'
-            require(z.getinfo(exe).file_size < 5_000_000 and hashlib.sha256(z.read(exe)).hexdigest()==PORTABLE,
-                    'wrong bundled Windows Python')
-        with zipfile.ZipFile(io.BytesIO(body)) as z:
-            inspect(z)
-            for prefix,abi,magic in [('', '312', 'cb0d0d0a'),('cp313/', '313', 'f30d0d0a')]:
-                for mod in ('broker','acquisition','device_adapter'):
-                    member=prefix+'dist/'+mod+'.pyc'
-                    require(16 < z.getinfo(member).file_size < 4_000_000 and
-                            z.read(member)[:8] == bytes.fromhex(magic+'03000000'), 'wrong bytecode ABI '+abi)
-                meta=prefix+'Windows.json'
-                require(z.getinfo(meta).file_size < 1_000_000, 'abnormal wheel lock')
-                pins=json.loads(z.read(meta))['wheels']
-                require(len(pins)==4 and any(n.endswith('-cp'+abi+'-cp'+abi+'-win_amd64.whl') for n in pins)
-                        and all(digest(x['sha256']) and x['url'].startswith('https://files.pythonhosted.org/packages/')
-                                and x['url'].endswith('/'+n) for n,x in pins.items()), 'wheel ABI '+abi)
-    except (zipfile.BadZipFile,KeyError,RuntimeError) as exc:
+            seen=set()
+            for i in z.infolist():
+                name=i.orig_filename
+                if name.startswith('portable/runtime-fallback/'):continue
+                require(re.fullmatch(r'portable/(?:Wave\.exe|desktop\.py|support/Python31[23]/[a-zA-Z0-9_.-]+)',name)
+                        and name==i.filename and name.casefold() not in seen and not i.flag_bits&1
+                        and stat.S_ISREG(i.external_attr>>16) and 0<i.file_size<32_000_000,
+                        'unexpected, embedded or unsafe Windows member')
+                seen.add(name.casefold())
+            require(len(seen)==2+sum(q[0] for q in INTERPRETERS.values()),'Windows inventory')
+            for abi,(count,pin) in INTERPRETERS.items():
+                prefix='portable/support/Python'+abi+'/'
+                names=[n for n in z.namelist() if n.startswith(prefix)]
+                require(len(names)==count and sum(z.getinfo(n).file_size for n in names)<64_000_000,'interpreter inventory')
+                lines=sorted(n[len(prefix):]+':'+hashlib.sha256(z.read(n)).hexdigest().upper() for n in names)
+                require(hashlib.sha256('|'.join(lines).encode()).hexdigest()==pin,'untrusted Python '+abi)
+            exe='portable/support/Python313/python.exe'
+            require(z.getinfo(exe).file_size<5_000_000 and hashlib.sha256(z.read(exe)).hexdigest()==PORTABLE,'wrong host')
+            host=z.read('portable/desktop.py')
+            launcher=z.read('portable/Wave.exe')
+            require(len(host)<4_000_000 and launcher.startswith(b'MZ') and hashlib.sha256(host).digest() in launcher
+                    and b'WinVerifyTrust' in launcher,'launcher or desktop.py mismatch')
+            for marker,(size,pin) in WINDOWS_MODULES.items():
+                i=host.find(marker)
+                require(host.count(marker)==1 and hashlib.sha256(host[i:i+size]).hexdigest()==pin,
+                        'unreviewed registration or latest verifier')
+            tree=ast.parse(host)
+            funcs={n.name:n for n in tree.body if isinstance(n,ast.FunctionDef)}
+            require(all(sum(isinstance(n,ast.FunctionDef) and n.name==f for n in tree.body)==1 for f in
+                    ('_wave_install','install_latest','_binding_verify','discover','_latest_parse','provision','validate_service'))
+                    and b"return install_latest(root,'windows-x64',_binding_verify,discover,guard,cancel,notify,reason=reason)" in host
+                    and any(isinstance(n,ast.Call) and isinstance(n.func,ast.Name) and n.func.id=='_wave_install'
+                            for n in ast.walk(funcs['provision']))
+                    and not any(t in host for t in (b'payload.zip',b'LINK_BASE64',b'PACKAGE_URL',b'def fetch_runtime(')),
+                    'missing trusted latest entry or retained bootstrap')
+    except (zipfile.BadZipFile,KeyError,RuntimeError,SyntaxError) as exc:
         raise ValueError('unreadable Windows package') from exc
+
+
+def check_wave(path,m,platform='Windows'):
+    """The Wave first-use source is the same signed channel and native installer."""
+    import stat,zipfile
+    if platform=='Windows':
+        check_windows_host(path,m)
+        prefix='portable/runtime-fallback/'
+    else:
+        require(platform=='Mac','unexpected platform')
+        prefix='Wave.app/Contents/Resources/runtime-fallback/'
+    artifact='OmniWave-'+platform+'.zip'
+    require(not path.is_symlink() and path.is_file() and path.stat().st_size==m['sizes'][artifact]
+            and sha(path)==m['artifacts'][artifact],'wrong Wave archive')
+    index,installer=channel_name(platform),runtime_name(m,platform)
+    seen=set()
+    with zipfile.ZipFile(path) as z:
+        for info in z.infolist():
+            name=info.orig_filename
+            require(name==info.filename and not name.startswith('/') and not {'..','.'}.intersection(name.split('/'))
+                    and chr(92) not in name and ':' not in name and name.casefold() not in seen
+                    and not info.flag_bits&1 and not stat.S_ISLNK(info.external_attr>>16),'unsafe Wave archive')
+            seen.add(name.casefold())
+            if name==prefix and info.is_dir():continue
+            if name in (prefix+index,prefix+installer):continue
+            low=name.casefold()
+            require('runtime-fallback/' not in low and low.split('/')[-1]!='payload.zip'
+                    and not re.search(r'(?:^|/)omniruntime-[^/]*[.](zip|exe)$',low)
+                    and not re.search(r'(?:^|/)omni-runtime-api1-[^/]*[.]json$',low),
+                    'extra or obsolete Runtime payload')
+        require({prefix+index,prefix+installer}<=set(z.namelist()),'Wave missing signed offline pair')
+        for name,limit in ((index,32768),(installer,268435456)):
+            info=z.getinfo(prefix+name)
+            require(stat.S_ISREG(info.external_attr>>16) and 0<info.file_size==m['sizes'][name]<=limit,
+                    'offline size or type')
+            body=z.read(info)
+            require(hashlib.sha256(body).hexdigest()==m['artifacts'][name],'offline bytes differ from frozen channel')
+            if name==index:
+                doc=verify_latest(body,platform,m['engine'])
+                require(doc==m['runtimeLatest'][platform] and doc['sha256']==m['artifacts'][installer]
+                        and doc['size']==m['sizes'][installer],'offline channel identity')
+
+
+def runtime_receipt(m,platform):
+    doc=m['runtimeLatest'][platform]
+    return dict(platform=PLATFORM_KEY[platform],version=m['engine'],signatureVerified=True,
+                indexSha256=m['artifacts'][channel_name(platform)],digest=m['artifacts'][runtime_name(m,platform)],
+                bytes=m['sizes'][runtime_name(m,platform)],relay=doc['relay'],manifest=doc['manifest'])
 
 
 def vps_gate(m,report,folder):
@@ -137,12 +277,6 @@ def vps_gate(m,report,folder):
     return b['ts']
 
 
-def embedded_receipt(m, python):
-    abi={'3.12':'312','3.13':'313'}['.'.join(python['version'].split('.')[:2])]
-    return dict(member=MEMBER, container=m['artifacts']['OmniWave-Windows.zip'],
-                sha256=m['artifacts'][NAME], bytes=m['sizes'][NAME], abi=abi, verified=True)
-
-
 def manifest(path, *, trial=False):
     m = load(path)
     require(m['rule'] == 'Q09/1.4' and m['delivery'] == '1.0', 'rule')
@@ -170,7 +304,7 @@ def manifest(path, *, trial=False):
             all(digest(x) for x in meta['promptHashes']), 'Skill tree and prompts')
     require(pin == {'url': RAW + 'OmniSkill/' + skill + '/omni-eeg.zip', 'sha256': m['artifacts']['omni-eeg.zip']}
             and m['skill'] == dict(pin, commit=skill), 'GitHub archive')
-    require(kit['tag'] == m['runtimeTag'] == 'v2026.12.29.7'
+    require(kit['tag'] == m['runtimeTag'] and re.fullmatch(r'[0-9]{1,8}(?:[.][0-9]{1,8}){3}',m['engine'])
             and kit['name'] == 'OmniRuntime-API-1.0-preview.4.zip'
             and kit['sha256'] == m['artifacts'][kit['name']]
             and kit['files']['runtime_link.pyc'] == m['shared_link'] == contract['sources']['runtime_link.pyc']
@@ -178,17 +312,23 @@ def manifest(path, *, trial=False):
             and kit['files']['cp313/runtime_link.pyc'] != m['shared_link']
             and digest(m['sdk']['README.md']), 'connector')
     require('setupTags' not in m and 'setupTags' not in contract, 'obsolete installer tag')
-    require(set(m['artifacts']) == set(m['sizes']) == set(urls(m)), 'five downloads')
+    require(set(m['artifacts']) == set(m['sizes']) == set(urls(m)), 'frozen downloads')
     for name, value in m['artifacts'].items():
         require(digest(value) and type(m['sizes'][name]) is int and m['sizes'][name] > 0, 'bytes ' + name)
-    require(contract['runtime']=={NAME:m['artifacts'][NAME]}, 'single engine')
-    clients = [folder/'OmniWave-Windows.zip' for folder in
-               [path.parent/'public/clients',path.parent/'artifacts']]
-    copies = [p for p in clients if p.exists() or p.is_symlink()]
-    require(copies, 'missing frozen Windows client')
-    for p in copies:
-        require(p.resolve().is_relative_to(path.parent.resolve()), 'wrong Windows archive location')
-        embedded_wave(p,m)
+    require(set(m['runtimeLatest'])==set(OS) and contract['runtime']=={
+        n:m['artifacts'][n] for p in OS for n in (runtime_name(m,p),channel_name(p))},'signed installers and channel snapshots')
+    folder=path.parent/'artifacts'
+    require(folder.is_dir() and not folder.is_symlink(),'untrusted installer directory')
+    for p in OS:
+        check_channel(folder,m,p)
+    for platform in OS:
+        clients=[folder/('OmniWave-'+platform+'.zip') for folder in
+                 (path.parent/'public/clients',path.parent/'artifacts')]
+        copies=[p for p in clients if p.exists() or p.is_symlink()]
+        require(copies,'missing frozen Wave '+platform)
+        for p in copies:
+            require(p.resolve().is_relative_to(path.parent.resolve()),'wrong archive location')
+            check_wave(p,m,platform)
     policy = load(path.parent / 'automation.json')
     require(policy['cycle'] == m['cycle'] and policy['sourceCommits'] == m['sourceCommits']
             and policy['release'] == m['release'] and policy['change'] == m['change'], 'runner policy')
@@ -213,7 +353,10 @@ def urls(m):
     kit = m['kit']
     root = GH + 'OmniRuntime/releases/download/'
     out = {'omni-eeg.zip': m['websiteSkill']['url'], kit['name']: root + kit['tag'] + '/' + kit['name']}
-    out[NAME] = root + m['runtimeTag'] + '/' + NAME
+    for p in OS:
+        name=runtime_name(m,p)
+        out[name]=root+m['runtimeTag']+'/'+name
+        out[channel_name(p)]=GH+'OmniRuntime/releases/latest/download/'+channel_name(p)
     for platform in OS:
         wave = 'OmniWave-' + platform + '.zip'
         out[wave] = m['origin'] + '/clients/' + wave
@@ -359,17 +502,17 @@ def s0_start(m, report, folder, single=False):
 
 def s0_packages(m, platform, role, loaded):
     dev = role == 'developer'
-    runtime = NAME
+    runtime = runtime_name(m,platform)
     client = 'omni-eeg.zip' if dev else 'OmniWave-' + platform + '.zip'
     expected = urls(m)
-    bundled = platform=='Windows' and not dev
-    require(set(loaded['downloads']) == ({client} if bundled else {runtime,client}), 'S0 acquisition path')
-    if bundled:
-        member=loaded['embedded']
-        require(member==embedded_receipt(m,loaded['python']) and member['verified'] is True,
-                'S0 embedded engine SHA, host ABI or member')
-    else:
-        require('embedded' not in loaded,'S0 unexpected embedded claim')
+    files={runtime,channel_name(platform)} if dev else set()
+    files.add(client)
+    require(set(loaded['downloads'])==files and 'embedded' not in loaded,'S0 latest acquisition path')
+    require(loaded['loadedSource']==('online' if dev else 'bundled') and type(loaded['runtimeRequests']) is int
+            and (loaded['runtimeRequests']>=2 if dev else loaded['runtimeRequests']==0),'S0 Runtime source')
+    if not dev:require(loaded['container']==m['artifacts'][client],'S0 client mismatch')
+    require(loaded['runtimeVerification']==runtime_receipt(m,platform)
+            and loaded['runtimeVerification']['signatureVerified'] is True,'S0 signed Runtime receipt')
     for name, receipt in loaded['downloads'].items():
         source = {expected[name]}
         if name == 'omni-eeg.zip':
@@ -425,15 +568,19 @@ def s0_results(path, r, folder, trial=False):
             else:
                 require(byid['A.download']['facts']['bodySha'] == m['artifacts']['OmniWave-'+platform+'.zip'],
                         'S0 browser download')
+                facts=byid['A.verify']['facts']
+                require(facts['container']==cold['container'] and facts['loadedSource']=='bundled'
+                        and type(facts['runtimeRequests']) is int and facts['runtimeRequests']==0 and 'member' not in facts and all(facts[k]==v for k,v in cold['runtimeVerification'].items())
+                        and facts['signatureVerified'] is True,'S0 Runtime verification mismatch')
                 if platform=='Windows':
-                    facts=byid['A.verify']['facts']
-                    require(all(facts[k]==cold['embedded'][k] for k in ('member','abi','container','bytes'))
-                            and facts['digest']==cold['embedded']['sha256'], 'S0 Windows verification mismatch')
+                    require(facts['container']==m['artifacts']['OmniWave-Windows.zip']
+                            and facts['abi']==''.join(cold['python']['version'].split('.')[:2]),'Windows host identity')
             warm = s0_proof(folder,proofs['reuse'],dict(bound,stage='reuse',mode='warm'),seen)
             require(stamp(cold['time']) < stamp(warm['time']) <= stamp(r['layers']['L2']['time'])
                     and byid[reuse]['end'] <= stamp(warm['time']) and warm['coldSha256'] == proofs['loaded']['sha256']
                     and warm['instance'] == cold['instance'] == byid[reuse]['facts']['instance']
                     and all(type(warm[k]) is int and warm[k] == 0 for k in ('installs','downloads')) and warm['cleared'] is False
+                    and warm['loadedSource']=='reused' and type(warm['runtimeRequests']) is int and warm['runtimeRequests']==0
                     and warm['independentPermissions'] is True and warm['stoppedCleanly'] is True, 'S0 invalid reuse')
             if not dev:
                 require(all(type(warm[k]) is int for k in ('readers','acquisitions','overlapEvents','staleAfterStop'))
@@ -456,7 +603,9 @@ def s0_results(path, r, folder, trial=False):
                 if platform=='Windows':
                     require(v['coldInstall']=='PASS' and v['embeddedInterpreter']==PORTABLE
                             and v['client']==m['artifacts']['OmniWave-Windows.zip']
-                            and v['payload']==m['artifacts'][NAME] and v['normalFirstOpen'] is True
+                            and v['loadedSource']=='bundled' and type(v['runtimeRequests']) is int and v['runtimeRequests']==0
+                            and 'payload' not in v and v['runtimeVerification']==runtime_receipt(m,platform)
+                            and v['runtimeVerification']['signatureVerified'] is True and v['normalFirstOpen'] is True
                             and v['healthy'] is True and v['manualPython'] is False, 'S0 portable Windows test')
                 else:
                     require(v['guidanceShown'] is True and v['coldInstall']=='BLOCKED','S0 no Python guidance')
@@ -754,7 +903,7 @@ def parallel(m,r,folder,when):
         bound=machine(j,dst,base)
         item,package,author,public=releases[src]
         wave='OmniWave-'+dst+'.zip'
-        runtime=NAME
+        runtime=runtime_name(m,dst)
         payload=s0_proof(folder,j['receipt'],dict(**frozen,**bound,direction=label,releaseId=item,
                 author=author,sourceWorker=jobs[src]['developer']['task'],share=public['sha256'],
                 entry=public['entry'],http=200,anonymous=True,origin=m['origin'],session=m['session'],

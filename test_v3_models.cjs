@@ -25,7 +25,7 @@ assert.equal(outputs[0].length,reef?1:4);
 windowOf(10,22);
 assert(outputs.at(-1)[0]>outputs[0][0]+.4);
 const count=outputs.length;
-for(const fields of [{quality:'poor'},{source:'sdk'},{timestamp:100},{names:[...names].reverse()},{hz:hz/2}]) {
+for(const fields of [{quality:'poor'},{source:'unknown'},{timestamp:100},{names:[...names].reverse()},{hz:hz/2}]) {
   const last=stopped;
   send(10,10,fields);
   assert(stopped>last);

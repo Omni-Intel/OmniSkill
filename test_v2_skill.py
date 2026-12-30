@@ -20,10 +20,8 @@ def main():
         scripts = bundle / 'scripts'
         sys.path.insert(0, str(scripts))
         import runtime_loader, portable_v2, transport
-        for abi,name in [('312','runtime_link.pyc'),('313','runtime_link313.pyc')]:
-            assert hashlib.sha256((scripts/name).read_bytes()).hexdigest() == runtime_loader.LOCK['links'][abi]
-        print('PASS archive', len(files), 'files, lock and ABI digest pair', runtime_loader.VERSION)
-
+        assert (scripts/'runtime_latest.py').is_file() and not list(scripts.glob('runtime_link*.pyc'))
+        print('PASS archive',len(files),'files, API discovery and signed download')
         def cli(*args, ok=True):
             result = subprocess.run([sys.executable,'-ISB',scripts/'brain','platform',*args],
                 cwd=home, env=dict(os.environ, HOME=tmp, LOCALAPPDATA=tmp), capture_output=True, timeout=10)
@@ -40,7 +38,7 @@ def main():
             print('PASS create/check/pack/check',name,digest)
             return path
 
-        create('legacy','旧场景','--kind','trigger')
+        create('legacy','旧场景','--format','v1','--kind','trigger')
         a = create('tidelight','潮光','--format','v2','--sites','O1,O2','--min-hz','250','--model','relativeAlpha')
         b = create('pulseorbit','星轨','--format','v2','--sites','C3,C4','--min-hz','200','--model','rms')
         cli('publish',a)

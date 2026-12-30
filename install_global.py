@@ -35,7 +35,6 @@ cloud_demo.py
 cloud_mock.py
 collection.html
 control_template.html
-cover.jpg
 dialogue.py
 eeg-input.json
 eeg_input.py
@@ -77,7 +76,6 @@ monitor.py
 music_test.py
 neural_memory.py
 neural_state.py
-omni.app.v2.schema.json
 omni_device.py
 omni_encoder.py
 omni_gui.py
@@ -86,16 +84,17 @@ omni_runtime.py
 openbci_bridge.py
 personal_svm.py
 pilot_cli.py
-portable_v2.py
-v2_project.py
 app_v3.py
 omni.app.v3.schema.json
 v3_project.py
 v3/main.html
+v3/starter-app.js
+v3/starter-predict.js
 v3/reef-app.js
 v3/reef-predict.js
 v3/reef-weights.js
 v3/stream.js
+v3/multi-stream.js
 v3/style.css
 v3/weather-app.js
 v3/weather-predict.js
@@ -107,12 +106,11 @@ preview_session.js
 python-windows.cmd
 python_host.py
 readiness.py
-recipe.py
 release_check.py
 releases.json
 rest_prompt.py
 review.html
-runtime-lock.json
+runtime_latest.py
 runtime_app.html
 runtime_app.py
 runtime_apps.py
@@ -125,8 +123,6 @@ runtime_direct.py
 runtime_fetch.py
 runtime_gui.py
 runtime_home.py
-runtime_link.pyc
-runtime_link313.pyc
 runtime_links.py
 runtime_loader.py
 runtime_mcp.py
@@ -141,6 +137,7 @@ runtime_transport.py
 runtime_view.py
 scene.py
 services.html
+OmniSkillBootstrap
 setup-mac.command
 setup-windows.ps1
 shared_device.py
@@ -204,7 +201,7 @@ def install(target='.agents'):
             (stage/folder).mkdir()
             paths=list((source/folder).glob(pattern))
             if folder=='references':
-                paths.extend([source/folder/'layout.example.json',source/folder/'example.html'])
+                paths.extend([source/folder/'layout.example.json'])
             for path in paths:
                 if path.is_symlink():raise ValueError('不安装链接文件')
                 shutil.copy2(path,stage/folder/path.name)

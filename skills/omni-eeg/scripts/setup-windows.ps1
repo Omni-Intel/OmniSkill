@@ -1,16 +1,7 @@
-param([switch]$InstallConfirmed)
+param([switch]$InstallConfirmed,[switch]$PrintInterpreter)
+if ($InstallConfirmed -and $PrintInterpreter) {throw 'Interpreter lookup cannot install components.'}
 $ErrorActionPreference = 'Stop'
 if ($env:PROCESSOR_ARCHITECTURE -ne 'AMD64') { throw 'Windows x64 required' }
-$meta = Get-Content -LiteralPath "$PSScriptRoot\runtime-lock.json" -Raw -Encoding UTF8 | ConvertFrom-Json
-$version = '2026.12.29.7'
-$expected = 'c50996f7a3c29d342ecd14bc6201e0e7d7963658043341ec6a6b70d6483f8e47'
-$size=1614360
-$pin=$meta.platforms.Windows
-if ($meta.version -ne $version -or $meta.protocol -ne 'omni.device-hub/2' -or
-    $pin.name -ne ('OmniRuntime-'+$version+'.zip') -or $expected -notmatch '^[0-9a-f]{64}$' -or
-    $pin.tag -ne 'v2026.12.29.7' -or $pin.manifest313 -ne 'f13d1c6a83f5d5dff078883f70e5c441f086cdf0793d34ca74856b1f0e194172' -or
-    $size -le 0 -or $pin.size -ne $size -or $pin.sha256 -ne $expected -or
-    $pin.manifest -ne '157400c03bf2ebd0e47d7615057c0e4b64e5c6c3ccdf73ef64cd00388d6bda14') {throw 'Runtime lock mismatch'}
 $ErrorActionPreference='Stop'
 [Console]::OutputEncoding=New-Object Text.UTF8Encoding($false)
 $env:PSModulePath=[IO.Path]::Combine($PSHOME,'Modules')
@@ -39,6 +30,178 @@ function Confirm-Library($dir) {
 function Test-OmniRoot([string]$p) {
     return ($p -match '^[a-zA-Z]:\\' -and
         [string]::Equals([IO.Path]::GetFullPath($p),$p,[StringComparison]::OrdinalIgnoreCase))
+}
+# Application-private interpreters use the unmodified PSF archive. No registry or PATH registration.
+$script:EmbedLocks=@()
+function Get-OmniEmbedPin($abi) {
+    if ($abi -ceq '313') {
+        return @{release='3.13.17';count=34;size=11441267;
+            archive='9E35319BFFEDAB8B36AD44D8F377CB4F1733BCEC257A0B6D04D94F01486DDB38';
+            tree='20FDA1D8B6FEDCADABCC8048539E7CF0F74E7059492FCCBCD903D0536B606D09'}
+    }
+    if ($abi -ceq '312') {
+        return @{release='3.12.10';count=35;size=11133606;
+            archive='4ACBED6DD1C744B0376E3B1CF57CE906F9DC9E95E68824584C8099A63025A3C3';
+            tree='7D071FCB40E36EF6245F1DB1928BACC74AEF10EB5CB6B57A0A74EBEF4D8BD97E'}
+    }
+    throw 'Unsupported private interpreter ABI.'
+}
+function Find-OmniEmbedFolder([string]$base,[string]$child,[bool]$create) {
+    $parent=[IO.DirectoryInfo]$base
+    Confirm-Protected $parent
+    $entries=$parent.GetFileSystemInfos($child)
+    if (!$entries.Length) {
+        if (!$create) {return $null}
+        $folder=$parent.CreateSubdirectory($child)
+    } else {
+        if ($entries.Length -ne 1 -or $entries[0] -isnot [IO.DirectoryInfo]) {throw 'Invalid private folder.'}
+        $folder=$entries[0]
+    }
+    Confirm-Protected $folder
+    return $folder.FullName
+}
+function Confirm-OmniEmbed([string]$dir,[string]$abi,$pin) {
+    $folder=[IO.DirectoryInfo]$dir
+    Confirm-Protected $folder
+    $list=$folder.GetFileSystemInfos()
+    if ($list.Length -ne $pin['count']) {throw 'Incomplete private interpreter.'}
+    $lines=@()
+    foreach ($item in $list) {
+        if ($item -isnot [IO.FileInfo] -or $item.Name -cnotmatch '^[A-Za-z0-9_.-]+$' -or $item.Length -gt 25000000) {throw 'Unexpected interpreter file.'}
+        Confirm-Protected $item
+        $stream=[IO.File]::Open($item.FullName,'Open','Read','Read')
+        $script:EmbedLocks+=$stream
+        $lines+=$item.Name+':'+(Get-FileHash -InputStream $stream -Algorithm SHA256).Hash
+    }
+    [Array]::Sort($lines,[StringComparer]::Ordinal)
+    $tree=[Security.Cryptography.SHA256]::Create().ComputeHash([Text.Encoding]::ASCII.GetBytes(($lines -join '|')))
+    if ([BitConverter]::ToString($tree).Replace('-','') -cne $pin.tree) {throw 'Private interpreter digest mismatch.'}
+    foreach ($item in @('python.exe',('python'+$abi+'.dll'),'python3.dll')) {
+        $sig=Get-AuthenticodeSignature -LiteralPath ($dir+'\'+$item)
+        if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.GetNameInfo('SimpleName',$false) -cne 'Python Software Foundation') {throw 'Invalid PSF signature.'}
+    }
+}
+function Find-OmniEmbed([string]$abi,[bool]$create) {
+    if ($elevated -or !$local -or !(Test-OmniRoot $local)) {throw 'Use a standard account.'}
+    $permitUser=$true
+    $pin=Get-OmniEmbedPin $abi
+    $base=$local
+    foreach ($child in @('OmniRuntime','hosts',('psf-'+$pin.release+'-win-x64'))) {
+        $base=Find-OmniEmbedFolder $base $child $create
+        if (!$base) {return $null}
+    }
+    $dir=Find-OmniEmbedFolder $base ('Python'+$abi) $false
+    if (!$dir) {
+        if (!$create) {return $null}
+        Install-OmniEmbed $base $abi $pin
+        $dir=Find-OmniEmbedFolder $base ('Python'+$abi) $false
+        if (!$dir) {throw 'Missing private interpreter after preparation.'}
+    }
+    Confirm-OmniEmbed $dir $abi $pin
+    $exe=$dir+'\python.exe'
+    $version=$pin.release.Replace('.',',')
+    $probe='import sys,ssl,sqlite3,ctypes,zipfile,sysconfig;sys.exit(0 if sys.version_info[:3]==('+$version+') and sys.implementation.name==''cpython'' and sys.maxsize>2**32 and not sysconfig.get_config_var(''Py_GIL_DISABLED'') and sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode and sys.prefix==sys.base_prefix else 1)'
+    & $exe -ISB -X utf8 -c $probe
+    if ($LASTEXITCODE -ne 0) {throw 'Private interpreter self-test failed.'}
+    $script:SelectedAbi=$abi
+    return $exe
+}
+function Install-OmniEmbed([string]$base,[string]$abi,$pin) {
+    if (!$InstallConfirmed -or $PrintInterpreter) {throw 'Confirm setup first.'}
+    if ([Net.ServicePointManager]::ServerCertificateValidationCallback) {throw 'Custom TLS validation refused.'}
+    Add-Type -AssemblyName System.IO.Compression
+    $release=$pin.release
+    $uri='https://www.python.org/ftp/python/'+$release+'/python-'+$release+'-embed-amd64.zip'
+    [Console]::Error.WriteLine('Preparing the private, verified PSF interpreter '+$release+' ...')
+    $request=[Net.WebRequest]::Create($uri)
+    $request.AllowAutoRedirect=$false
+    $request.UseDefaultCredentials=$false
+    $request.Credentials=$null
+    $request.Timeout=30000
+    $request.ReadWriteTimeout=30000
+    $response=$request.GetResponse()
+    try {
+        if ([int]$response.StatusCode -ne 200 -or $response.ResponseUri.AbsoluteUri -cne $uri -or
+            ($response.ContentLength -ge 0 -and $response.ContentLength -ne $pin.size)) {throw 'Unexpected PSF response.'}
+        $inputStream=$response.GetResponseStream()
+        $bytes=[byte[]]::new([int]$pin.size)
+        $offset=0
+        $deadline=[DateTime]::UtcNow.AddMinutes(3)
+        while ($offset -lt $pin.size) {
+            $n=$inputStream.Read($bytes,$offset,$pin.size-$offset)
+            if ($n -lt 1 -or [DateTime]::UtcNow -gt $deadline) {throw 'Incomplete PSF archive.'}
+            $offset+=$n
+        }
+        if ($inputStream.ReadByte() -ne -1) {throw 'Extra data in PSF archive.'}
+    } finally {$response.Dispose()}
+    $hash=[Security.Cryptography.SHA256]::Create().ComputeHash($bytes)
+    if ([BitConverter]::ToString($hash).Replace('-','') -cne $pin.archive) {throw 'Invalid PSF archive digest.'}
+    $tmp=[IO.DirectoryInfo]$base
+    $stage=$tmp.CreateSubdirectory('.preparing-'+[guid]::NewGuid().ToString('N'))
+    Confirm-Protected $stage
+    $files=@()
+    $published=$false
+    try {
+        $ms=[IO.MemoryStream]::new($bytes,$false)
+        $zip=[IO.Compression.ZipArchive]::new($ms,[IO.Compression.ZipArchiveMode]::Read)
+        try {
+            if ($zip.Entries.Count -ne $pin['count']) {throw 'Unexpected PSF archive layout.'}
+            foreach ($entry in $zip.Entries) {
+                $name=$entry.FullName
+                if ($name -cnotmatch '^[A-Za-z0-9_.-]+$' -or $name -in @('.','..') -or $entry.Length -gt 25000000) {throw 'Invalid archive path.'}
+                $dest=[IO.Path]::Combine($stage.FullName,$name)
+                $out=[IO.File]::Open($dest,'CreateNew','Write','None')
+                $files+=$dest
+                try {
+                    $stream=$entry.Open()
+                    try {$stream.CopyTo($out)} finally {$stream.Dispose()}
+                } finally {$out.Dispose()}
+            }
+        } finally {$zip.Dispose();$ms.Dispose()}
+        try {Confirm-OmniEmbed $stage.FullName $abi $pin} finally {
+            foreach ($lock in $script:EmbedLocks) {$lock.Dispose()}
+            $script:EmbedLocks=@()
+        }
+        [IO.Directory]::Move($stage.FullName,[IO.Path]::Combine($base,('Python'+$abi)))
+        $published=$true
+    } finally {
+        if (!$published) {
+            Confirm-Protected $stage
+            foreach ($file in $files) {[IO.File]::Delete($file)}
+            [IO.Directory]::Delete($stage.FullName,$false)
+        }
+    }
+}
+function Get-OmniSignedAbi {
+    $permitUser=$true
+    $root=Find-OmniEmbedFolder $local 'OmniRuntime' $false
+    if (!$root) {return $null}
+    $folder=[IO.DirectoryInfo]$root
+    $records=$folder.GetFileSystemInfos('api-1.json')
+    $signatures=$folder.GetFileSystemInfos('api-1.sig')
+    if (!$records.Length -and !$signatures.Length) {return $null}
+    if ($records.Length -ne 1 -or $signatures.Length -ne 1) {throw 'Incomplete Runtime binding.'}
+    foreach ($item in @($records[0],$signatures[0])) {
+        if ($item -isnot [IO.FileInfo] -or $item.Length -gt 4096) {throw 'Invalid Runtime binding file.'}
+        Confirm-Protected $item
+    }
+    $body=[IO.File]::ReadAllBytes($records[0].FullName)
+    $signature=[IO.File]::ReadAllBytes($signatures[0].FullName)
+    $parameters=[Security.Cryptography.RSAParameters]::new()
+    $parameters.Modulus=[Convert]::FromBase64String('5gsn9cuz8o8n40THemcQETlpKKykojy0OhC6v+NxvjIQHejNjx8hZ1NKp/WN2MWFq3dQ5GY//SErk7mytSOcSz/7al7Qm+0gPO1sYpAnfADJ+Gs01KZqp/i7i+sWXsbUt52ZxaKIWL+fkkLWTHsTMfSJhDXcrVZOBb/miTFlGVLtLScIA619DlkZZ+WTsEeY77ZnCupqtk/ppwP2bWL2+Cra3c5Z9C4/zUG1ykh/pnsDS+mQAkq6dk2NS9OagHPgr13aH3h/V6ZM85ruPAxps/FACoMjfw1XUxweORly7RID4Dz/UkhmmuXCJl2fQ53l32FFg8t2EPI7uWAJSUhBsAlS6An+8vLiY5Xqqh+finyf9Wa7JaCKNj0mae3DbDYDPQrgO/OA88bd8paTB2n0/5ETs6GNuRxNp84rsUEFMMqxgewf00uS3NVWrbjTtuHCLOmwQOQ9FIOaPwGlT2kShulXpNLngQjpd9HewpadF13frGNIee57KMiTkq0Kbm7/')
+    $parameters.Exponent=[byte[]]@(1,0,1)
+    $rsa=[Security.Cryptography.RSA]::Create()
+    try {
+        $rsa.ImportParameters($parameters)
+        if ($signature.Length -ne 384 -or !$rsa.VerifyData($body,$signature,
+            [Security.Cryptography.HashAlgorithmName]::SHA256,[Security.Cryptography.RSASignaturePadding]::Pkcs1)) {
+            throw 'Invalid Runtime binding signature.'
+        }
+    } finally {$rsa.Dispose()}
+    $doc=[Text.Encoding]::UTF8.GetString($body)|ConvertFrom-Json
+    if ($doc.schema -cne 'omni.runtime.binding/1' -or $doc.api -cne '1.0' -or $doc.platform -cne 'Windows' -or
+        $doc.abi -isnot [string] -or $doc.abi -notin @('312','313')) {throw 'Unsupported Runtime binding.'}
+    return $doc.abi
 }
 function Find-OmniPython {
     if (![Environment]::Is64BitProcess) {exit 21}
@@ -74,16 +237,9 @@ function Find-OmniPython {
     $userSid=$me.User.Value
     $principal=New-Object Security.Principal.WindowsPrincipal($me)
     $elevated=$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
-    $order=@('312','313')
-    $installed=Join-Path $local 'OmniRuntime\2026.12.29.7\runtime.json'
-    if ([IO.File]::Exists($installed)) {
-        if ((Get-Item -LiteralPath $installed).Attributes -band [IO.FileAttributes]::ReparsePoint) {exit 28}
-        switch ((Get-FileHash -LiteralPath $installed -Algorithm SHA256).Hash) {
-            '157400c03bf2ebd0e47d7615057c0e4b64e5c6c3ccdf73ef64cd00388d6bda14' {$order=@('312')}
-            'f13d1c6a83f5d5dff078883f70e5c441f086cdf0793d34ca74856b1f0e194172' {$order=@('313')}
-            default {exit 28}
-        }
-    }
+    $order=@('313','312')
+    $signedAbi=Get-OmniSignedAbi
+    if ($signedAbi) {$order=@($signedAbi)}
     if ($hint) {
         if ($wanted -notin $order) {exit 28}
         $order=@($wanted)
@@ -186,6 +342,15 @@ function Find-OmniPython {
         }
     }
     if ($hint -and !$best -and $found -in @(20,21,22)) {$found=31}
+    # Never substitute an interpreter for an invalid registration, ACL or signer.
+    if (!$hint -and !$best -and $found -in @(20,21,22) -and !$elevated) {
+        foreach ($abi in $order) {
+            $privateExe=Find-OmniEmbed $abi $false
+            if ($privateExe) {return $privateExe}
+        }
+        if ($InstallConfirmed -and !$PrintInterpreter) {return (Find-OmniEmbed $order[0] $true)}
+        throw 'Private interpreter missing. Confirm automatic component preparation before continuing.'
+    }
     switch ($found) {
         20 {throw 'Registered Python not found. Requires official Windows x64 Python 3.12 or 3.13.'}
         21 {throw 'Incompatible Python version or architecture. Requires Windows x64 Python 3.12 or 3.13.'}
@@ -209,13 +374,20 @@ function Find-OmniPython {
     }
 }
 
-$python=Find-OmniPython
-$env:OMNI_WAVE_INTERPRETER=$python
-$env:OMNI_WAVE_ABI=$script:SelectedAbi
-$cache=New-Item -ItemType Directory -Path ([IO.Path]::Combine([IO.Path]::GetTempPath(),[guid]::NewGuid().ToString()))
 try {
-  $params=@('runtime','setup')
-  if ($InstallConfirmed) { $params+='--confirm' }
-  & $python -ISB -X utf8 -X ('pycache_prefix='+$cache.FullName) "$PSScriptRoot\brain" @params
-  if ($LASTEXITCODE -ne 0) {throw 'Shared component setup or health check failed.'}
-} finally {[IO.Directory]::Delete($cache.FullName)}
+    $python=Find-OmniPython
+    if ($PrintInterpreter) {
+        Write-Output $python
+    } else {
+        $cache=New-Item -ItemType Directory -Path ([IO.Path]::Combine([IO.Path]::GetTempPath(),[guid]::NewGuid().ToString()))
+        try {
+            $params=@('runtime','setup')
+            if ($InstallConfirmed) { $params+='--confirm' }
+            & $python -ISB -X utf8 -X ('pycache_prefix='+$cache.FullName) "$PSScriptRoot\brain" @params
+            if ($LASTEXITCODE -ne 0) {throw 'Shared component setup or health check failed.'}
+        } finally {[IO.Directory]::Delete($cache.FullName)}
+    }
+} finally {
+    foreach ($lock in $script:EmbedLocks) {$lock.Dispose()}
+    $script:EmbedLocks=@()
+}

@@ -5,29 +5,40 @@
 *{box-sizing:border-box}body{font:16px/1.6 system-ui;color:#191919;margin:0 auto;padding:clamp(20px,6vw,64px);max-width:760px}b{color:#ba4600}h1{margin:8px 0 24px}h2{font-size:18px;margin-bottom:6px}p,small{color:#555}hr{border:0;border-top:1px solid #ddd;margin:24px 0}
 button,select{font:inherit;padding:11px 16px;margin:6px 4px 6px 0;border:1px solid #ccc;border-radius:12px;background:white;color:#111;max-width:100%}
 button{cursor:pointer}button:first-of-type{background:#141414;color:white}button:disabled{opacity:.5}
-#channels{display:grid;grid-template-columns:repeat(auto-fit,minmax(120px,1fr));gap:8px}#channels span{background:#f5f5f4;padding:10px;border-radius:10px}
+@mappingCSS
 </style>
 <main><b>Omni　/　信号质量</b><h1>@APP</h1>
 <h2>真实设备</h2><p>请打开 Wave 桌面端的「硬件」页。本页不会扫描、连接或读取真实设备。</p><button id="scan">如何连接真实设备</button><p id="physical" role="status"></p>
 <hr><h2>虚拟设备</h2><label>信号来源
-<select id="source"><option value="" disabled selected>请选择设备</option><option value="virtual">随机模拟 A</option><option value="virtual2">随机模拟 B</option><option value="musmet">MUSMET 公开回放</option></select></label>
-<p id="hint">模拟信号仅用于验证流程。</p>
+<select id="source"><option value="" disabled selected>请选择设备</option></select></label>
+<p id="needs"></p><p id="hint">模拟信号仅用于验证流程。</p>
 <button id="start" disabled>开始模拟</button><button id="stop" disabled>停止本页连接</button>
-<hr><h2 id="quality" role="status">正在核对连接…</h2><p id="detail"></p><div id="channels"></div>
+<hr><h2 id="quality" role="status">正在核对连接…</h2><p id="detail"></p><div id="channels" class="mapTable" tabindex="0" aria-label="通道映射与质量"></div>
 <p id="expiry"></p><small>只显示本次信号质量。停止本页不会中断 Wave。关闭页面后结束本次连接。</small></main>
 <script nonce="@N">
 const $=id=>document.getElementById(id),pick=$('source'),start=$('start'),stop=$('stop');
 const ticket=location.hash.slice(1);history.replaceState(null,'',location.pathname);
-let busy=false,current='',valid=!!ticket;
+@mappingJS
+let busy=false,current='',valid=!!ticket,profiles=[],live=null;
+function display(){
+ const preview=profiles.find(p=>p.id===pick.value&&p.id!==current);
+ const data=preview||live;
+ $('quality').textContent=preview?preview.label+' · 连接前预览':
+  current?(live.connected?live.label+' · '+live.overall:'信号已中断，请停止后重新连接'):'未连接';
+ $('detail').textContent=data&&(preview||current)?(data.hz?data.hz+' Hz · ':'')+
+  (data.ready?'信号质量与输入声明相符':data.reason):'';
+ showChannels($('channels'),data,!!preview);
+}
 function update(){
  const replay=pick.value==='musmet';
- $('hint').textContent=replay?'公开记录未确认后脑左右点位，仅可查看质量。':'模拟信号仅用于验证流程。';
+ $('hint').textContent=(replay?'公开回放仅可查看质量。':'模拟信号仅用于验证流程。')+
+  (current&&current!==pick.value?'当前仍连接 '+live.label+'。切换前请核对所选设备。':'');
  start.textContent=!pick.value?'选择来源后开始':current===pick.value?'已连接':(current?'切换至':'开始')+(replay?'回放':'模拟');
  start.disabled=!valid||busy||!pick.value||current===pick.value;pick.disabled=!valid||busy;
  $('scan').disabled=!valid||busy||!!current;
  stop.disabled=!valid||busy||!current;
 }
-pick.onchange=update;
+pick.onchange=()=>{update();display()};
 async function request(op){
  if(busy||!valid)return;
  busy=true;update();
@@ -36,12 +47,13 @@ async function request(op){
   const r=await fetch('/session',{method:'POST',headers:{'X-Omni-View':ticket,'Content-Type':'text/plain'},body:op,redirect:'error',credentials:'omit',cache:'no-store'});
   if(!r.ok)throw Error();
   const s=await r.json();
+  if(s.profiles){profiles=s.profiles;fillSources(pick,profiles)}
+  showInput($('needs'),s.demand);
   const changed=current!==(s.selected||'');
   current=s.selected||'';
+  live={...s,id:current};
   if(changed)pick.value=current;
-  $('quality').textContent=current?(s.connected?s.label+' · '+s.overall:'信号已中断，请停止后重新连接'):'未连接';
-  $('detail').textContent=current&&s.connected?s.hz+' Hz · '+(s.ready?'信号质量与输入声明相符':s.reason):'';
-  $('channels').replaceChildren(...s.channels.map(c=>{const el=document.createElement('span');el.textContent=(c.site||c.name)+' · '+c.quality;return el}));
+  display();
   $('expiry').textContent='本机共享服务已核验 · 本页约 '+Math.ceil(s.remaining/60)+' 分钟后自动结束';
  }catch(e){
   valid=false;$('quality').textContent='连接已结束或链接无效，请重新打开应用。';
@@ -51,7 +63,7 @@ async function request(op){
 $('scan').onclick=()=>{$('physical').textContent='在 Wave 中搜索设备，核对型号和尾号，选中设备后点「连接」。按系统提示授权，再检查点位和信号质量。';};start.onclick=()=>request(pick.value);stop.onclick=()=>request('stop');
 if(valid){
  addEventListener('pagehide',()=>fetch('/session',{method:'POST',body:'quit',keepalive:true,redirect:'error',credentials:'omit',headers:{'X-Omni-View':ticket,'Content-Type':'text/plain'}}).catch(()=>{}));
- request('status');setInterval(()=>{if(!document.hidden)request('status')},1500);
+ request('catalog');setInterval(()=>{if(!document.hidden)request('status')},1500);
 }else{
  $('quality').textContent='请从本机应用打开「选择设备」';
  $('detail').textContent='此窗口没有连接凭据。请在原对话点击完整链接，或让助手重新打开设备页。';

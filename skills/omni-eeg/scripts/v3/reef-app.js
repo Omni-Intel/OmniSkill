@@ -3,16 +3,16 @@ const scene = (() => {
   $('#chapter').textContent='PELAGIC   /   01';
   $('h1').textContent='深海拾光';
   $('#caption').textContent='已收集  /  共 8 枚';
-  $('#hint').textContent='点击水面或按 ↑ ↓ 调整深度。模拟节律越强，拾光范围越大。';
+  $('#hint').textContent='点击水面或按 ↑ ↓ 调整深度。信号节律越强，拾光范围越大。';
   const restart=document.createElement('button');
   restart.textContent='重新出航'; $('nav').append(restart);
-  let score, depth, target, time, phase, radius, active=false;
+  let score, depth, target, time, phase, radius, active=false,terminated=false;
   const TAU=Math.PI*2;
   function init() { score=0; depth=target=350; time=phase=0; radius=36; }
-  restart.onclick=init; init();
-  canvas.onpointerdown=e=>{ target=Math.max(175,Math.min(508,690*e.clientY/innerHeight)); };
+  restart.onclick=()=>{if(!terminated)init()}; init();
+  canvas.onpointerdown=e=>{ if(terminated)return; target=Math.max(175,Math.min(508,690*e.clientY/innerHeight)); };
   window.addEventListener('keydown',e=>{
-    if (e.key==='ArrowUp'||e.key==='ArrowDown') target=Math.max(175,Math.min(508,target+(e.key==='ArrowUp'?-75:75)));
+    if (!terminated && (e.key==='ArrowUp'||e.key==='ArrowDown')) target=Math.max(175,Math.min(508,target+(e.key==='ArrowUp'?-75:75)));
   });
   function ellipse(x,y,w,h,color){
     c.fillStyle=color;c.beginPath();c.ellipse(x,y,w,h,0,0,TAU);c.fill();
@@ -63,7 +63,7 @@ const scene = (() => {
     $('#readout').textContent=String(score).padStart(2,'0');
     if(!active||score===8){
       c.fillStyle='#fff9e6';c.textAlign='center';c.font='600 28px sans-serif';
-      c.fillText(score===8?'八枚光珠已归舱':'等待虚拟信号',655,332);
+      c.fillText(score===8?'八枚光珠已归舱':'等待信号',655,332);
     }
   }
   function tick(){
@@ -73,12 +73,13 @@ const scene = (() => {
   tick();
   return {
     update([strength],dt){
-      active=true;if(score===8)return;
+      if(terminated)return;active=true;if(score===8)return;
       time+=dt;phase+=dt/3.6;radius=55+strength*65;
       const d=Math.hypot(1220-phase*1070-252,315+120*Math.sin(2.3*(score+1)+time*.8)-depth);
       if(d<radius+12){score++;phase=0;}
       else if(phase>1.15)phase=0;
     },
-    stop(){active=false;radius=36;}
+    stop(){active=false;radius=36;},
+    terminate(){terminated=true;active=false;init();restart.disabled=true;$('#hint').textContent='本局已结束，请重新选择设备并授权。';paint();}
   };
 })();

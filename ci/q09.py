@@ -42,7 +42,7 @@ def journey_gate(m,r,folder):
  for platform,rows in r['runs'].items():
     art=m['artifacts']
     client=art['OmniWave-'+platform+'.zip']
-    runtime=art['OmniRuntime-'+m['engine']+'.zip']
+    runtime=art[runtime_name(m,platform)]
     issued=None;second=None;last=start
     for row in rows:
         k=row['id'];role='developer' if k in CREATE else 'player'
@@ -168,10 +168,13 @@ def check_chat_install(m,platform,proc):
     need(re.fullmatch('[0-9a-f]{64}',meta['treeSha256']) and b['loadedTreeSha256']==meta['treeSha256'],'loaded skill')
     need(g['start']<=a['copyTime']<=g['end']<=h['start']<=b['pasteTime']<b['sentTime']<=b['installedTime']<b['loadedTime']<=h['end'],'copy to load chronology')
 
+def runtime_name(m,platform):
+ return 'OmniRuntime-'+m['engine']+{'Mac':'-mac-arm64.zip','Windows':'-windows-x64.exe'}[platform]
+
 def facts(m,r,platform,rows):
  import ipaddress,urllib.parse as url
  art=m['artifacts']
- runtime='OmniRuntime-'+m['engine']+'.zip'
+ runtime=runtime_name(m,platform)
  size=m['sizes'][runtime]
  need(type(size)==int and size>0,'size')
  def real(x):return isinstance(x,str) and len(x.strip())>2 and x.strip().casefold() not in ('fixture','mock','pass','n/a','none','unknown')
@@ -196,23 +199,52 @@ def facts(m,r,platform,rows):
  for n in range(1,12):
     f=proc['B.%02d'%n]['facts']
     need(f['step']==n and f['answeredInHost'] is True and real(f['userResponse']) and real(f['hostResult']),'11 host interactions')
- for k,expected in {'B.submit':'submitted','B.review':'rules-passed','B.approve':'approved','B.visible':'public','B.share':'shared','B.visitor':'anonymous-visible','B.download':'verified','B.play':'playing','A.cancel':'cancelled-clean','A.offline':'network-error-visible','A.retry':'retried','A.runtime':'installed-atomically','A.resume':'device-picker-resumed','A.dropout':'signal-lost-rejected','A.restart':'recovered','A.upgrade':'previous-data-preserved','A.deny':'no-access','A.mismatch':'blocked','B.dropout':'signal-lost-rejected','B.retry':'recovered','B.rollback':'prior-state-restored'}.items():
+ for k,expected in {'B.submit':'submitted','B.review':'rules-passed','B.approve':'approved','B.visible':'public','B.share':'shared','B.visitor':'anonymous-visible','B.download':'verified','B.play':'playing','A.cancel':'cancelled-clean','A.offline':'bundle-error-visible','A.retry':'retried','A.runtime':'installed-atomically','A.resume':'device-picker-resumed','A.dropout':'signal-lost-rejected','A.restart':'recovered','A.upgrade':'previous-data-preserved','A.deny':'no-access','A.mismatch':'blocked','B.dropout':'signal-lost-rejected','B.retry':'recovered','B.rollback':'prior-state-restored'}.items():
     need(proc[k]['facts']['observed']==expected,'observed '+k)
  for k in ('B.submit','B.review','B.approve','B.visible','B.download'):
     need(proc[k]['facts']['digest']==proc[k]['releaseId'].split('/')[-1],'verified release')
  for k in ('A.progress','A.slow'):
     a=proc[k];samples=a['facts']['samples']
     progress_size=size
-    if platform=='Windows':
-        f=proc['A.verify']['facts']
-        need(f['member']=='portable/payload.zip' and f['container']==art['OmniWave-Windows.zip']
-             and f['abi'] in ('312','313') and a['facts']['transfer']=='official-wheels'
-             and proc['A.verify']['downloads']==0,'bundled payload or dependency evidence')
-        progress_size={'312':14112306,'313':14109001}[f['abi']]
+    need(a['facts']['transfer']=='bundled-installer','installer progress evidence')
     need(a['total']==progress_size and len(samples)>=3 and samples[-1][1]==a['received'] and all(len(x)==2 and type(x[0]) in (float,int) and a['start']<=x[0]<=a['end'] and type(x[1])==int and 0<=x[1]<progress_size for x in samples),'progress total')
     need(all(y[0]>x[0] and y[1]>x[1] for x,y in zip(samples,samples[1:])),'progress series')
     if k=='A.slow':need(samples[-1][0]-samples[0][0]>=10,'slow transfer')
- need(proc['A.verify']['facts']['digest']==art[runtime] and proc['A.verify']['facts']['bytes']==size,'verified component')
+ f=proc['A.verify']['facts']
+ target={'Mac':'mac-arm64','Windows':'windows-x64'}[platform]
+ index='omni-runtime-api1-'+target+'.json'
+ need(f['digest']==art[runtime] and f['bytes']==size and f['signatureVerified'] is True and f['version']==m['engine']
+      and f['platform']==target and f['indexSha256']==art[index] and 'member' not in f
+      and f['container']==art['OmniWave-'+platform+'.zip'],'verified signed component')
+ for k in ('A.progress','A.cancel','A.offline','A.retry','A.slow','A.verify','A.runtime','A.health','A.reuse','B.reuse'):
+    row=proc[k]; v=row['facts']
+    need(type(row['downloads']) is int and row['downloads']==0
+         and type(v['runtimeRequests']) is int and v['runtimeRequests']==0
+         and v['loadedSource']==('reused' if k.endswith('.reuse') else 'bundled'),'unexpected Runtime network '+k)
+ v=proc['B.runtime']['facts']
+ need(v['loadedSource']=='online' and type(v['runtimeRequests']) is int and v['runtimeRequests']>=2
+      and v['signatureVerified'] is True and v['indexSha256']==art[index] and v['digest']==art[runtime],'Skill online installation')
+ up=proc['A.upgrade']['facts']
+ need(up['reason']=='incompatible' and up['bundleVerified'] is True and up['bundleDigest']==art[runtime]
+      and up['signatureVerified'] is True and up['indexSha256']==art[index] and up['digest']==art[runtime]
+      and type(up['runtimeRequests']) is int and type(proc['A.upgrade']['downloads']) is int,
+      'Wave must verify the signed bundle before upgrading')
+ # This frozen journey upgrades an earlier incompatible release to the current
+ # bundle. A later capability rejection is a separate negotiation and request.
+ need(up['loadedSource']=='bundled' and up['runtimeRequests']==0 and proc['A.upgrade']['downloads']==0
+      and up['bundleNegotiated'] is True,'Wave skipped its compatible bundled release')
+ if platform=='Windows':
+    need(f['container']==art['OmniWave-Windows.zip'] and f['abi'] in ('312','313'),'Windows installer host')
+ # The failure-and-retry observation above is separate from the trusted offline success.
+ fallback=proc['A.offline']['facts']['offlinePair']
+ need(fallback['reason']=='missing' and fallback['source']=='bundled' and fallback['networkAvailable'] is False
+      and type(fallback['runtimeRequests']) is int and fallback['runtimeRequests']==0
+      and fallback['version']==m['engine'] and fallback['platform']==target
+      and fallback['digest']==art[runtime] and fallback['indexSha256']==art[index]
+      and fallback['container']==art['OmniWave-'+platform+'.zip']
+      and all(fallback[x] is True for x in ('signatureVerified','apiNegotiated','healthy'))
+      and all(fallback[x] is False for x in ('httpFallback','badSignatureFallback','expiredFallback','corruptFallback','missingFallback','downgrade')),
+      'Wave offline pair, no HTTP/trust fallback')
  need(proc['A.runtime']['installs']==1 and proc['A.health']['facts']['protocol']=='omni.device-hub/2' and proc['A.resume']['facts']['automatic'] is True,'install')
  for k in ('A.health','A.reuse','A.secondResult'):
     need(digest(proc[k]['facts']['instance']) and proc[k]['facts']['instance']==proc['A.health']['facts']['instance'],'same install')

@@ -6,7 +6,7 @@ import sys
 src=Path(__file__).resolve().parent/'skills/omni-eeg/scripts'
 def export(target):
     target.mkdir(parents=True,exist_ok=False)
-    for name in ('runtime_loader.py','runtime-lock.json','runtime_fetch.py','runtime_probe.py','runtime_direct.py'):
+    for name in ('runtime_loader.py','runtime_latest.py','runtime_fetch.py','runtime_probe.py','runtime_direct.py','python_host.py'):
         shutil.copy2(src/name,target/name)
     cmd=target/'启动实时版.command'
     cmd.write_text("""#!/bin/bash

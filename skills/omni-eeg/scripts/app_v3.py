@@ -121,6 +121,28 @@ def _validate(obj, schema):
         require(kind == 'null' and obj is None)
 
 
+def details(value,spec):
+    require(type(value) is dict and value.get('schema')=='omni.app.details.v1'
+            and type(value.get('description')) is str and value['description'].strip()
+            and len(value['description'].encode('utf8'))<=2400
+            and type(value.get('players')) is int and 1<=value['players']<=8,'Wave 详情或人数无效')
+    if 'playerInputs' not in value:
+        require(value['players']==1,'多人作品需要 playerInputs')
+        return
+    roles=value['playerInputs']
+    require(type(roles) is list and len(roles)==value['players'] and spec,'角色与人数或主输入不符')
+    seen=set()
+    for role in roles:
+        require(type(role) is dict and set(role)=={'roleId','input'} and type(role['roleId']) is str
+                and re.fullmatch('[A-Za-z][A-Za-z0-9_-]{0,31}',role['roleId'])
+                and role['roleId'] not in seen,'角色标识无效或重复')
+        seen.add(role['roleId'])
+        item=role['input']
+        _validate(item,SCHEMA['properties']['input']['oneOf'][1])
+        if item['kind']=='sites':require(all(re.fullmatch('[A-Z][A-Z0-9]*',s) and not re.fullmatch('CH[0-9]+',s) for s in item['names']),'角色点位无效')
+    require(roles[0]['input']==spec,'第一角色与主输入不一致')
+
+
 def _manifest(doc):
     _validate(doc, SCHEMA)
     files = doc['files']
@@ -128,7 +150,7 @@ def _manifest(doc):
     spec = doc['input']
     require(doc['permissions'] == (['channels.local'] if spec else []), '输入与权限不匹配')
     if spec and spec['kind'] == 'sites':
-        require(all(re.fullmatch('[A-Z][A-Z0-9]*', s) for s in spec['names']), '点位应为大写字母和数字')
+        require(all(re.fullmatch('[A-Z][A-Z0-9]*', s) and not re.fullmatch('CH[0-9]+',s) for s in spec['names']), '点位应为大写字母和数字')
     require(doc['entry'] in files and doc['entry'].lower().endswith(('.html', '.htm')), '缺少网页入口')
     if 'cover' in doc:
         require(doc['cover'] in files, '封面路径无效')
@@ -185,7 +207,13 @@ def _verify(path, budget, entries, manifest_limit):
             offset = f.tell()
             require(size <= total - offset)
             header = f.read(30 + len(name.encode()))
-            digest, crc = _copy(f, size)
+            if name=='wave-details.json':
+                require(size<=16384,'详情文件超出 16 KiB')
+                data=f.read(size)
+                digest,crc=hashlib.sha256(data).hexdigest(),zlib.crc32(data)
+                details(_parse(data),doc['input'])
+            else:
+                digest, crc = _copy(f, size)
             local, cd = _headers(name, size, crc, offset)
             require(header == local and digest == info['sha256'], '文件长度、摘要或容器不匹配')
             central.append(cd)

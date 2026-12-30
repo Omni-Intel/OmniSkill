@@ -102,10 +102,11 @@ def followups(root, report, m):
             h = report['s0'][platform][role]['after']['sha256']
             reset = dict(actor=b['actor'],mode='backed-up' if dev else 'empty',s0AfterSha256=h)
             r['reset'][platform][role] = reset
-            rt = gate['NAME']
+            rt = gate['runtime_name'](m,platform)
+            channel=gate['channel_name'](platform)
             cli = 'omni-eeg.zip' if dev else 'OmniWave-'+platform+'.zip'
             downloads = {n:dict(http=200,url=gate['urls'](m)[n],bytes=m['sizes'][n],cacheHit=False,
-                               sha256=m['artifacts'][n],onHost=True) for n in (rt,cli)}
+                               sha256=m['artifacts'][n],onHost=True) for n in ((rt,channel,cli) if dev else (cli,))}
             cold = dict(b,mode='cold',stage='loaded',status='PASS',downloads=downloads,
                         channel=({'Mac':'WorkBuddy','Windows':'OpenCode'}[platform] if dev else 'browser'),
                         afterSha256=h,runtime=m['engine'],architecture=gate['ARCH'][platform],api=m['applicationAPI'],
@@ -113,21 +114,21 @@ def followups(root, report, m):
                         installs=1,instance=token('install'+prefix),health=True,reused=False,time=iso(t(.25)),
                         preinstalled=False,manualImport=False,cli=False,fileTransfer=False,securityBypass=False,
                         manualPython=False,extraPython=False,foreignState=False)
-            if not dev and platform=='Windows':
-                del downloads[rt]
-                cold.update(embedded=gate['embedded_receipt'](m,cold['python']))
+            cold.update(loadedSource='online' if dev else 'bundled',runtimeRequests=2 if dev else 0)
+            if not dev:cold['container']=m['artifacts'][cli]
+            cold.update(runtimeVerification=gate['runtime_receipt'](m,platform))
             refs = r['s0Results'][platform][role] = dict(loaded=receipt(root,prefix+'-loaded',cold))
-            warm = dict(b,mode='warm',stage='reuse',status='PASS',time=iso(t(.9)),coldSha256=refs['loaded']['sha256'],
+            warm = dict(b,mode='warm',stage='reuse',status='PASS',time=iso(t(.9)),loadedSource='reused',runtimeRequests=0,coldSha256=refs['loaded']['sha256'],
                         instance=cold['instance'],installs=0,downloads=0,cleared=False,independentPermissions=True,
                         stoppedCleanly=True,secondApp=True,readers=2,acquisitions=1,overlapEvents=10,
                         otherReaderContinues=True,staleAfterStop=0)
             refs['reuse'] = receipt(root,prefix+'-reuse',warm)
             steps = ('B.official','B.host','B.runtime','B.reuse') if dev else (
                      'A.entry','A.download','A.health','A.reuse','A.secondExit')
-            if not dev and platform=='Windows':
-                row=dict(cold['embedded'])
-                row['digest']=row.pop('sha256')
-                r['runs'][platform].append(dict(id='A.verify',facts=row))
+            if not dev:
+                facts=dict(cold['runtimeVerification'],loadedSource='bundled',runtimeRequests=0,container=cold['container'])
+                if platform=='Windows':facts.update(container=m['artifacts']['OmniWave-Windows.zip'],abi=''.join(cold['python']['version'].split('.')[:2]))
+                r['runs'][platform].append(dict(id='A.verify',facts=facts))
             for i,step in enumerate(steps):
                 facts = dict(instance=cold['instance'],resolvedArchive=downloads[cli]['url'],
                              loadedTreeSha256=m['skillEntry']['treeSha256'],bodySha=m['artifacts'][cli])
@@ -145,7 +146,7 @@ def followups(root, report, m):
             if platform=='Windows' and name=='noPython':
                 data.update(coldInstall='PASS',healthy=True,normalFirstOpen=True,manualPython=False,
                             embeddedInterpreter=gate['PORTABLE'],client=m['artifacts']['OmniWave-Windows.zip'],
-                            payload=m['artifacts'][gate['NAME']])
+                            loadedSource='bundled',runtimeRequests=0,runtimeVerification=gate['runtime_receipt'](m,platform))
             cases[name] = receipt(root,platform+name,data)
     return r
 
@@ -208,6 +209,40 @@ class ArchitectureGate(unittest.TestCase):
             with self.assertRaises(ValueError):validate(record,path)
             record.unlink()
             with self.assertRaises(ValueError):validate(record,path)
+
+
+def reject_bundled(test,path,m,folder):
+    import zipfile
+    name='OmniWave-Windows.zip'
+    with zipfile.ZipFile(path) as z:parts={i.filename:(i,z.read(i)) for i in z.infolist()}
+    for member in ['portable/payload.zip','portable/renamed.exe','portable/desktop.py','portable/Wave.exe',
+                   'portable/support/Python312/python.exe','portable/support/Python313/python.exe',
+                   'portable/runtime-fallback/'+gate['channel_name']('Windows'),
+                   'portable/runtime-fallback/'+gate['runtime_name'](m,'Windows')]:
+        target=folder/'rebound.zip'
+        with zipfile.ZipFile(target,'w') as z:
+            for n,(info,raw) in parts.items():
+                z.writestr(info,b'damaged' if member==n else raw)
+            if member not in parts:z.writestr(member,b'untrusted')
+        changed=copy.deepcopy(m)
+        changed['artifacts'][name]=gate['sha'](target)
+        changed['sizes'][name]=target.stat().st_size
+        with test.assertRaises(ValueError):gate['check_wave'](target,changed)
+
+
+def reject_envelope(test,raw,platform,version):
+    import base64
+    verify=gate['verify_latest']
+    verify(raw,platform,version)
+    for name in ('signature','payload'):
+        obj=json.loads(raw)
+        data=bytearray(base64.b64decode(obj[name]))
+        data[-1]^=1
+        obj[name]=base64.b64encode(data).decode()
+        with test.assertRaises(ValueError):verify(json.dumps(obj).encode(),platform,version)
+    for p,v in [(platform,'0.0.0.0'),('Windows' if platform=='Mac' else 'Mac',version)]:
+        with test.assertRaises(ValueError):verify(raw,p,v)
+    with test.assertRaises(ValueError):verify(b'{}',platform,version)
 
 
 class TestS0(unittest.TestCase):
@@ -289,49 +324,35 @@ class TestS0(unittest.TestCase):
             with self.assertRaises(ValueError):
                 gate['vps_gate'](self.m,dict(self.report,vps=rr),self.root)
 
-    def test_windows_member(self):
-        import zipfile,io,hashlib
+    def test_windows_latest(self):
         m=self.m
-        name='OmniWave-Windows.zip'
-        path=next((self.path.parent/n/name for n in ['public/clients','artifacts'] if (self.path.parent/n/name).is_file()))
-        gate['embedded_wave'](path,m)
-        with zipfile.ZipFile(path) as z:
-            body=z.read(gate['MEMBER'])
-            python='portable/support/Python313/python.exe'
-            exe=z.read(python)
-        abi=io.BytesIO()
-        with zipfile.ZipFile(io.BytesIO(body)) as src,zipfile.ZipFile(abi,'w') as dst:
-            for n in src.namelist():
-                v=src.read(n)
-                if n=='cp313/dist/broker.pyc':v=src.read('dist/broker.pyc')
-                dst.writestr(n,v)
-        for member,wrong,rebind in [('missing.zip',body,False),(gate['MEMBER'],b'x'+body[1:],False),
-                                    (gate['MEMBER'],abi.getvalue(),True)]:
-            zipname=self.root/'Windows.zip'
-            with zipfile.ZipFile(zipname,'w') as z:
-                z.writestr(member,wrong)
-                z.writestr(python,exe)
-            new=copy.deepcopy(m)
-            new['artifacts'][name]=gate['sha'](zipname)
-            new['sizes'][name]=zipname.stat().st_size
-            if rebind:
-                new['sizes'][gate['NAME']]=len(wrong)
-                new['artifacts'][gate['NAME']]=hashlib.sha256(wrong).hexdigest()
-            with self.assertRaises(ValueError):gate['embedded_wave'](zipname,new)
+        path=next(self.path.parent/n/'OmniWave-Windows.zip' for n in ('public/clients','artifacts')
+                  if (self.path.parent/n/'OmniWave-Windows.zip').is_file())
+        gate['check_wave'](path,m)
+        reject_bundled(self,path,m,self.root)
+        for platform in gate['OS']:
+            archive='OmniWave-'+platform+'.zip'
+            candidate=next(self.path.parent/n/archive for n in ('public/clients','artifacts') if (self.path.parent/n/archive).is_file())
+            gate['check_wave'](candidate,m,platform)
+            raw=(self.path.parent/'artifacts'/gate['channel_name'](platform)).read_bytes()
+            reject_envelope(self,raw,platform,m['engine'])
 
-    def test_bundled_load(self):
+    def test_signed_load(self):
         m=self.m
         r=followups(self.root,self.report,m)
         p=r['s0Results']['Windows']['player']['loaded']
         loaded=gate['load'](self.root/p['file'])
         check=lambda x:gate['s0_packages'](m,'Windows','player',x)
         check(loaded)
-        for key,val in [('abi','312'),('member','elsewhere'),('container',token('old')),
-                        ('sha256',token('old')),('verified',False),('bytes',1)]:
+        for key,val in [('platform','mac-arm64'),('version','old'),('relay',token('old')),('manifest',token('old')),
+                        ('digest',token('old')),('indexSha256',token('old')),('signatureVerified',False),('bytes',1)]:
             with self.assertRaises(ValueError):
-                check(dict(loaded,embedded=dict(loaded['embedded'],**{key:val})))
-        with self.assertRaises(ValueError):
-            check(dict(loaded,downloads={**loaded['downloads'],gate['NAME']:{}}))
+                check(dict(loaded,runtimeVerification=dict(loaded['runtimeVerification'],**{key:val})))
+        with self.assertRaises(ValueError):check(dict(loaded,embedded=True))
+        for bad in [dict(loadedSource='online'),dict(runtimeRequests=1),dict(runtimeRequests=False),dict(container=token('wrong'))]:
+            with self.assertRaises(ValueError):check(dict(loaded,**bad))
+        for name in loaded['downloads']:
+            with self.assertRaises(ValueError):check(dict(loaded,downloads={k:v for k,v in loaded['downloads'].items() if k!=name}))
         cold=gate['load'](self.root/r['s0Results']['Windows']['developer']['loaded']['file'])
         gate['s0_packages'](m,'Windows','developer',dict(cold,channel='Codex'))
         with self.assertRaises(ValueError):gate['s0_packages'](m,'Windows','developer',dict(cold,channel='Terminal'))
@@ -663,7 +684,7 @@ class TestParallel(unittest.TestCase):
                    for n,k in enumerate(gate['CROSS_STEPS'])]
             proof.update(direction=label,releaseId=release,author=author,sourceWorker=share['task'],share=share['sha256'],
                 entry=share['entry'],http=200,anonymous=True,origin=m['origin'],session=m['session'],
-                wave=m['artifacts']['OmniWave-'+dst+'.zip'],runtime=m['artifacts'][gate['NAME']],
+                wave=m['artifacts']['OmniWave-'+dst+'.zip'],runtime=m['artifacts'][gate['runtime_name'](m,dst)],
                 digest=token(src),opener=j['opener'],browser='Safari' if dst=='Mac' else 'Edge',native=True,normalTrust=True,
                 cacheOnly=False,userSelected=True,realFirst=True,autoFallback=False,qualityPassed=True,explicitConsent=True,
                 completed=True,exited=True,deniedAfterExit=True,durationMs=900,observedAfterExit=0,inputProof=j['shots']['select']['sha256'],
