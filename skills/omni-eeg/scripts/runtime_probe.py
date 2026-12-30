@@ -15,12 +15,12 @@ class Incompatible(RuntimeError):pass
 API = '1.0'
 METHODS = {
     'hello':'runtime.negotiate', 'health':'runtime.health',
-    'list':'devices.list', 'connect':'devices.connect', 'status':'devices.status',
+    'list':'devices.list', 'shared.list':'devices.shared.list', 'connect':'devices.connect', 'status':'devices.status',
     'quality':'devices.quality', 'disconnect':'devices.release',
     'app':'sessions.open', 'library':'sessions.close', 'allow':'permissions.request',
     'event':'streams.next', 'revoke':'permissions.revoke', 'stop':'permissions.revoke',
     'confirm.mapping':'devices.confirmMapping', 'capabilities':'runtime.capabilities',
-    'forget':'devices.forget',
+    'forget':'devices.forget','catalog':'metrics.list',
     **{'scan.'+part:'devices.scan.'+part for part in ('start','status','results','cancel')}
 }
 
@@ -33,7 +33,7 @@ class ApiError(RuntimeError):
 
 
 def request(number,op,key='',*,confirmed=False):
-    params = {'versions':[API]} if op=='hello' else {'key':key}
+    params = {'versions':[API]} if op=='hello' else {} if op in ('shared.list','disconnect') and not key else {'key':key}
     if op=='allow':
         if confirmed is not True:
             raise ValueError('尚未确认本局控制权限')
@@ -82,7 +82,7 @@ def relay_identity(root):
     from runtime_loader import discover, target
     base=target()[0]
     signed=discover(base)
-    if not signed:raise RuntimeError('共享服务缺少签发记录')
+    if not signed:raise RuntimeError('共享服务缺少受保护的安装记录')
     digest=signed['relay']
     link=base/'clients'/digest/'runtime_link.pyc'
     version=signed['version']
@@ -141,19 +141,19 @@ def _validate(output,pid,expected):
     try:
         a,caps,b,c,d=output.splitlines()
         first=health(response(a,1),pid,expected=expected)
-        capabilities(response(caps,2),'list','status','connect','quality','disconnect','event')
-        status,last=response(b,3),response(d,5)
-        try:response(c,4)
-        except ApiError as exc:
-            if exc.code!='NOT_AUTHORIZED':raise
-        else:raise RuntimeError('探测会话意外获得控制权限')
-        last=health(last,pid,first)
-        # Other consumers may connect or disconnect during this probe.
-        if (first['devices']!=0 or last['devices']!=0 or
-                status['connected'] is not False or status['ready'] is not False or
-                status['device_id']!='' or not isinstance(status['history'],list) or
-                status['channels']!=[]):
+        info=capabilities(response(caps,2),'catalog')
+        methods=set(info['methods'])
+        if not methods.issubset({'runtime.negotiate','runtime.health','runtime.capabilities','metrics.list'}):
+            raise Incompatible('INCOMPATIBLE · Runtime 仍提供旧的独立数据路径；请确认更新统一设备管理版本。')
+        for line,no in ((b,3),(c,4)):
+            try:response(line,no)
+            except ApiError as exc:
+                if exc.code != 'NOT_AUTHORIZED':raise
+            else:raise RuntimeError('探测会话意外获得设备或控制权限')
+        last=health(response(d,5),pid,first)
+        if first['devices']!=0 or last['devices']!=0:
             raise RuntimeError('设备状态或权限异常，已停止检查。')
+
     except (ValueError,KeyError,TypeError,RecursionError):
         raise RuntimeError('设备组件返回的状态不完整，请重新检查安装。') from None
     return dict(last,permission='no-control',api_version=API)

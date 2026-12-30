@@ -1,12 +1,11 @@
-"""Fetch only a fresh, signed API 1 installation after an explicit user decision."""
-import base64, hashlib, http.client, json, os, re, stat, subprocess, tempfile, time, urllib.parse, zipfile
+"""Fetch only official, exact API 1 installation after an explicit user decision."""
+import hashlib, http.client, json, os, re, stat, subprocess, tempfile, time, urllib.parse, zipfile
 from pathlib import Path
 
 _latest_base='https://github.com/Omni-Intel/OmniRuntime/releases/'
 _latest_errors={
     'NETWORK':'暂时无法从官方渠道下载，请检查网络后重试。',
-    'INVALID':'最新组件的签名、文件或安装登记校验失败，已停止。',
-    'EXPIRED':'发布信息已过期或系统时间异常，请校准时间后重试。',
+    'INVALID':'官方发布清单、文件或安装登记校验失败，已停止。',
     'INSTALL':'安装未完成，请检查系统许可、存储空间或正在使用的组件。',
     'CANCELLED':'已取消准备，未授权设备。',
     'UNSUPPORTED':'当前系统没有可用的受信组件。',
@@ -31,28 +30,18 @@ def _latest_object(items):
     return dict(items)
 
 
-def _latest_parse(raw,platform,verify):
+def _latest_parse(raw,platform):
     try:
-        envelope=json.loads(raw.decode('utf-8'),object_pairs_hook=_latest_object)
-        _latest_require(type(envelope) is dict and set(envelope)=={'payload','signature'})
-        data=base64.b64decode(envelope['payload'],validate=True)
-        sig=base64.b64decode(envelope['signature'],validate=True)
-        _latest_require(len(sig)==384 and verify(data,sig) is not False)
-        doc=json.loads(data.decode('utf-8'),object_pairs_hook=_latest_object)
+        doc=json.loads(raw.decode('utf-8'),object_pairs_hook=_latest_object)
         _latest_require(type(doc) is dict and set(doc)==set(
-            'schema api platform version issued expires size sha256 relay manifest'.split()))
-        _latest_require(doc['api']=='1.0' and doc['schema']=='omni.runtime.latest/1'
+            'schema api platform version size sha256 relay manifest'.split()))
+        _latest_require(doc['api']=='1.0' and doc['schema']=='omni.runtime.latest/2'
             and doc['platform']==platform and re.fullmatch(r'[0-9]{1,8}(?:\.[0-9]{1,8}){3}',doc['version'])
-            and all(type(doc[k]) is int for k in ('issued','expires','size'))
-            and 1<=doc['size']<=268435456
+            and type(doc['size']) is int and 1<=doc['size']<=268435456
             and all(re.fullmatch('[0-9a-f]{64}',doc[k]) for k in ('sha256','manifest','relay')))
-        now=time.time()
-        _latest_require(0<doc['expires']-doc['issued']<=604800 and
-                        doc['issued']<=now+300 and doc['expires']>now,'EXPIRED')
         return doc
-    except (ValueError,TypeError,RecursionError,subprocess.SubprocessError):
+    except (ValueError,TypeError,RecursionError):
         raise LatestError('INVALID') from None
-
 
 def _latest_target(url):
     _latest_require(url.isascii() and all(32<ord(c)<127 for c in url) and '\\' not in url and '#' not in url)
@@ -71,6 +60,9 @@ def _latest_target(url):
 def _latest_download(url,limit,cancel,notify,output=None):
     end=time.monotonic()+600
     filename=url.rsplit('/',1)[-1]
+    official=url.removeprefix('https://github.com')
+    _latest_require(url.startswith(_latest_base))
+    latest=official.startswith('/Omni-Intel/OmniRuntime/releases/latest/download/')
     for _ in range(4):
         _latest_tick(cancel)
         host,path=_latest_target(url)
@@ -83,8 +75,8 @@ def _latest_download(url,limit,cancel,notify,output=None):
                     _latest_require(url)
                     next_host,next_path=_latest_target(url)
                     if next_host=='github.com':
-                        _latest_require(re.fullmatch('/Omni-Intel/OmniRuntime/releases/download/'
-                            r'[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}/'+re.escape(filename),next_path))
+                        _latest_require(next_path==official or (latest and re.fullmatch('/Omni-Intel/OmniRuntime/releases/download/'
+                            r'[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}/'+re.escape(filename),next_path)))
                     continue
                 _latest_require(resp.status==200,'NETWORK')
                 length=resp.getheader('Content-Length')
@@ -149,7 +141,7 @@ def _latest_run(package,platform,temp,cancel):
             raise
 
 
-def install_latest(root,platform,verify,discover,guard,cancel=None,notify=None):
+def install_latest(root,platform,discover,guard,cancel=None,notify=None):
     """Call only after confirmation. guard() must reject active or conflicting owners."""
     _latest_require(platform in ('windows-x64','mac-arm64'),'UNSUPPORTED')
     notify=notify or (lambda message:None)
@@ -158,10 +150,13 @@ def install_latest(root,platform,verify,discover,guard,cancel=None,notify=None):
     guard()
     notify('正在核验最新兼容版本…')
     raw=_latest_download(_latest_base+'latest/download/omni-runtime-api1-'+platform+'.json',32768,cancel,notify)
-    doc=_latest_parse(raw,platform,verify)
+    doc=_latest_parse(raw,platform)
     version=doc['version']
     if before:
         _latest_require(tuple(map(int,version.split('.')))>=tuple(map(int,before['version'].split('.'))))
+    if before and version==before['version']:
+        _latest_require(all(before[k]==doc[k] for k in ('manifest','relay')))
+        return before
     name='OmniRuntime-'+version+'-'+platform+('.zip' if platform=='mac-arm64' else '.exe')
     try:
         with tempfile.TemporaryDirectory(prefix='omni-latest-') as tmp:
@@ -173,7 +168,6 @@ def install_latest(root,platform,verify,discover,guard,cancel=None,notify=None):
             _latest_tick(cancel)
             _latest_require(discover(root)==before)
             guard()
-            _latest_require(time.time()<doc['expires'],'EXPIRED')
             notify('正在安装并核验设备组件…')
             _latest_run(package,platform,temp,cancel)
             _latest_tick(cancel)

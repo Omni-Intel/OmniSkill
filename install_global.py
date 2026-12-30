@@ -34,6 +34,9 @@ cli.py
 cloud_demo.py
 cloud_mock.py
 collection.html
+creator_workflow.py
+creator_runner.py
+creator_adapter.cjs
 control_template.html
 dialogue.py
 eeg-input.json
@@ -119,6 +122,7 @@ runtime_client.py
 runtime_control.py
 runtime_core.py
 runtime_decoder.py
+runtime_device_manager.py
 runtime_direct.py
 runtime_fetch.py
 runtime_gui.py
@@ -140,6 +144,7 @@ services.html
 OmniSkillBootstrap
 setup-mac.command
 setup-windows.ps1
+runtime-release-windows.ps1
 shared_device.py
 signal_io.py
 starter.html

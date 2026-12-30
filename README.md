@@ -2,42 +2,42 @@
 
 本候选按应用 API 1.0 和所需能力复用共享 Runtime，安装包版本独立演进。Skill 只携带启动和校验工具。兼容时不查新、不下载。缺失或已确认接口不兼容时，用户同意后由助手获取并验证适用于本机的最新稳定兼容版。若发布通道尚未开放，保留现有环境并说明停点。
 
-当前仅供本地审阅，未正式发布，未通过双角色冷启动、Windows 实机或真实设备验收。原 r4 源码与摘要仅供历史追溯。
+当前 main 为源码内测版本，供手动体验与测试，未完成双角色冷启动、全平台及物理硬件验收。新版 Runtime 标准发行尚待同步；若本机已有兼容的共享 Runtime，可按实际能力复用，若官方最新发行尚不匹配则明确报告停点。已验证的 Mac 组件不代表完整 GUI 或 Windows 实机已通过。
 
-独立试用候选，发布与再分发须经权利方授权。仅限本地审阅。仅接受同一批次的测试后台，公开发行待审。真实设备需受信客户端和逐次授权。随机信号与公开回放分别标注来源。
+本源码为内测，发布与再分发须经权利方授权。本地创作与运行不依赖测试后台。本人可任选实际满足声明点位、采样率、质量及授权范围的真实设备、随机模拟或合法公开回放，分别真实标明来源；原始脑电默认留在本机。
 
 ## 新作品默认 v3 · 普通 Wave
 
-使用 `brain platform create` 创建可改写工程，也可用 `--entry` 指向作者已有的网页与本机模型。按[作品规范](skills/omni-eeg/references/omni-app.md)提交封面、玩法、人数和有序输入要求，双人各自声明 playerInputs。历史原件独立保留。需要迁移时以新工程验证。
+普通十一步创作先完成 [creator 阶段门禁](skills/omni-eeg/references/creator-workflow.md)，再以 `brain creator create` 创作可改写工程；专业独立作者仍可用通用 `brain platform create`，也可用 `--entry` 指向作者已有的网页与本机模型。按[作品规范](skills/omni-eeg/references/omni-app.md)提交封面、玩法、人数和有序输入要求，双人各自声明 playerInputs。历史原件独立保留。需要迁移时以新工程验证。
 
 ## 开始创作
 
-安装入口：[GitHub · skills/omni-eeg](https://github.com/Omni-Intel/OmniSkill/tree/main/skills/omni-eeg)。本轮将同一候选源码同步至 main 后使用此链接；没有 Skill ZIP 下载或手工导入步骤。Apple 芯片 Mac 的启动器是此项目自有配套文件，可由 `native/mac/build.sh` 构建；它不是 Runtime 或 Python 安装包。源树摘要及来源见 [SOURCE_PROVENANCE_20261230.json](SOURCE_PROVENANCE_20261230.json)。
+安装入口：[GitHub · skills/omni-eeg](https://github.com/Omni-Intel/OmniSkill/tree/main/skills/omni-eeg)。当前 main 可使用此链接；没有 Skill ZIP 下载或手工导入步骤。Apple 芯片 Mac 的启动器是此项目自有配套文件，可由 `native/mac/build.sh` 构建；它不是 Runtime 或 Python 安装包。源树摘要及来源见 [SOURCE_PROVENANCE_20261230.json](SOURCE_PROVENANCE_20261230.json)。
 
 从 GitHub 固定版本页面复制安装指令或版本链接，粘贴到 WorkBuddy 普通空白对话，请助手安装全域脑电 Skill。助手按客户端安全流程取得指定 GitHub 源码提交与 skills/omni-eeg 子目录，核对源码树摘要和实际加载版本；普通用户无需下载或导入 ZIP。已有同版可复用，遇到冲突先保留原文件并征求确认。新开对话输入「我要开发一个脑电应用。」。详见[创建者安装验收](docs/product/SKILL_INSTALL.md)。
 
-[Omni EEG Skill](skills/omni-eeg/SKILL.md) 按五阶段十一步引导创作。第 02 步确认指标和点位。作品按目标确定输入、采样率、算法和模型，见[两份可重建的工程示例](skills/omni-eeg/references/omni-app.md)。第 03 步由助手检查共享 Runtime 并给出本机设备链接。先检查真实设备权限，由本人在受信的 Wave 前台选择、连接并确认点位。Skill 页面不能直接采集真人信号，也不会继承 Wave 的授权。没有硬件时，可由本人主动选择随机模拟。MUSMET 公开回放未核实后脑点位，只能查看质量。
+[Omni EEG Skill](skills/omni-eeg/SKILL.md) 按五阶段十一步引导创作。第 02 步确认指标和点位。作品按目标确定输入、采样率、算法和模型，见[两份可重建的工程示例](skills/omni-eeg/references/omni-app.md)。第 03 步由助手检查共享 Runtime，传入第02步确认的结构化点位和最低采样率，并打开独立的 Runtime 原生设备管理器。本人在其中选择、连接设备，主动开启本机指标共享并核对输入匹配；无需安装或打开 Wave。原始脑电共享另行由本人决定，不因指标共享自动开放。若当前发行版本尚不支持管理器，明确停点，不以旧网页替代。本人可任选实际满足点位和采样率的来源，真实、随机模拟及公开回放分别标明。公开回放按实际有效点位映射和质量判断；例如当前 MUSMET 未核实所需点位时不能充当对应原始通道。
 
-第 04–06 步检查点位、信号质量和输入要求，第 07 步选择模型或算法，第 08 步评估效果。规则演示无需下载权重。模拟信号仅验证软件流程，不能代替真人校准或模型验证。参阅[设备与环境](skills/omni-eeg/references/devices.md)和[模型与算法](skills/omni-eeg/references/omnieeg.md)。
+第 04–06 步分别检查实际点位、质量和预处理，第 07 步由本人确认模型、规则或无模型，第 08 步执行本任务具体验证。换设备会使相关旧记录失效；每步显示结论或不适用理由，不能跳到09。规则演示无需下载权重。模拟信号仅验证软件流程，不能代替真人校准或模型验证。参阅[设备与环境](skills/omni-eeg/references/devices.md)和[模型与算法](skills/omni-eeg/references/omnieeg.md)。
 
-第 09 步检查工程、打包并验原包。在普通 Wave 的「应用 → 导入本地应用」打开同一作品，核对封面、玩法和输入详情。本人优先选择真实设备，或主动选用已标明的虚拟设备。第 10 步核对本次授权、试用与停止。第 11 步按验过的包和摘要做本机交付。线上投稿须另外确认。
+第 09 步检查工程、使用普通创作门禁 creator pack/verify-package 绑定实际功能入口和已验证依赖并验原包。在普通 Wave 的「应用 → 导入本地应用」打开同一作品，核对封面、玩法和输入详情。本人可任选实际满足点位、采样率、质量和授权范围的真实或虚拟设备，明确标明来源。第 10 步核对本次授权、试用与停止。第 11 步按验过的包和摘要做本机交付。线上投稿须另外确认。
 
 [普通 Wave 创作与导入](skills/omni-eeg/references/omni-app.md)
 
 ## 共享设备与权限
 
-同一系统用户下，Skill 和 Wave 复用一个 [OmniRuntime](https://github.com/Omni-Intel/OmniRuntime)。Skill 按 API 1.0 和当前实际能力复用本机已签发的服务。有输入的作品需核对当前服务的通道能力。Apple 芯片 Mac 通过原生入口核验 Runtime 自带的私有运行环境。Windows x64 优先复用受信解释器，缺失时经同意从 Python.org 获取经校验的官方嵌入版。无需手动安装 Python，不修改系统解释器或 PATH。签名、权限或文件异常时停止。Windows 实机与真机采集尚未验收。
+同一系统用户下，Skill 和 Wave 复用一个 [OmniRuntime](https://github.com/Omni-Intel/OmniRuntime)。Skill 按 API 1.0 和当前实际能力复用本机已核验的服务。有输入的作品需核对当前服务的通道能力。Apple 芯片 Mac 通过原生入口核验 Runtime 自带的私有运行环境。Windows x64 复用 Runtime 安装包内已经核验的共享私有解释器；缺失时自动获取同一个官方 Runtime 安装包。无需手动安装 Python，不修改系统解释器或 PATH。系统保护、权限或文件异常时停止。Windows 实机与真机采集尚未验收。
 
-宿主通过 macOS 的 Unix 域套接字或 Windows 的命名管道连接服务。设备页只在本机打开，带临时票据的链接请勿转发或保存。有输入的作品只接收本次授权的必要通道，原始脑电默认留在本机。停止时撤权并释放连接。换设备或重新开局须再次确认。其他应用独立授权。
+宿主通过 macOS 的 Unix 域套接字或 Windows 的命名管道连接服务。原生设备管理器仅在本机打开，无网页链接；普通连接和作品输入兼容须分别核对。有输入的作品只接收本次授权的必要通道，原始脑电默认留在本机。结束本次作品时撤权并释放其订阅；Runtime 的全局设备连接由本人明确断开才停止。换设备或重新开局须再次确认。其他应用独立授权。
 
-开发者从仓库根目录可用 `skills/omni-eeg/scripts/setup-mac.command` 检查 Mac 环境，用 `skills/omni-eeg/scripts/setup-mac.command --brain runtime devices` 查询设备。Windows 入口为 `skills/omni-eeg/scripts/setup-windows.ps1`。两端默认均不下载、不选择设备。安装确认和后续命令见[设备与环境](skills/omni-eeg/references/devices.md)。普通用户由助手执行。
+开发者从仓库根目录可用 `skills/omni-eeg/scripts/setup-mac.command` 检查 Mac 环境，用 `skills/omni-eeg/scripts/setup-mac.command --brain runtime manager --status --requirements <本次需求文档绝对路径>` 查询当前已选择并共享的设备。Windows 入口为 `skills/omni-eeg/scripts/setup-windows.ps1`。两端默认均不下载、不选择设备。安装确认和后续命令见[设备与环境](skills/omni-eeg/references/devices.md)。普通用户由助手执行。
 
 ## 用自然语言指定模拟数据
 
 - 做应用可以说「我没设备，带我做一个随模拟脑电改变节奏的音乐应用。」
 - 接入助手可以说「现在能读到脑电吗？先告诉我来源，没有授权就不要开始。」
 
-自定义生成和导入记录属于单独的模拟与回放流程。共享设备页仅提供随机模拟和可用的公开回放，不会自动切换来源。
+自定义生成和导入记录属于单独的模拟与回放流程。Runtime 原生管理器仅提供当前实际支持的来源，不会自动切换；未确认的回放点位不能作为作品输入。
 
 试说“生成 8 通道、250 Hz 的合成波形，平静 10 秒，快乐 20 秒，再紧张 10 秒”，或“用 GamER 真实回放开心 5 秒和难过 5 秒”。[三级模拟与回放](skills/omni-eeg/references/simulation.md)支持定制 CSV 和桌面 Runtime。L1 用标签测试交互，L2 改变合成频点强度，L3 按需下载有标注的公开 EEG。标注不能当作识别结果。安装包不含参与者记录。
 

@@ -21,7 +21,7 @@
     const f=event.detail,now=Date.now()/1000;
     try{
       if(!sameKeys(f,'cursor,epoch,hz,names,quality,reference,samples,source,timestamp,unit')||
-         !['sdk','virtual'].includes(f.source)||typeof f.epoch!=='string'||!f.epoch||
+         typeof f.source!=='string'||! /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(f.source)||typeof f.epoch!=='string'||!f.epoch||
          !Number.isInteger(f.hz)||f.hz<weights.minHz||f.hz<50||f.hz>1000||
          !Number.isInteger(batch)||batch<20||batch>1000||(f.hz*batch)%1000||
          f.unit!=='uV'||f.reference!==(weights.reference||'device')||
@@ -51,7 +51,7 @@
       const dt=last===null?0:f.timestamp-last;
       if(dt<0||dt>timeout/1000){terminate('计算窗口过期，本局结束，请重新授权');return;}
       scene.update(output,dt);last=f.timestamp;
-      status.textContent=(f.source==='sdk'?'真实设备':'虚拟信号')+' · '+f.hz+' Hz · '+history.length+' 通道';
+      status.textContent=(f.source==='sdk'?'真实设备':f.source==='virtual'?'虚拟信号':f.source==='replay'?'公开回放':f.source)+' · '+f.hz+' Hz · '+history.length+' 通道';
     }catch{terminate('输入或作品处理异常，本局结束，请重新授权');}
   });
 })();

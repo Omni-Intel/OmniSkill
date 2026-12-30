@@ -63,7 +63,7 @@ button{cursor:pointer}button:first-of-type{background:#141414;color:white}button
 @mappingCSS
 </style>
 <main><b>Omni　/　03</b><h1>选择设备</h1>
-<h2>真实设备</h2><p>请打开 Wave 桌面端的「硬件」页。本页不会扫描、连接或读取真实设备。</p><button id="scan">如何连接真实设备</button><p id="physical" role="status"></p>
+<h2>真实设备</h2><p>此为独立专项页面，不用于第03步。真实设备通过可信 OmniRuntime 原生设备管理器选择，本页不会扫描、连接或读取真实设备。</p><button id="scan">如何连接真实设备</button><p id="physical" role="status"></p>
 <hr><h2>虚拟设备</h2><label>信号来源
 <select id="source"><option value="" disabled selected>请选择设备</option></select></label>
 <p id="needs"></p><p id="hint">模拟信号仅用于验证流程。</p>
@@ -115,7 +115,7 @@ async function request(op){
   $('detail').textContent='';$('channels').replaceChildren();$('expiry').textContent='';
  }finally{busy=false;update()}
 }
-$('scan').onclick=()=>{$('physical').textContent='在 Wave 中搜索设备，核对型号和尾号，选中设备后点「连接」。按系统提示授权，再检查点位和信号质量。';};start.onclick=()=>request(pick.value);stop.onclick=()=>request('stop');
+$('scan').onclick=()=>{$('physical').textContent='请在 OmniRuntime 原生设备管理器搜索实际设备，核对后本人连接并授权。当前版本没有该入口时停止，不用本页替代。';};start.onclick=()=>request(pick.value);stop.onclick=()=>request('stop');
 if(valid){
  request('catalog');setInterval(()=>{if(!document.hidden)request('status')},1500);
 }else{

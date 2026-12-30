@@ -12,24 +12,19 @@ enum RuntimeLatest {
         let size:Int
         var url:URL {URL(string:base+"download/v"+version+"/OmniRuntime-"+version+"-mac-arm64.zip")!}
     }
-    static func parse(_ bytes:Data,now:Int=Int(Date().timeIntervalSince1970))throws->Asset{
+    static func parse(_ bytes:Data)throws->Asset{
         func number(_ v:Any?)->Int? {
             guard let n=v as? NSNumber,CFGetTypeID(n) != CFBooleanGetTypeID() else{return nil}
             return Int(n.stringValue)
         }
-        guard bytes.count<=16384,let top=try? JSONSerialization.jsonObject(with:bytes) as? [String:String],
-              top.count==2,let body=Data(base64Encoded:top["payload"] ?? ""),let signature=Data(base64Encoded:top["signature"] ?? ""),
-              let der=Data(base64Encoded:RuntimeBinding.key),
-              let pub=SecKeyCreateWithData(der as CFData,[kSecAttrKeyType:kSecAttrKeyTypeRSA,kSecAttrKeyClass:kSecAttrKeyClassPublic] as CFDictionary,nil),
-              SecKeyVerifySignature(pub,.rsaSignatureMessagePKCS1v15SHA256,body as CFData,signature as CFData,nil),
-              let row=try? JSONSerialization.jsonObject(with:body) as? [String:Any],row.count==10,
-              row["schema"] as? String=="omni.runtime.latest/1",row["api"] as? String=="1.0",row["platform"] as? String=="mac-arm64",
+        guard bytes.count<=16384,let row=try? JSONSerialization.jsonObject(with:bytes) as? [String:Any],
+              Set(row.keys)==Set(["schema","api","platform","version","size","sha256","manifest","relay"]),
+              row["schema"] as? String=="omni.runtime.latest/2",row["api"] as? String=="1.0",row["platform"] as? String=="mac-arm64",
               let v=row["version"] as? String,v.range(of:#"\A[0-9]{1,8}(?:\.[0-9]{1,8}){3}\z"#,options:.regularExpression) != nil,
               let size=number(row["size"]),(1...268435456).contains(size),
-              let issued=number(row["issued"]),let expires=number(row["expires"]),issued>0,issued<=now+300,expires>now,expires>issued,expires-issued<=604800,
               let sha=row["sha256"] as? String,let manifest=row["manifest"] as? String,let relay=row["relay"] as? String,
               [sha,manifest,relay].allSatisfy({$0.range(of:#"\A[0-9a-f]{64}\z"#,options:.regularExpression) != nil})
-        else{throw SetupIssue("无法核验最新兼容版清单或清单已过期，请稍后重试。")}
+        else{throw SetupIssue("无法核验官方发布清单，请稍后重试。")}
         return Asset(version:v,sha:sha,manifest:manifest,relay:relay,size:size)
     }
     private final class Fetch:NSObject,URLSessionDataDelegate,@unchecked Sendable {
@@ -41,7 +36,10 @@ enum RuntimeLatest {
             redirects+=1
             guard redirects<=5,let u=request.url,u.scheme=="https",u.user==nil,u.password==nil,u.port==nil,u.fragment==nil,
                   let host=u.host,["github.com","release-assets.githubusercontent.com","objects.githubusercontent.com"].contains(host),
-                  host != "github.com" || u.path.hasPrefix("/Omni-Intel/OmniRuntime/releases/download/") else{completionHandler(nil);return}
+                  let initial=task.originalRequest?.url,
+                  host == "github.com" ? (u.query==nil && (u.path==initial.path ||
+                      (initial==RuntimeLatest.index && u.path.range(of:#"\A/Omni-Intel/OmniRuntime/releases/download/[a-zA-Z0-9][a-zA-Z0-9._-]{0,127}/omni-runtime-api1-mac-arm64[.]json\z"#,options:.regularExpression) != nil))) :
+                      u.path.hasPrefix("/github-production-release-asset/") else{completionHandler(nil);return}
             completionHandler(URLRequest(url:u))
         }
         func urlSession(_ session:URLSession,dataTask:URLSessionDataTask,didReceive response:URLResponse,completionHandler:@escaping(URLSession.ResponseDisposition)->Void){
@@ -84,10 +82,13 @@ enum RuntimeLatest {
            asset.version.split(separator:".").compactMap({Int($0)}).lexicographicallyPrecedes(prior.split(separator:".").compactMap({Int($0)})){
             throw SetupIssue("最新清单指向更早版本，已保留当前安装。")
         }
+        if let before, before["version"] as? String==asset.version {
+            guard before["manifest"] as? String==asset.manifest,before["relay"] as? String==asset.relay else{throw SetupIssue("同版本组件清单不一致，已保留本机安装。")}
+            return
+        }
         let data=try fetch(asset.url,asset.size)
         guard data.count==asset.size,SHA256.hash(data:data).map({String(format:"%02x",$0)}).joined()==asset.sha else{throw SetupIssue("下载不完整或安装包校验失败，请重试。")}
         try transfer.check()
-        _=try parse(envelope)
         let fm=FileManager.default
         let stage=fm.temporaryDirectory.resolvingSymlinksInPath().appendingPathComponent("Omni-"+UUID().uuidString)
         guard mkdir(stage.path,0o700)==0 else{throw SetupIssue("无法创建临时安装目录。")}

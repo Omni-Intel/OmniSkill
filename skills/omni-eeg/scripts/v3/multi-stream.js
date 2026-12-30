@@ -32,7 +32,7 @@ function createOmniMultiStream({playerInputs,onFrame,onPause,onStop}) {
       const mapped=p.roles.map((r,i)=>{
         const f=r.frame,s=specs[i],t=tracks[i];
         if(!keys(f,'cursor,epoch,hz,names,quality,reference,samples,source,timestamp,unit')||
-           !['sdk','virtual'].includes(f.source)||!ident(f.epoch)||!Number.isInteger(f.hz)||f.hz<s.minHz||f.hz>1000||
+           typeof f.source!=='string'||! /^[A-Za-z][A-Za-z0-9_.-]{0,63}$/.test(f.source)||!ident(f.epoch)||!Number.isInteger(f.hz)||f.hz<s.minHz||f.hz>1000||
            f.hz*batch%1000||f.unit!==s.unit||f.reference!==s.reference||
            !Array.isArray(f.names)||f.names.length!==s.names.length||s.names.some((n,j)=>n!==f.names[j])||
            !keys(f.samples,[...s.names].sort().join(','))||

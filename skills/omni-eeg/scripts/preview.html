@@ -30,7 +30,7 @@ small{color:#526760}
 <p id="notice" role="status"></p>
 <section id="devices" hidden>
 <h2>真实设备</h2>
-<p>本页无法用真实设备预览。请在 Wave 桌面端「硬件」页主动连接设备。模拟预览需要你自行选择来源。</p>
+<p>此专项页无法用真实设备预览。真实设备由 OmniRuntime 原生设备管理器连接；普通作品试玩用正式 Wave。模拟预览需要本人选择来源。</p>
 <button id="scan">如何连接真实设备</button>
 <p id="physical" role="status"></p>
 <details id="alternatives"><summary>暂时没有硬件？选择虚拟设备</summary>
@@ -87,7 +87,7 @@ const errors={
  VALIDATION_FAILED:'预览状态校验失败，请重新选择设备',
  SERVICE_ERROR:'无法读取本机设备服务的响应，请回到原对话检查组件',
  DISCONNECTED:'设备连接中断，请重新连接',QUALITY_INSUFFICIENT:'信号不足，请检查信号质量后重新连接',
- MAPPING_REQUIRED:'请在 Wave 中核实点位',DEVICE_BUSY:'设备忙，请稍后重试',
+ MAPPING_REQUIRED:'请在 Runtime 原生管理器核实点位',DEVICE_BUSY:'设备忙，请稍后重试',
  NOT_AUTHORIZED:'本局未授权',IDENTITY_MISMATCH:'身份已变化，请重新确认作品',
  INCOMPATIBLE:'接口版本不兼容，请更新组件',
  NO_NEW_EVENT:'未收到新的控制事件，请重新连接',CALIBRATING:'校准尚未完成，请重新连接后等待就绪',
@@ -239,7 +239,7 @@ async function send(op){
   }else return stop(error.reason||'预览处理异常，请重新打开作品',error.code==='RELEASE_UNCONFIRMED')
  }finally{if(turn===generation){busy=false;controls()}}
 }
-$('scan').onclick=()=>text('physical','在 Wave 中搜索并核对型号和尾号，选中设备后点「连接」。按系统提示授权，再核对作品所需的点位和采样率。')
+$('scan').onclick=()=>text('physical','请在 OmniRuntime 原生设备管理器搜索、核对并本人连接授权，再核对所需点位和采样率。')
 $('connect').onclick=()=>{if(ptr.value)send(ptr.value)}
 $('disconnect').onclick=()=>stop('已停止预览')
 function selection(){

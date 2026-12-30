@@ -224,7 +224,7 @@ def _check_manifest(blob, abi, code, binding):
     entries = obj['files']
     _require(len(entries) == count and all(_valid_path(k) for k in entries)
              and len({k.casefold() for k in entries}) == len(entries)
-             and {'broker.pyc', 'device_adapter.pyc', 'musmet/manifest.json', 'models/全域智能/relative-alpha-v1.json', 'devices/全域智能/OmniBCI-8CH.v1.json'} <= entries.keys(), code)
+             and {'broker.pyc', 'device_adapter.pyc'} <= entries.keys(), code)
     return entries
 
 
@@ -263,7 +263,7 @@ def _verify(root, abi, cancel, code, binding):
 
 
 def reuse_signed(base, binding):
-    # The caller authenticates the binding. Apply the same installation and
+    # The caller verifies protected binding and official installed inventory. Apply the same installation and
     # busy-service checks as bootstrap, without writing or fetching anything.
     try:
         abi = _host(base)

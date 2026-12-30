@@ -100,6 +100,20 @@ function Find-OmniEmbed([string]$abi) {
     $script:SelectedAbi=$abi
     return $exe
 }
+function Find-OmniReleaseHost([string]$abi) {
+    if ($abi -cne '312' -or $elevated -or !$local) {return $null}
+    $permitUser=$true
+    $base=Find-OmniEmbedFolder $local 'OmniRuntime'
+    if (!$base) {return $null}
+    $dir=Find-OmniEmbedFolder $base 'host-cpython-3.12.10-windows-x64-4acbed6dd1c7'
+    if (!$dir) {return $null}
+    Confirm-OmniEmbed $dir $abi (Get-OmniEmbedPin $abi)
+    $exe=$dir+'\python.exe'
+    & $exe -ISB -X utf8 -c 'import sys,ssl,sqlite3,ctypes;sys.exit(0 if sys.version_info[:3]==(3,12,10) and sys.flags.isolated and sys.flags.no_site and sys.dont_write_bytecode else 1)'
+    if ($LASTEXITCODE -ne 0) {throw 'Runtime bundled interpreter unavailable.'}
+    $script:SelectedAbi=$abi
+    return $exe
+}
 function Find-OmniPython {
     if (![Environment]::Is64BitProcess) {exit 21}
     $hint=$env:OMNI_WAVE_INTERPRETER
@@ -136,6 +150,11 @@ function Find-OmniPython {
     $elevated=$principal.IsInRole([Security.Principal.WindowsBuiltInRole]::Administrator)
     $order=@('313','312')
     if ($env:OMNI_SIGNED_ABI -in @('312','313')) {$order=@($env:OMNI_SIGNED_ABI)}
+    if (!$hint -and $env:OMNI_SIGNED_ABI -eq '312') {
+        $bundled=Find-OmniReleaseHost '312'
+        if ($bundled) {return $bundled}
+        if (Test-Path -LiteralPath (Join-Path $local 'OmniRuntime\device-manager\OmniRuntime.exe')) {throw 'Missing official bundled interpreter.'}
+    }
     if ($hint) {
         if ($wanted -notin $order) {exit 28}
         $order=@($wanted)
@@ -274,10 +293,12 @@ def windows_environment(system,interpreter=None):
     if interpreter is not None:
         exe=Path(interpreter)
         abi=exe.parent.name.lower().removesuffix('-64')
+        if abi=='host-cpython-3.12.10-windows-x64-4acbed6dd1c7':abi='python312'
         if (not exe.is_absolute() or exe.name.lower()!='python.exe' or
             abi not in ('python312','python313') or not exe.is_file()):
             raise RuntimeError(_ERRORS[30])
-        env.update(OMNI_WAVE_INTERPRETER=str(exe),OMNI_WAVE_ABI=abi[6:])
+        if exe.parent.name.lower().startswith('host-cpython-'):env['OMNI_SIGNED_ABI']='312'
+        else:env.update(OMNI_WAVE_INTERPRETER=str(exe),OMNI_WAVE_ABI=abi[6:])
     return env
 
 def discover_python(abi=None):
@@ -295,7 +316,7 @@ def discover_python(abi=None):
         items=p.stdout.decode('utf-8-sig').splitlines()
         if len(items)!=1:raise RuntimeError(_ERRORS[23])
         exe=Path(items[0])
-        if not exe.is_absolute() or exe.name.lower()!='python.exe' or exe.parent.name.lower() not in {'python312','python312-64','python313','python313-64'} or not exe.is_file():
+        if not exe.is_absolute() or exe.name.lower()!='python.exe' or exe.parent.name.lower() not in {'python312','python312-64','python313','python313-64','host-cpython-3.12.10-windows-x64-4acbed6dd1c7'} or not exe.is_file():
             raise RuntimeError(_ERRORS[23])
         return exe
     except (OSError,subprocess.SubprocessError,UnicodeError) as exc:

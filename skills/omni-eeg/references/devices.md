@@ -2,23 +2,29 @@
 
 只讨论创意时不执行。实际需要运行时由助手使用本技能安装目录内的绝对路径，保持项目工作目录。下方 `$scripts` 是安装目录中的 scripts 绝对路径。无参数只核验本机可用性，不联网查新，不授权。只在缺失或明确接口不兼容、用户同意安装或升级后加入确认参数，失败时报告实际原因。签名、系统权限、文件或占用异常不得当作缺失。
 
-- Apple 芯片 Mac 先运行 `"$scripts/setup-mac.command"`。确认后用 `"$scripts/setup-mac.command" --confirm`。原生入口校验共享服务的签发记录和私有宿主，缺失时从官方 GitHub 稳定发行获取经过签发的 Runtime 安装器。无需另装 Python。后续 `brain` 操作使用 `"$scripts/setup-mac.command" --brain`，合成检查用 `"$scripts/setup-mac.command" --virtual-check`。
-- Windows x64 用 PowerShell 执行 `& "$scripts\setup-windows.ps1"`。确认后加 `-InstallConfirmed`。优先复用受信解释器，缺失时经同意从 Python.org 获取与 ABI 匹配的官方嵌入版 CPython 3.13.17 或 3.12.10，核验后仅供本机私有使用。核验通过后单独执行 `$python = & "$scripts\setup-windows.ps1" -PrintInterpreter`，检查退出码为零后用 `& $python -ISB -X utf8 "$scripts\brain"` 加子命令。不要把查询路径和安装确认参数组合。
+- Apple 芯片 Mac 先运行 `"$scripts/setup-mac.command"`。确认后用 `"$scripts/setup-mac.command" --confirm`。原生入口校验共享服务的受保护的安装记录和私有宿主，缺失时从官方 GitHub 稳定发行获取官方 Runtime 安装器（核对发行清单和 SHA-256）。无需另装 Python。后续 `brain` 操作使用 `"$scripts/setup-mac.command" --brain`，合成检查用 `"$scripts/setup-mac.command" --virtual-check`。
+- Windows x64 用 PowerShell 执行 `& "$scripts\setup-windows.ps1"`。确认后加 `-InstallConfirmed`。复用安装包内核验过的共享私有解释器；缺少 Runtime 时经确认只下载同一官方 Runtime 安装包，不另装 Python。核验通过后单独执行 `$python = & "$scripts\setup-windows.ps1" -PrintInterpreter`，检查退出码为零后用 `& $python -ISB -X utf8 "$scripts\brain"` 加子命令。不要把查询路径和安装确认参数组合。
 - 只在安装健康检查返回 `health=ready` 和 `service.api_version=1.0` 后继续。不改 PATH，不让用户操作安装器或终端。仅 Wave 支持离线首装备选，Skill 未获得可信发行时停止。
 
 ### 第 03 步 · 选择设备并开始采集
 
-Mac 用 `"$scripts/setup-mac.command" --brain runtime view --link`，Windows 用 `& $python -ISB -X utf8 "$scripts\brain" runtime view --link`。保持同一项目工作目录，命令通过已校验的连接器加入同一服务，只启动本项目短期设备页，不弹浏览器、不发起真实扫描、不代替任何授权。只把返回的 link 作为可点击 Markdown 链接发给本人。链接含临时票据，不转发、不写进日志、报告、作品或截图。过期或刷新丢失票据时，重新执行 `brain runtime view --link` 获取可用地址。默认页面只在本机开放十分钟，不自动延长。
+第 02 步用户确认的输入需求应保留到第 03 步（作品包此时尚未生成）。在本项目写入仅含普通需求数据的 UTF-8 `.omnirequirements` 文件，大小不超过 4096 字节，1–128 个互不重复规范点位，最低采样率须是跨语言可精确表示的正整数（≤2^53−1）；这只是文档安全边界，不是设备能力。超当前设备与Runtime的实际支持范围应明确不兼容，不改写已确认需求。下列为结构示例，**请以本次确认内容替代示例**，不能默认点位、频率或空需求：
 
-先检查真实设备权限。仅在用户主动选择虚拟设备后，由本人在页面选择随机模拟 A/B 或 MUSMET 公开回放并主动开始。模拟来源有合成点位，MUSMET 仅核对回放质量，未证实 O1/O2。真实设备需本人在 Wave 桌面端的「硬件」页搜索、核对后主动选择并连接，按系统提示授权并确认点位，Skill 此页不能读取真实信号，也不承接 Wave 的授权。不要将 Wave 的活跃状态当作本页已连接。无可信硬件入口时明确停点，不代选模拟。
+```json
+{"schema":"omni.runtime.device-requirements/1","sites":[{"site":"FZ","required":true},{"site":"CZ","required":true},{"site":"PZ","required":false}],"minHz":250}
+```
 
-用户确认后，在相同目录执行 `brain runtime view --status`，不启动新服务。selected 是设备代号，active 为 virtual 或 replay 才说明该来源当前连接。间隔约一秒再查一次，要求 instance、selected 和 active 未变、connected 为真。看 hz、sites、channels 中的 name / site / quality / valid、overall 与 ready。通道异常、质量未知或模拟未就绪时先等待，再提示用户停止和重选。不要把两次状态读回当作连续新样本证明，当前入口不提供原始数据、参考、样本序号或波形。需要这些证据时暂停对应判断。
+规范电极位置用大写标准名称，不能填 CH1 等硬件通道号；每个位置标明必需或可选，最低采样率必须确认。没有脑电输入的作品明确跳过，并不生成空文件冒充就绪。尚未确认的窗口、单位、参考等后续再核对，不凭空填默认值。
 
-结束或用户要求停止时，点「停止本页连接」或由助手执行 `brain runtime view --stop`，再查 --status 确认 connected 为假。只释放该页面的连接，不关 Wave。关网页不会马上停止。不得手动杀共享进程、抢占设备或代为重新安装。
+Mac 用 `"$scripts/setup-mac.command" --brain runtime manager --open --requirements "本次需求文档绝对路径"`，Windows 用 `& $python -ISB -X utf8 "$scripts\brain" runtime manager --open --requirements "本次需求文档绝对路径"`（需该平台已有实际发行支持）。命令校验共享 Runtime 的受核验的安装身份、完整清单及原生管理器，传入的文档仅显示需求，不扫描、连接、预选设备或授权。不发网页链接。launch_requested 只表示启动请求；本人核对窗口后才操作。旧版发行安装缺少设备管理能力时，停下说明并经用户明确同意后加入 `--confirm` 实施受保护的兼容能力升级；服务占用、校验或权限异常保留原环境，不强关其他程序。没有适用的当前正式发行版本，不得改开 Wave 或旧网页、不代选模拟。
+
+本人在 Runtime 管理器任选实际符合要求的来源，并明确标明真实设备、随机模拟或公开回放。选择真实设备时主动搜索、核对型号和身份并按系统提示授权。需要 Skill 查看已开放指标或质量时由本人在管理器开启本机指标共享，不自动打开采集或原始脑电共享。两个共享开关独立。依据当次可用来源与真实上报映射比较点位、采样率，界面必须显示已确认需求和匹配或缺少的项，连接与兼容性分别判断。普通连接质量良好不代表满足作品输入。缺必需点位、最低采样率不足或映射/质量未确认时不能继续第 04 步。只按实际设备声明推荐相容虚拟配置，不捏造回放点位、不自动切换。若当前 Runtime 具备按任务配置生成合成设备的能力，现有设备不匹配可引导本人点击生成，核对实际配置后再选择与采集；生成不能自动采集。需求变化或换设备时重新核对。
+
+本人确认后执行 `brain runtime manager --status --requirements "同一需求文档绝对路径"`，它对比本次管理器新鲜状态提示和真正已开放本机指标共享的只读来源。所选设备未出现在共享来源中时核对仍连接，并由本人开启指标共享；不把未核实来源误称断开。不启动采集，不改授权，释放自己的只读绑定；失败不能以旧状态替代。本人确认并看到本次管理器真实状态后才可核对来源、连接、需求匹配、速率、点位与质量。不能把启动回执或其他应用状态当作本次采集，不能由质量状态推断样本连续性、原始波形或参考方式。需要这些证据时暂停对应判断。用户要求停止采集时，点实际 Runtime 管理器的断开/停止选定来源，核实本次采集确实停止；关闭窗口或退出管理器不会停采。结束本次创作或释放 Skill 只读绑定，不停止 Runtime 的全局连接。不得杀共享进程、抢占设备或影响其他应用。关闭共享后相关读者会失效，重新开启必须建立新的会话。实际有原始输入的作品试玩单独决定原始共享及本次作品范围，不因指标已开而自动获得raw。
 
 ### 独立高级设备页 · 仅按用户明确要求
 
-旧版独立页保留在 `brain runtime view-advanced`。下文设备扫描、独立采集和原始波形流程仅适用于另行确认的高级路径。先核对兼容性和当前服务，已有连接时不要抢占。其他手册如仍写 `runtime view` 并提及原始波形、扫描或独立入口，均按此区分，不作为第 03 步默认动作。
+下文旧版独立页及设备工具仅是历史专项资料。当前统一来源管理版本停用旧独立采集角色，不为普通作品启用这条路径。不确定实际兼容性时停止并核实，不代替真实 Runtime Manager。先核对兼容性和当前服务，已有连接时不要抢占。原独立网页仅供明确选择专项工具；不能作为第 03 步默认动作、也不替代 Runtime 原生设备管理。
 
 ### 独立设备连接故障排查
 
@@ -44,7 +50,7 @@ Mac 用 `"$scripts/setup-mac.command" --brain runtime view --link`，Windows 用
 
 03 第一次只教一个动作。先按下文确认平台、版本和窗口，不把已插入当成已连接。不让初学者编译。工作站已占用设备时不并行开 SDK 或其他采集软件。
 
-- 使用虚拟设备时，优先打开随本次体验包单独提供的「OmniBCI-虚拟设备版.app」（Apple 芯片 Mac，内部本地构建，未公证，保留原工作站）。请用户解压体验包，在 Finder 双击此应用。获准代开时先核实来自本次包、应用标识 local.quanyu.omnibci-gui.virtual、codesign 校验与来源，再用 open 打开该绝对路径。不要调用只指向普通版的 omni-gui open/link。系统拦截则停下。Windows 需公司提供带 virtual-device 功能的对应构建，标准 v0.7.5 和仅有 LSL 输出的版本都不满足。没有「虚拟设备」先确认版本，不让用户反复插拔、装 SDK 或找普通 LSL 流。无法获得对应版本时保持 04 待完成，征得同意才单独演练离线界面。
+- 历史工作站虚拟设备专用包不属于当前产品路径，不用于普通创作、运行或验收。统一 Runtime 管理器中的模拟设备与其他来源用同一产品入口，按实际能力选择。
 - 提示「打开『设备 → 连接设备…』，能看到『虚拟设备』吗？」再教点「虚拟设备」和「刷新」，选 OmniBCI-DEMO（8 通道、250 Hz），点「连接」。等本次状态显示已连接。仅本机生成模拟波形，约每四秒交替增强 10 Hz 和 20 Hz 分量，无需戴帽或测阻抗。即使插着真机也不切换。
 - 全域真机按下文打开工作站。八导 USB 选 COM，蓝牙选 BLE，其他型号按对应说明。点「刷新」，核对目标身份，确认后点「连接」。已连接只核对来源。未插先按接口准备，不扫描无关设备。没有设备可暂停。阻抗检查仅适用支持的真机，需单独确认。
 - 改设备前先按授权结束原录制、等待写完、断开原来源。不要擅自停止其他任务。
@@ -122,3 +128,6 @@ Mac 用 `"$scripts/setup-mac.command" --brain runtime view --link`，Windows 用
 - 分开报告 Python、omnibci、BrainFlow、GUI、硬件连接、真实波形。plan 读取 JSON 的 status；doctor 或 apply 返回 2 表示组件不全。联网受限时继续能完成的本机部分，明确缺失项；不得声称安装成功。设备发现用 ./brain devices --transport serial 或 ble。ESP32 八导使用 --live --device sdk --port 加发现的端点，32 导暂不可用。用户未授权时不开始真实采集。
 - 模拟评测用 ./brain cloud evaluate --data 测试.csv --models ratio,strict。模拟微调用 ./brain cloud finetune --data 训练.csv，再 ./brain cloud download 任务ID --out 新模型.json。用独立集和新模型路径重新评测。需要展示任务进度时追加 --submit-only，用 cloud status 查看，模拟器两次查询后应终止。失败检查 error，取消后停止；不能下载失败任务。训练集重复或无标签时不得给出准确率。
 - 云任务通过本地模拟 API 执行，始终标明未上传、无真实云资源、无基模微调。优先使用 cloud 子命令而非旧版 --cloud 简单回执。需要完整演示时运行 python3 cloud_demo.py，查看生成的 history.json 和 result.json，核对预测结果。
+
+### 官方发行与多来源
+Runtime 发布由同一个官方 GitHub 仓库的稳定发行提供当前 OS/架构的直接 latest/2 清单，再按其版本号获取不可变版本资产并核对大小、SHA-256、安装后受保护 binding/2 和完整库存。平台缺资产或实际能力缺失就明确停点，不回退旧发布格式；本地旧登记只允许校验完整库存后迁移。标准发行不存在额外 RSA 授权、七天有效期或机器绑定，保留操作系统安全保护。正常 Runtime 管理器可同时维护多个来源；连接另一个或切换查看不会关闭已有连接。当前作品只依据本人选择的实际 source/epoch 与允许的指标共享，点位、采样率及质量匹配判断就绪。来源类型用于如实说明，不决定通用能力。Runtime 持有全局连接；关闭窗口、退出 Manager 或普通应用都保留采集。任一实际可信前台设备控制 UI 可在本人明确操作时通过统一 device_control=runtime-owner/1 的设备控制入口扫描、选择/连接和断开指定来源。devices.connect {key,consent:true} 是明确采集选择，devices.disconnect {key,consent:true} 是明确断源；devices.release {} 仅释放本应用观察或读者。第03步仍打开 Runtime 自己的管理器，无需 Wave。
