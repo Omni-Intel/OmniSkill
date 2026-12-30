@@ -14,5 +14,7 @@
   },
   "runtimeDistribution": "PUBLIC_REPOSITORY_TARGET",
   "anonymousRuntimeColdInstall": "NOT_RUN",
-  "audit": "Exact snapshot only; no local Git ancestry. Pattern scan found no credential/private key or known private path literals in source/ZIP; human release review remains pending."
+  "audit": "Exact snapshot only; no local Git ancestry. Pattern scan found no credential/private key or known private path literals in source/ZIP; human release review remains pending.",
+  "skillZipDistribution": "NOT_INCLUDED_SOURCE_ONLY",
+  "skillZipSha256Purpose": "PROVENANCE_ONLY_NOT_DOWNLOADABLE_FROM_CANDIDATE_HEAD"
 }

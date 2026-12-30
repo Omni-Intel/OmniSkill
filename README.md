@@ -1,8 +1,8 @@
-# 冻结 Skill 公共候选（非正式发布）
+# 冻结 Skill 源码审阅候选（非正式发布）
 
-候选来源 commit 0519cddd03db1e0950303ec9991b682ba5c1365d；整合冻结 r4 manifest SHA-256 107a2f2eb1636b78f1f1bfbed3860b54224b3e8e31bbadd2516b90717de2d05c。候选根目录 omni-eeg.zip SHA-256 3d91e7c58bceea50a339b3a0b499c67dd066ed838f138bc1748ac6b09c0f8bec，199文件与冻结源逐项相符。
+候选来源 commit 0519cddd03db1e0950303ec9991b682ba5c1365d；整合冻结 r4 manifest SHA-256 107a2f2eb1636b78f1f1bfbed3860b54224b3e8e31bbadd2516b90717de2d05c。本分支仅供源码审阅，不包含 ZIP，不提供本候选的下载或安装入口。原冻结包 SHA-256 3d91e7c58bceea50a339b3a0b499c67dd066ed838f138bc1748ac6b09c0f8bec（199文件）仅作追溯校验，并非一个新的发行工件。
 
-A0 PASS，A1 BLOCKED，Q09 NOT_RUN；不是正式版本，不是已通过真实玩家验收的工件。本候选保留 GitHub 公开分发方式与冻结 Runtime 版本绑定，未通过新手真实冷安装/完整双角色验收。v3 仅同批 Mac 内部 Preview 虚拟信号，未公开上架、未通过 Windows 实体机和真实设备。冻包内所有说明及文件未作改动。
+A0 PASS，A1 BLOCKED，Q09 NOT_RUN；不是正式版本，不是已通过真实玩家验收的工件。本候选保留冻结 Runtime 版本绑定，未通过新手真实冷安装/完整双角色验收。v3 仅同批 Mac 内部 Preview 虚拟信号，未公开上架、未通过 Windows 实体机和真实设备。以下安装说明是原始源码所附的流程契约，不代表该分支已经发布可安装版本；既有公开主分支和 Release 的安装入口不变。
 
 # Omni EEG · 独立域名联测
 
