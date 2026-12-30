@@ -138,7 +138,6 @@ async function refresh(){
    if(!response.ok)throw Error(data.error||'请刷新后重试。')
    view=data
    let message=view.error
-   if(!view.enabled)message='当前设备组件缺少本机直读或网页操作接口，请由助手检查更新。'
    if(pending&&view.outcome!==pending.before){
      lastAction=pending.label
      pending=null

@@ -256,7 +256,7 @@ def serve(work,no_browser=False):
                 game.expire()
                 server.handle_request()
         finally:game.close()
-        if game.release_error:raise RuntimeError('无法确认本页已撤权和断开，请回到原对话核对设备状态。')
+        if game.release_error:raise RuntimeError('无法确认本页已停止读取和断开，请回到原对话核对设备状态。')
 
 
 def run_project(path):

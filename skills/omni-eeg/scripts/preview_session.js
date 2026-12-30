@@ -9,7 +9,7 @@ function RelaxSession(plan,g,demand){
  function stop(reason){dead=true;return freeze(reason)}
  function feed(rows,start,now){
   if(dead||ended)return {reason:'本局已结束'}
-  if(!Array.isArray(rows)||rows.length!==n)return stop('需要两台独立设备分别授权和校准')
+  if(!Array.isArray(rows)||rows.length!==n)return stop('需要两台独立设备分别连接和校准')
   if(n===2){
    const [a,b]=rows
    if(!rows.every(x=>x&&typeof x.device==='string'&&x.device.trim()&&x.authorized===true&&Number.isFinite(x.window_end))||
@@ -28,7 +28,7 @@ function RelaxSession(plan,g,demand){
      !Number.isInteger(v.generation)||!Number.isSafeInteger(v.event_id)||v.event_id<0))
     return stop('请核对信号来源、所需点位和采样率')
   const id=JSON.stringify(rows.map(v=>[v.device,v.session,v.source,v.hz,v.epoch,v.generation]))
-  if(bound&&bound!==id)return stop('设备或校准已变化，请重新授权')
+  if(bound&&bound!==id)return stop('设备或校准已变化，请重新连接设备')
   bound=id
   if(now>=until)freeze()
   if(rows.some((v,i)=>v.event_id<prev[i]))return stop('事件顺序异常，请重新连接')

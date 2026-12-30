@@ -76,7 +76,7 @@ def response(line,number):
         raise ApiError(e)
     result=packet['result']
     if number==1 and (type(result) is not dict or result.get('api_version')!=API):
-        raise RuntimeError('请更新至支持共享接口的兼容组件')
+        raise RuntimeError('本机服务没有返回所需的 API 1.0，请检查当前组件。')
     return result
 
 
@@ -209,8 +209,6 @@ def probe(path):
         args[-1]='local-app'
         link,expected=relay_identity(root)
         if link!=Path(args[-3]):raise RuntimeError('共享连接器已变化，请重新核验')
-        # The full inventory has already been verified. Some earlier relays
-        # cannot even launch a local-app client, so check the SDK first.
         if not (root/'omni.pyc').is_file():
             raise Incompatible('INCOMPATIBLE · 当前运行组件未提供本机直读 SDK，请确认更新。')
         with subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,

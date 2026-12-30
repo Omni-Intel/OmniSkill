@@ -9,15 +9,14 @@
     clearTimeout(timer); history.forEach(x=>{x.length=0}); last=null;
     scene.stop(); status.textContent=reason;
   }
-  function terminate(reason='授权已结束，请重新选择设备并授权') {
+  function terminate(reason='本次连接已结束，请重新选择设备') {
     if(closed)return;closed=true;pause(reason);
     if(typeof scene.terminate==='function')scene.terminate();
   }
-  function watch(){clearTimeout(timer);timer=setTimeout(()=>terminate('信号中断，本局结束，请重新授权'),timeout);}
+  function watch(){clearTimeout(timer);timer=setTimeout(()=>terminate('信号中断，本局结束，请重新连接设备'),timeout);}
   window.addEventListener('omni:stop',()=>terminate());
-  document.addEventListener('visibilitychange',()=>{if(document.hidden)terminate('已切换到后台，本局结束，请重新授权');});
   window.addEventListener('omni:frame', event => {
-    if(closed||document.hidden)return;
+    if(closed)return;
     const f=event.detail,now=Date.now()/1000;
     try{
       if(!sameKeys(f,'cursor,epoch,hz,names,quality,reference,samples,source,timestamp,unit')||
@@ -30,12 +29,12 @@
          !sameKeys(f.samples,[...names].sort().join(','))||
          !Number.isSafeInteger(f.cursor)||!Number.isFinite(f.timestamp)||
          now-f.timestamp>Math.min(1,timeout/1000)||f.timestamp-now>.2) {
-        terminate('设备、点位、采样、来源或时效不匹配，本局结束，请重新授权');return;
+        terminate('设备、点位、采样、来源或时效不匹配，本局结束，请重新连接设备');return;
       }
       const size=f.hz*batch/1000,id=JSON.stringify([f.source,f.epoch,f.hz,f.names,f.reference,f.unit]);
-      if(binding!==null&&id!==binding){terminate('设备或授权来源已改变，本局结束，请重新授权');return;}
+      if(binding!==null&&id!==binding){terminate('设备或来源已改变，本局结束，请重新连接设备');return;}
       if(f.cursor!== (cursor===null?size:cursor+size)||(stamp!==null&&f.timestamp<=stamp)){
-        terminate('样本缺失、重放或倒序，本局结束，请重新授权');return;
+        terminate('样本缺失、重放或倒序，本局结束，请重新连接设备');return;
       }
       binding=id;cursor=f.cursor;stamp=f.timestamp;
       // Quality rejection pauses only this same bound run; never discards binding.
@@ -49,9 +48,9 @@
       try{output=predict(history,f.hz);if(!Array.isArray(output)||!output.length||!output.every(Number.isFinite))throw Error();}
       catch{pause('计算拒识，等待新的有效窗口');watch();return;}
       const dt=last===null?0:f.timestamp-last;
-      if(dt<0||dt>timeout/1000){terminate('计算窗口过期，本局结束，请重新授权');return;}
+      if(dt<0||dt>timeout/1000){terminate('计算窗口过期，本局结束，请重新连接设备');return;}
       scene.update(output,dt);last=f.timestamp;
       status.textContent=(f.source==='sdk'?'真实设备':f.source==='virtual'?'虚拟信号':f.source==='replay'?'公开回放':f.source)+' · '+f.hz+' Hz · '+history.length+' 通道';
-    }catch{terminate('输入或作品处理异常，本局结束，请重新授权');}
+    }catch{terminate('输入或作品处理异常，本局结束，请重新连接设备');}
   });
 })();

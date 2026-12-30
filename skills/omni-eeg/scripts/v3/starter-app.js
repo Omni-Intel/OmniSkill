@@ -56,6 +56,6 @@ const scene = (() => {
       if (terminated) return; active = true; strength = value; phase += dt * 2; wait = Math.max(0, wait - dt); draw();
     },
     stop() { active = false; strength = 0; draw(); },
-    terminate() { terminated=true; active=false; strength=phase=score=wait=0; x=600; y=338; $('#hint').textContent='本局已结束，请重新选择设备并授权。'; draw(); }
+    terminate() { terminated=true; active=false; strength=phase=score=wait=0; x=600; y=338; $('#hint').textContent='本局已结束，请重新选择设备。'; draw(); }
   };
 })();

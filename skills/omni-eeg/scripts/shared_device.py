@@ -154,8 +154,8 @@ def inspect_source(call,status,catalog,demand,expected=None):
     if not connected:notes=['未连接或信号中断']
     elif active=='replay':notes=['回放点位未核实，仅查看质量']
     elif not confirmed:
-        if not valid_layout(rows):notes.insert(0,'通道或点位未配置、重复，不能授权')
-        elif status.get('mapping_confirmed') is not True:notes.insert(0,'点位未确认，不能授权')
+        if not valid_layout(rows):notes.insert(0,'通道或点位未配置、重复，暂时无法使用')
+        elif status.get('mapping_confirmed') is not True:notes.insert(0,'点位未确认，暂时无法使用')
         else:notes.insert(0,'实际布局或速率与设备声明不符，请重新选择')
     elif not hz or any(not r['valid'] for r in rows if r['required'] or not demand):
         notes.append('请检查信号质量或等待校准')
@@ -191,13 +191,13 @@ class ControlStream:
                 and event.get('state') in ('idle','release','trigger','calibrating'),
                 '信号格式或点位不匹配','CONTROL_INVALID')
         require(self.expected is None or (event['hz'],event.get('epoch'))==self.expected[1:3],
-                '设备已变化，请重新授权','BINDING_CHANGED')
+                '设备已变化，请重新连接设备','BINDING_CHANGED')
         require(event.get('signal_quality')=='usable','信号质量不足','QUALITY_INSUFFICIENT')
         binding=tuple(event.get(k) for k in ('source','session','epoch','generation','hz','subscription'))
         require(all(isinstance(binding[i],str) and 0<len(binding[i])<=128 for i in (1,5))
                 and (type(binding[2]) is int or isinstance(binding[2],str) and 0<len(binding[2])<=128)
                 and type(binding[3]) is int
-                and (self.binding is None or binding==self.binding),'设备已变化，请重新授权','BINDING_CHANGED')
+                and (self.binding is None or binding==self.binding),'设备已变化，请重新连接设备','BINDING_CHANGED')
         seq=event.get('event_id')
         ttl=event.get('remaining_ms')
         require(type(seq) is int and max(0,self.last)<=seq<2**53 and type(event.get('sequence')) is int
@@ -321,7 +321,7 @@ def session(p,source=None,app=None,confirmed=False,seconds=None):
         return report
     finally:call('disconnect')
 def main(args):
-    parser=argparse.ArgumentParser(prog='brain runtime',description='随机或公开回放，硬件由受信前台设备页授权。检查设备质量，结束即释放。')
+    parser=argparse.ArgumentParser(prog='brain runtime',description='随机或公开回放，请在 Skill 的 HTML 设备页连接硬件。检查设备质量，结束即释放。')
     parser.add_argument('action',choices=['devices','quality'])
     parser.add_argument('--source',help='请使用本次 devices 返回的模拟或公开回放 ID')
     a=parser.parse_args(args)

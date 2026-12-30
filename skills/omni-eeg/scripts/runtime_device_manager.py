@@ -296,7 +296,6 @@ class Picker:
         self.error = ''
         self.outcome = 0
         self.mapping_token = None
-        self.enabled = probe.supports_picker(relay.caps)
 
     def devices(self):
         caps = self.relay.caps
@@ -377,7 +376,6 @@ class Picker:
         self.context = None
 
     def prepare(self, snap):
-        if not self.enabled: return
         plans = list(self.plans(snap))
         if self.context == plans:
             if time.monotonic()-self.prepared_at < 61: return
@@ -402,11 +400,11 @@ class Picker:
             return dict(selected=self.selected,revision=self.revision,requirements_sha256=self.digest)
         self.prepare(snap)
         return dict(snap,revision=self.revision,actions=self.actions,outcome=self.outcome,
-                    error=self.error,enabled=self.enabled)
+                    error=self.error)
 
     def invoke(self, conn):
         try:
-            require(self.enabled and self.prepared and read_requirements(self.path)==(self.req,self.digest))
+            require(self.prepared and read_requirements(self.path)==(self.req,self.digest))
             response = self.relay.invoke(conn,self.revision)
             button,key,method,epoch = self.prepared[response['intent']]
             result = response['result']
@@ -437,7 +435,7 @@ class Picker:
 
 # Only this exact request line can enter the trusted transport. No buffered
 # reader may consume even one byte of it before the relay performs validation.
-PAGE_SHA256 = '7f334ba6043f51dcf8e77358ac8fdab2a3d76d62a8660fb550bbdeb5838fdba7'
+PAGE_SHA256 = 'decc2dc0228d81f3fa0f719dc246fd0ff656df459859579aa6c06aea6e5d587a'
 ACTION_PREFIX = b'POST /picker/action '
 
 
@@ -547,7 +545,7 @@ def open_manager(root,signed,path):
         os.replace(f.name,portfile)
         try:
             print(json.dumps(dict(url='http://'+server.host+'/',connected=None,
-                browser_action=server.picker.enabled,
+                browser_action=relay.caps['device_control']['browser_action']=='loopback-navigation/1',
                 requirements_sha256=server.picker.digest)),flush=True)
             server.serve_forever()
         finally:

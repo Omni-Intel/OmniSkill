@@ -30,7 +30,7 @@ small{color:#526760}
 <p id="notice" role="status"></p>
 <section id="devices" hidden>
 <h2>真实设备</h2>
-<p>此专项页无法用真实设备预览。真实设备由 OmniRuntime 原生设备管理器连接；普通作品试玩用正式 Wave。模拟预览需要本人选择来源。</p>
+<p>此专项页无法用真实设备预览。真实设备由 Skill 的 HTML 设备页连接；普通作品试玩用正式 Wave。模拟预览需要本人选择来源。</p>
 <button id="scan">如何连接真实设备</button>
 <p id="physical" role="status"></p>
 <details id="alternatives"><summary>暂时没有硬件？选择虚拟设备</summary>
@@ -58,7 +58,7 @@ small{color:#526760}
 <iframe sandbox="allow-scripts" referrerpolicy="no-referrer" title="本机控制工程" hidden></iframe>
 <p id="progress" role="status"></p>
 </section>
-<small>只在这台电脑上运行，原始脑电不离开本机。退出本局即撤销授权，不会断开其他应用。预览链接仅可打开一次，30 分钟内有效。</small>
+<small>只在这台电脑上运行，原始脑电不离开本机。退出本局即结束本次读取，不会断开其他应用。预览链接仅可打开一次，30 分钟内有效。</small>
 </main>
 <script nonce="@N">
 'use strict';
@@ -75,20 +75,20 @@ let ticket=location.hash.slice(1)
 history.replaceState(null,'',location.pathname)
 let info,device,runner,busy=false,paused=false,active=true,generation=0,timer=0
 const errors={
- REVOKED:'本局已撤权，请重新选择设备并授权',EXPIRED:'本局授权已到期，请重新连接并授权',
- PREVIEW_TIMEOUT:'预览超过 1.8 秒未收到新的控制请求，请重新选择设备并授权',
+ REVOKED:'本局已结束，请重新选择设备',EXPIRED:'本次预览已到期，请重新连接设备',
+ PREVIEW_TIMEOUT:'预览超过 1.8 秒未收到新的控制请求，请重新选择设备',
  DEVICE_TIMEOUT:'设备连接等待超时，请重新选择设备',
  STALE:'控制信号已失效，请检查来源后重新连接',
  EVENT_STALE:'控制事件到达时已过期，请重新连接后再试',
  CONTROL_INVALID:'控制信号格式或点位校验失败，请核对设备和组件版本',
- BINDING_CHANGED:'设备或订阅已变化，请重新选择设备并授权',
+ BINDING_CHANGED:'设备或订阅已变化，请重新选择设备',
  SEQUENCE_INVALID:'控制事件顺序异常，请重新连接',
  VALUE_REJECTED:'本局未收到可信控制值，请检查信号质量后重新连接',
  VALIDATION_FAILED:'预览状态校验失败，请重新选择设备',
  SERVICE_ERROR:'无法读取本机设备服务的响应，请回到原对话检查组件',
  DISCONNECTED:'设备连接中断，请重新连接',QUALITY_INSUFFICIENT:'信号不足，请检查信号质量后重新连接',
  MAPPING_REQUIRED:'请在 Runtime 原生管理器核实点位',DEVICE_BUSY:'设备忙，请稍后重试',
- NOT_AUTHORIZED:'本局未授权',IDENTITY_MISMATCH:'身份已变化，请重新确认作品',
+ NOT_AUTHORIZED:'本次预览会话不可用',IDENTITY_MISMATCH:'身份已变化，请重新确认作品',
  INCOMPATIBLE:'接口版本不兼容，请更新组件',
  NO_NEW_EVENT:'未收到新的控制事件，请重新连接',CALIBRATING:'校准尚未完成，请重新连接后等待就绪',
  INTERNAL:'设备服务出错，请回到原对话检查组件',UNSUPPORTED:'设备暂不支持此操作，请重新选择',
@@ -199,7 +199,7 @@ async function stop(message,unconfirmed=false){
   text('notice',message+' · 本页已断开连接。')
  }catch{
   active=false
-  text('notice','无法确认撤权或断开状态，本页已停用。请回到原对话核对设备状态后重新打开预览。')
+  text('notice','无法确认会话或断开状态，本页已停用。请回到原对话核对设备状态后重新打开预览。')
  }
  busy=false;controls()
 }
@@ -239,7 +239,7 @@ async function send(op){
   }else return stop(error.reason||'预览处理异常，请重新打开作品',error.code==='RELEASE_UNCONFIRMED')
  }finally{if(turn===generation){busy=false;controls()}}
 }
-$('scan').onclick=()=>text('physical','请在 OmniRuntime 原生设备管理器搜索、核对并本人连接授权，再核对所需点位和采样率。')
+$('scan').onclick=()=>text('physical','请在 Skill 的 HTML 设备页搜索、核对并连接，再核对所需点位和采样率。')
 $('connect').onclick=()=>{if(ptr.value)send(ptr.value)}
 $('disconnect').onclick=()=>stop('已停止预览')
 function selection(){
@@ -250,7 +250,7 @@ function selection(){
 }
 consent.onchange=controls;ptr.onchange=selection
 $('start').onclick=()=>{if(consent.checked&&device?.ready)send('allow')}
-$('exit').onclick=()=>stop('已退出本局，授权已撤回')
+$('exit').onclick=()=>stop('已退出本局，已停止本次读取')
 $('pause').onclick=()=>{
  paused=!paused;runner.freeze()
  text('pause',paused?'继续':'暂停')

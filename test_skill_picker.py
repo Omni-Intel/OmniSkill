@@ -64,22 +64,6 @@ class PickerTest(unittest.TestCase):
             c.close()
             server.shutdown()
 
-    def test_legacy_read_only(self):
-        class Legacy:
-            caps=dict(device_control={},methods=[],profiles=[],virtual_devices=[])
-            def call(self,method):
-                if method!='devices.managed.list': raise AssertionError(method)
-                return []
-        with tempfile.TemporaryDirectory() as temp:
-            path=Path(temp)/'test.omnirequirements'
-            path.write_text(json.dumps(dict(schema=m.REQUEST_SCHEMA,minHz=100,sites=[dict(site='CZ',required=True)])))
-            picker=m.Picker(Legacy(),path)
-            state=picker.dispatch({'action':'state'})
-            self.assertFalse(state['enabled'])
-            self.assertEqual(state['actions'],[])
-            with self.assertRaises(ValueError):picker.dispatch(dict(action='connect',id='x'))
-
-
     def test_no_switches_or_implicit_start(self):
         class Relay:
             caps=dict(methods=[],virtual_devices=[],profiles=[])
@@ -101,7 +85,7 @@ class PickerTest(unittest.TestCase):
             for control in ('metrics','raw','share'):
                 self.assertNotIn('id="'+control+'"',page)
 
-    def test_capability_upgrade(self):
+    def test_required_interfaces(self):
         methods=['runtime.negotiate','runtime.health','runtime.capabilities',
             'devices.managed.list','devices.managed.select','devices.connect','devices.release',
             'devices.status','devices.quality','devices.confirmMapping','devices.disconnect',
@@ -112,7 +96,7 @@ class PickerTest(unittest.TestCase):
                   device_control=dict(policy='runtime-owner/1',browser_action='loopback-navigation/1',owner_lifetime='runtime'),
                   source_sharing=dict(policy='local-open/1',metrics_default=True,raw_default=True))
         m.probe.picker_capabilities(caps)
-        for change in [dict(source_sharing=dict(policy='manager-owner-epoch/2')),
+        for change in [dict(source_sharing={}),
                        dict(device_control={}),dict(channels={}),dict(methods=methods[:-1])]:
             with self.assertRaises(m.probe.Incompatible):
                 m.probe.picker_capabilities(dict(caps,**change))
