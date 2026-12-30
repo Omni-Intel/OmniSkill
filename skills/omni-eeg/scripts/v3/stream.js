@@ -1,4 +1,4 @@
-// Author-side defensive adapter. Trusted Wave grants/validates the actual device and lease.
+// Author-side defensive adapter. Wave validates the selected source and session.
 // A run's identity survives calibration resets; stop is terminal. New run requires a fresh host.
 (() => {
   const names=weights.names, history=names.map(()=>[]), status=document.querySelector('#status');

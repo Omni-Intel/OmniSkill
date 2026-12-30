@@ -2975,7 +2975,7 @@
         "file": "",
         "sha256": "",
         "remote": "",
-        "id": "A.deny",
+        "id": "A.osDenied",
         "os": "Mac",
         "role": "player",
         "actor": "",
@@ -3083,7 +3083,7 @@
         "file": "",
         "sha256": "",
         "remote": "",
-        "id": "A.consent",
+        "id": "A.read",
         "os": "Mac",
         "role": "player",
         "actor": "",
@@ -3245,7 +3245,7 @@
         "file": "",
         "sha256": "",
         "remote": "",
-        "id": "A.revoke",
+        "id": "A.stop",
         "os": "Mac",
         "role": "player",
         "actor": "",
@@ -3461,7 +3461,7 @@
         "file": "",
         "sha256": "",
         "remote": "",
-        "id": "A.reauthorize",
+        "id": "A.secondRead",
         "os": "Mac",
         "role": "player",
         "actor": "",
@@ -6695,7 +6695,7 @@
         "file": "",
         "sha256": "",
         "remote": "",
-        "id": "A.deny",
+        "id": "A.osDenied",
         "os": "Windows",
         "role": "player",
         "actor": "",
@@ -6803,7 +6803,7 @@
         "file": "",
         "sha256": "",
         "remote": "",
-        "id": "A.consent",
+        "id": "A.read",
         "os": "Windows",
         "role": "player",
         "actor": "",
@@ -6965,7 +6965,7 @@
         "file": "",
         "sha256": "",
         "remote": "",
-        "id": "A.revoke",
+        "id": "A.stop",
         "os": "Windows",
         "role": "player",
         "actor": "",
@@ -7181,7 +7181,7 @@
         "file": "",
         "sha256": "",
         "remote": "",
-        "id": "A.reauthorize",
+        "id": "A.secondRead",
         "os": "Windows",
         "role": "player",
         "actor": "",
@@ -8164,7 +8164,7 @@
           "file": "",
           "sha256": ""
         },
-        "consent": {
+        "read": {
           "file": "",
           "sha256": ""
         },
@@ -8180,7 +8180,7 @@
           "file": "",
           "sha256": ""
         },
-        "revoked": {
+        "stopped": {
           "file": "",
           "sha256": ""
         }
@@ -8226,7 +8226,7 @@
           "file": "",
           "sha256": ""
         },
-        "consent": {
+        "read": {
           "file": "",
           "sha256": ""
         },
@@ -8242,7 +8242,7 @@
           "file": "",
           "sha256": ""
         },
-        "revoked": {
+        "stopped": {
           "file": "",
           "sha256": ""
         }

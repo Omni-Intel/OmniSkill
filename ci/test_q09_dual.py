@@ -15,7 +15,7 @@ def test_dual():
         o.update(file=key,sha256=g['sha'](p))
     r=json.loads((base/'q09-template.json').read_text())
     art={n:digest(n) for n in ('omni-eeg.zip','OmniWave-Mac.zip','OmniWave-Windows.zip','OmniRuntime-1-mac-arm64.zip','OmniRuntime-1-windows-x64.exe',
-        'omni-runtime-api1-windows-x64.json','omni-runtime-api1-mac-arm64.json','OmniRuntime-API-1.0-preview.3.zip')}
+        'omni-runtime-api1-windows-x64.json','omni-runtime-api1-mac-arm64.json','OmniRuntime-API-1.0-preview.4.zip')}
     m=dict(engine='1',rule='Q09/1.4',release=digest('release'),cycle=digest('cycle'),frozenAt='2021-01-01T00:00:00Z',artifacts=art,platforms=['Mac','Windows'],hardware=False,publicOrigins=['example.org'],repos={k:digest(k)[:40] for k in ['wave','cloud','runtime','website','skill']},websiteSkill=dict(url='https://raw.githubusercontent.com/Omni-Intel/OmniSkill/'+digest('skill')[:40]+'/omni-eeg.zip',sha256=art['omni-eeg.zip']))
     m['sizes']={k:400 if 'Windows' in k else 200 for k in art}
     link='https://github.com/Omni-Intel/OmniSkill/tree/'+m['repos']['skill']
@@ -41,7 +41,7 @@ def test_dual():
         'B.download':'verified','B.play':'playing','A.cancel':'cancelled-clean',
         'A.offline':'bundle-error-visible','A.retry':'retried','A.runtime':'installed-atomically',
         'A.resume':'device-picker-resumed','A.dropout':'signal-lost-rejected',
-        'A.restart':'recovered','A.deny':'no-access',
+        'A.restart':'recovered','A.osDenied':'no-access',
         'A.mismatch':'blocked','B.dropout':'signal-lost-rejected','B.retry':'recovered',
         'B.rollback':'prior-state-restored'}
     def receipt(item,key):
@@ -112,8 +112,9 @@ def test_dual():
             if k=='A.resume':f['automatic']=True
             if k in ('A.health','A.reuse','A.secondResult'):f['instance']=digest(os+'-instance')
             if k in ('A.result','A.secondResult'):f.update(completed=True,outcome='synthetic score 3',durationMs=3000)
-            if k in ('A.consent','A.revoke','A.reauthorize','A.secondExit'):f['session']=os+'-'+app
-            if k in ('A.revoke','A.secondExit'):f['deniedAfterExit']=True
+            if k in ('A.read','A.stop','A.secondRead','A.secondExit'):f['session']=os+'-'+app
+            if k in ('A.read','A.secondRead'):f['directRead']=True
+            if k in ('A.stop','A.secondExit'):f['sessionClosed']=True
             if k=='A.select':f.update(realDisabled=True,restrictionVisible=True)
             receipt(item,tag)
     def run(o):
@@ -125,7 +126,7 @@ def test_dual():
         try:run(o)
         except (KeyError,ValueError,TypeError):count+=1
         else:raise AssertionError('accepted invalid evidence')
-    for k in ['B.01','B.04','B.11','B.confirm','B.submit','B.approve','A.absent','A.slow','A.cancel','A.health','A.result','A.revoke','A.secondExit']:
+    for k in ['B.01','B.04','B.11','B.confirm','B.submit','B.approve','A.absent','A.slow','A.cancel','A.health','A.result','A.stop','A.secondExit']:
         x=copy.deepcopy(r);x['runs']['Windows']=[i for i in x['runs']['Windows'] if i['id']!=k];reject(x)
     # Recompute the receipt for mutated rows so stale hashes cannot hide a missing check.
     def invalid(platform,k,fields=None,changes=None,missing=None):
@@ -210,15 +211,15 @@ def test_dual():
             ('A.select','restrictionVisible',False),('A.health','protocol','v1'),
             ('A.resume','automatic',False),('A.reuse','instance',digest(other+'-instance')),
             ('A.result','completed',False),('A.secondResult','durationMs',0),
-            ('A.revoke','deniedAfterExit',False),('A.secondExit','session',os+'-one')]:
+            ('A.read','directRead',False),('A.secondRead','directRead',False),('A.stop','sessionClosed',False),('A.secondExit','session',os+'-one')]:
             invalid(os,k,changes={key:value})
         for k in states:invalid(os,k,changes={'observed':'synthetic wrong state'})
         for k,key in [('B.github','url'),('B.11','hostResult'),('B.approve','digest'),
-                      ('A.slow','samples'),('A.result','outcome'),('A.reauthorize','session')]:
+                      ('A.slow','samples'),('A.result','outcome'),('A.secondRead','session')]:
             invalid(os,k,missing=key)
         x=copy.deepcopy(r)
         for item in x['runs'][os]:
-            if item['id'] in ('A.reauthorize','A.secondExit'):
+            if item['id'] in ('A.secondRead','A.secondExit'):
                 item['facts']['session']=os+'-one'
                 receipt(item,'invalid-'+item['id'])
         reject(x)

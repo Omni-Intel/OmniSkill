@@ -66,7 +66,7 @@
 
 2026-12-28 用户确认。以上 v1.1 条款与原 G/W/S/A 编号继续有效，所有跨仓联动增加 OmniRuntime。每次改动后必须使用同一份固定清单按 v1.4 顺序验证以下两条路径。未测、失败、严重问题、未经授权的数据与硬件、手工后台干预、冒用旧证据或更换版本均阻止对应开放。禁止 QA 预置数据或 CLI 测试冒充实际用户界面，模拟角色不能算陌生人访谈。
 
-- 消费者 B（历史步骤 A.* 及 B.play）。在无账号、无软件、无设备环境从官网首页看见下载，系统正常下载、解压、安装和启动。匿名进入目录，选择游戏，首次点击连接后自动准备或复用 Runtime，真实设备优先，无设备时用户主动添加虚拟设备，分别测试随机模拟和有来源许可的回放。检查点位、采样率、整体和逐通道质量，未知位置不得猜测。一次明确同意后看到实际游戏画面与结果，退出撤权。第二款应用复用同一安装、另行授权。验证取消、拒绝、错配、断流、离线和重启时数据保护。按声明支持范围单独验收真实 Mac、本机直连或 UU 操作的实体 Windows、真设备及其他实际支持能力。
+- 消费者 B（历史步骤 A.* 及 B.play）。在无账号、无软件、无设备环境从官网首页看见下载，系统正常下载、解压、安装和启动。匿名进入目录，选择游戏，首次点击连接后自动准备或复用 Runtime，真实设备优先，无设备时用户主动添加虚拟设备，分别测试随机模拟和有来源许可的回放。检查点位、采样率、整体和逐通道质量，未知位置不得猜测。设备连接后直接读取，核对实际游戏画面与结果，退出结束本局读取。第二款应用复用同一安装并独立读取。验证取消、拒绝、错配、断流、离线和重启时数据保护。按声明支持范围单独验收真实 Mac、本机直连或 UU 操作的实体 Windows、真设备及其他实际支持能力。
 - 创建者 A（历史步骤 B.01–11）。从实际 GitHub 公开页面复制本轮指令或链接到普通 Agent 空白对话，由 AI 安装，在新会话确认加载，首次检测或安装 Runtime。按当前 Skill 原文逐轮完成 01 至 11，每步分别留证。标出 04 映射，07 规则或模型依据，08 独立验证，09 预览与本人反馈，10 自动测试与图形验收，11 明确交付与发布授权。注册、登录、配对、生成实际作品、修复后复验、真实投稿、审核与批准，在同版本独立服务由另一名独立访客发现、下载、实际运行和退出。同账号授权必须限定客户端与用途，登录不授予脑电权限。
 - 每步保留开始结束时间、实际点击、首次困惑、重复字段、手工复制、跨应用跳转、错误及恢复、系统和硬件、输入类型、清单摘要和原始证据摘要。主路径不接受工程师代操作、手动服务器、SSH、额外命令行或重复弹窗。Q03 分数至少 85，无任何硬伤。必须由独立审阅核实证据并按 Q08 再批准。
 - 先按[五仓研发与一次联合验收](DELIVERY.md)运行公开入口预检与完整共享门禁。无有效证据返回非零。模板见 ci/q09-template.json。结构检查不能替代人工复核。纯文档也须执行 Q09。有效范围外能力须实际禁用并说明。
@@ -133,7 +133,7 @@ Q09 必须通过[共享 Runtime 并发与零重复安装 P0](<SHARED_RUNTIME_P0.
 
 ### 内测启动与正式验收
 
-内测和正式发布分开。发行签名、公证及签名信息在两条路径都可选，不因缺失、未填或未签名而阻止测试、合并审查或发布。保留来源、版本、完整性和已声明身份的一致性检查。不得绕过操作系统保护。内测从真实入口分别开始，记录每台设备实际首开、授权与退出结果。某端受阻时继续其他可测路径，不能把操作未完成记为成功。正式发布仍按实际使用范围独立核对 Q01–Q09、数据保护与审批。Windows 只认目标实体电脑，优先本机 Codex 直连，UU 备用，锁屏、断线、系统拦截和产品错误分别记录。
+内测和正式发布分开。发行签名、公证及签名信息在两条路径都可选，不因缺失、未填或未签名而阻止测试、合并审查或发布。保留来源、版本、完整性和已声明身份的一致性检查。不得绕过操作系统保护。内测从真实入口分别开始，记录每台设备实际首开、读取与退出结果。某端受阻时继续其他可测路径，不能把操作未完成记为成功。正式发布仍按实际使用范围独立核对 Q01–Q09、数据保护与审批。Windows 只认目标实体电脑，优先本机 Codex 直连，UU 备用，锁屏、断线、系统拦截和产品错误分别记录。
 
 按 [交付流程](DELIVERY.md) 运行。内测可在首开、真实硬件或另一端尚未验证时启动。Q09 完成标准仍为同一版本两人交接同一作品并完成三层验收。
 
@@ -146,12 +146,12 @@ Q09 必须通过[共享 Runtime 并发与零重复安装 P0](<SHARED_RUNTIME_P0.
 3. 逐次核验本轮最新版冻结清单、五仓提交、公开分发渠道、包大小、SHA-256、平台及架构、实际下载内容与安装后加载版本；旧包/旧缓存/错版/预装直接 FAIL 或 BLOCKED 并纠正。真实用户必须在该测试主机用自身普通浏览器/Agent，从公开官网或 GitHub 复制指令下载，禁止用本地包、文件快传、CLI 或预装冒充冷启动；Windows 优先实体机本机 Codex 直连，备用 UU 仅控制屏幕及输入。证据必须包含清理前后清单、剩余进程/依赖状态和工件摘要。升级、修复或任何工件改变后重新冻结、清理本轮隔离状态并重跑同版双角色全流程，保留旧证据不拼接。
 4. 分别验证冷启动与复用。A/B 独立新手冷测从无旧版项目组件、无旧版 Runtime 的干净状态开始，交付明确依赖前置条件并验证普通新电脑（包含没有既有 Python/Runtime 的专门场景；尚不支持则如实标记，不冒充通过）。随后在同一成功安装上测试第二款应用/多读者复用、权限及共享生命周期，不在复用子步骤之间清掉成功 Runtime。另测本轮版本的并发占用恢复，保护用户数据。每个完整轮次均记录 PASS/FAIL/BLOCKED/NOT_RUN、具体首个卡点和证据。
 
-**Windows 实机预检**　分配 Windows Worker 前，协调者必须先核实目标 Windows 实体机上的 Codex 直连会话，备用路径是从办公 Mac 已授权的 UU 连接该实体机，核对目标名称、连接状态和桌面可操作性。锁屏时请用户自行解锁，不索取密码或绕过锁屏。连接错误、桌面不可见或不可操作时记下首个阻塞点和证据，预检记 BLOCKED，未执行项记 NOT_RUN。不能仅凭 Mac 本地环境判定没有 Windows。从真实公开入口下载同版并按系统正常流程打开，分别完成 Codex 或 OpenCode 创建者和 Wave 设备连接、游戏、退出及撤权全程。记录机器名、Windows 版本与构建号、各组件精确版本和证据。Mac 交叉编译、代码单测或模拟环境不能计为 Windows 实机通过。UU 只提供屏幕和输入。Windows 冷测须在测试机自己的普通浏览器打开真实网站或分享链接，下载精确同版安装包，再用资源管理器（Explorer）正常打开。UU 文件快传、预置包和 CLI 仅可作组件检查。分别记录系统警告、普通首开结果、安装包摘要及发行者信息，未签名如实记录。真机脑电证据必须来自该 Windows 主机实际连接的设备，Mac 信号或 UU 视频不计。
+**Windows 实机预检**　分配 Windows Worker 前，协调者必须先核实目标 Windows 实体机上的 Codex 直连会话，备用路径是从办公 Mac 已授权的 UU 连接该实体机，核对目标名称、连接状态和桌面可操作性。锁屏时请用户自行解锁，不索取密码或绕过锁屏。连接错误、桌面不可见或不可操作时记下首个阻塞点和证据，预检记 BLOCKED，未执行项记 NOT_RUN。不能仅凭 Mac 本地环境判定没有 Windows。从真实公开入口下载同版并按系统正常流程打开，分别完成 Codex 或 OpenCode 创建者和 Wave 设备连接、游戏、退出及结束本次读取全程。记录机器名、Windows 版本与构建号、各组件精确版本和证据。Mac 交叉编译、代码单测或模拟环境不能计为 Windows 实机通过。UU 只提供屏幕和输入。Windows 冷测须在测试机自己的普通浏览器打开真实网站或分享链接，下载精确同版安装包，再用资源管理器（Explorer）正常打开。UU 文件快传、预置包和 CLI 仅可作组件检查。分别记录系统警告、普通首开结果、安装包摘要及发行者信息，未签名如实记录。真机脑电证据必须来自该 Windows 主机实际连接的设备，Mac 信号或 UU 视频不计。
 
 ## Q09-P：四角色并行与跨平台交叉验收（2026-12-29 17:57 用户明确）
 - 测试默认至少 4 个独立 Worker：Windows 创建者 A-Win、Windows 消费者 B-Win、Mac 创建者 A-Mac、Mac 消费者 B-Mac。各自拥有独立任务标识、测试账号/作品/证据和冷暖测试目录，按同一冻结五仓及分发工件执行真实新手完整旅程。各自汇报进度和阻塞，不因另一系统卡点停止其可独立执行的测试、工程回归或准备。
 - 真实机器、GUI、设备、Runtime/数据目录为共享资源：优先分配不同已授权桌面/独立测试账户，Windows 通过真实 Windows 原生浏览器与 Explorer、UU 仅屏幕输入；同机确实只有一个可用桌面时，仅 GUI/互斥资源操作短时排队交接，记录占用、阻塞及恢复时间；Worker 其余独立工作继续，不假称同桌面同时操作。不抢占用户正在使用的电脑、其他 Worker 的账号、采集和 Runtime，不为并行而复制共享状态或绕过安全。不得用模拟/交叉编译/CLI冒充实机。
-- 四条独立角色流程完成后，第 5 个独立 Worker 执行跨平台双向交叉验收：A-Win 真正发布的同一件作品由 Mac 消费者从正常官网/商店发现、下载、授权和完整体验；A-Mac 真正发布的同一件作品由 Windows 消费者完成同样流程。两个方向都必须实际比对应用ID、版本、包摘要、作者、目标系统、设备输入和玩法结果、退出及授权状态，不使用旧作品/改造包代替，也不拼接不同冻版证据。
+- 四条独立角色流程完成后，第 5 个独立 Worker 执行跨平台双向交叉验收：A-Win 真正发布的同一件作品由 Mac 消费者从正常官网/商店发现、下载、连接和完整体验；A-Mac 真正发布的同一件作品由 Windows 消费者完成同样流程。两个方向都必须实际比对应用ID、版本、包摘要、作者、目标系统、设备输入和玩法结果、退出及读取状态，不使用旧作品/改造包代替，也不拼接不同冻版证据。
 - 每次改动/新候选须清洁预检 Q09-S0、重新冻结并验收上述四角色与两方向交叉；不把用户手测、组件模拟、跨编译或旧版成品算完整门禁。逐个保存 PASS/FAIL/BLOCKED/NOT_RUN；任一相关 P0 未通过不得声称整体完成或正式发布。单一协调任务负责分配与合并结果，避免重复研发 Worktree，真实设备、账号和权限始终独立验证。
 
 ### 下一轮四角色证据和交接
@@ -160,8 +160,8 @@ Q09 必须通过[共享 Runtime 并发与零重复安装 P0](<SHARED_RUNTIME_P0.
 
 - 运行前协调人按 `ci/q09-template.json` 的 `layers.L2.journeys[Mac|Windows][developer|player]` 分配四位新手，并单独分配 `crossWorker`。每人独立 actor、task，均不得参与开发、回归和 L3。分配信息由协调人独立写入现有 Q09_RUNNER 的 freeze.json.workerPlan，键为 Mac-developer、Mac-player、Windows-developer、Windows-player、Win-Mac、Mac-Win。各值为 actor、task、targetName、controller、accountId、resources、coldDir、warmDir，字段与 ci/q09.py 的 worker_plan 一致。最后两条必须为同一位第五人。不要从被验收的回执倒填分配记录。
 - 角色记录中的 accountId 为测试身份脱敏摘要，匿名浏览用独立测试会话指纹，不为验收强制注册。coldDir、warmDir 分别为独立证据目录指纹，暖测继续复用冷测成功的实际 Runtime。resources 中 desktop、runtime、data、device 记录实际资源标识的 SHA-256，共用资源必须同值。controller 采用实际输入桌面标识，Windows 本机 Codex 直连用 windows-codex，办公 Mac 本机操作和从它控制 UU 均用 office-mac。每次 desktopLeases 由协调人按起止秒数记录 owner、actor、task、role、resources、start、end、authorized、released、userInterrupted、otherRuntimeReset、waitMs。有排队时另记 blockedAt 和 resumedAt。不得给相同的物理资源分配不同别名。
-- 沿用各端 runs 中的原步骤 ID。每一步和原件增加 task。B.submit 的 facts.publisherId 对应创建者 accountId。B.submit、B.visible、B.share、B.visitor、B.download、B.play、A.result、A.revoke、B.exit 各自 facts.author 须一致。分享链接为当轮 origin 下 /store#play/加完整 releaseId。每位新手单独提交 receipt，由文件和摘要引用独立 JSON，其中包含账号、任务、平台、主机、时间、冷暖证据摘要、该角色各步回执摘要列表、租约、首卡点、作品及作者。分配和结果分别留存。原步骤历史使用 A/B 前缀与新手分工名称不同，依据 role 和平台分配。
-- 交叉核对 `cross.Win-Mac` 和 `cross.Mac-Win`。第五人各自使用目标机普通入口、独立测试身份和真实设备选择。读取来源方本轮精确公开链接、作者和发布包，复核目标系统、Wave、Runtime、输入来源、结果和退出后的拒绝读取。每方向按 catalog、download、select、consent、play、result、exit、revoked 顺序记录真实屏幕原件、起止秒数及摘要，inputProof 指向本次 select 截图摘要。两个方向分别要求完整正常体验，不附带授权或账户数据。具体字段与 `ci/delivery.py` 的 parallel 及 `ci/test_delivery.py` 的 TestParallel 对齐。合成单测不得交作产品回执。
+- 沿用各端 runs 中的原步骤 ID。每一步和原件增加 task。B.submit 的 facts.publisherId 对应创建者 accountId。B.submit、B.visible、B.share、B.visitor、B.download、B.play、A.result、A.stop、B.exit 各自 facts.author 须一致。分享链接为当轮 origin 下 /store#play/加完整 releaseId。每位新手单独提交 receipt，由文件和摘要引用独立 JSON，其中包含账号、任务、平台、主机、时间、冷暖证据摘要、该角色各步回执摘要列表、租约、首卡点、作品及作者。分配和结果分别留存。原步骤历史使用 A/B 前缀与新手分工名称不同，依据 role 和平台分配。
+- 交叉核对 `cross.Win-Mac` 和 `cross.Mac-Win`。第五人各自使用目标机普通入口、独立测试身份和真实设备选择。读取来源方本轮精确公开链接、作者和发布包，复核目标系统、Wave、Runtime、输入来源、结果和退出后本局不再接收数据。每方向按 catalog、download、select、read、play、result、exit、stopped 顺序记录真实屏幕原件、起止秒数及摘要，inputProof 指向本次 select 截图摘要。两个方向分别要求完整正常体验，不附带授权或账户数据。具体字段与 `ci/delivery.py` 的 parallel 及 `ci/test_delivery.py` 的 TestParallel 对齐。合成单测不得交作产品回执。
 - `ci/delivery.py --s0` 保留单机独立预检。原 `--trial`、`--formal` 只查前置，`--trial-s0-result` 只查清场与复用。完整内测证据执行 `python3.12 -IB ci/delivery.py --trial-p-result release.json report.json`，独立受控 Q09_RUNNER 核对当前授权名单、工件、原件和历史使用记录。正式仍由 `ci/shared_p0/verify_shared.py` 串接完整 Q09 与独立检验，Q08 另行确认。每轮冻结更新合同、清单和 15 个共同文件的摘要。实机被阻塞时受影响任务记 BLOCKED，未做步骤记 NOT_RUN，保留实证并继续其余可执行分工。禁止把准备工作或结构检查当作完整体验验收。
 
 ## Q09-S0 · Mac、Windows 与 VPS 同轮清场（2026-12-29 用户明确）
@@ -175,6 +175,6 @@ Q09 必须通过[共享 Runtime 并发与零重复安装 P0](<SHARED_RUNTIME_P0.
 - 每份预检表的 `vps.before`、`vps.after`、`vps.transition` 分别通过相对文件名和 SHA-256 引用三份独立 JSON。前后两份用 wave-test 专用清场脚本的原始输出。只接受同一测试域名和持久数据目录 inode，切换前后为不同服务进程，只监听回环 19881。无旧进程、跨版本文件句柄、GPU 占用、计划任务、临时文件或缓存。旧版本和已有回退目录须保留可用。
 - 切换凭据记录 `scope=wave-test.service`、`status=PASS`、`host`、`dbInode`、`manifest`、`cycle`、`release`、`beforeSha256`、`afterSha256`。先备份再切换，用整秒 Unix 时间记录 `backupAt` 和 `switchedAt`。保留 `backupSha256`、`restorePlanSha256`，人工检查对应受控原件。须确认 `dataPreserved` 和 `rollbackPreserved`，禁止破坏性清理。数据库和凭证不得随证据公开。切换后服务清单、契约及资产锁须逐项匹配本轮冻结，健康探测不足以证明数据未丢失。
 - Windows 实机优先 `controller=windows-codex` 与 `access=direct`，备用 `controller=office-mac` 与 `access=UU`。原生目标名称、系统版本、构建号、可操作状态、控制与设备租期分别留证。创建者在普通 Codex 或 OpenCode 对话中安装，消费者由同机浏览器及 Explorer 打开。全程禁止预置、代装、文件快传、模拟操作系统及跳过保护。
-- 公开入口核对五份工件。两端 Wave、GitHub 上的 Skill、同一个 OmniRuntime 2026.12.29.6 和 API 1.0 preview.3。后两份共用 `v2026.12.29.6`，不再分平台指定安装器标签。历史版本只用当时的只读封存规则复盘。
+- 公开入口核对五份工件。两端 Wave、GitHub 上的 Skill、本轮冻结的 OmniRuntime 和对应 API 1.0 开发包。后两份共用本轮清单的 runtimeTag。
 - Windows Wave 冷装只记录真实下载的 Wave 文件，禁止虚构第二次 Runtime HTTP 请求。验收脚本从冻结的 Windows Wave 包读取 `portable/payload.zip` 核对独立 Runtime 字节、两个 ABI 的字节码及依赖。已载入凭据的 `embedded` 须含 `container`、`member`、`bytes`、`sha256`、`verified` 和实际 `abi`。A.confirm 指用户发起连接，不要求第二次安装确认。A.verify 记录成员路径、父包摘要、实际 ABI 和成员字节摘要。A.progress、A.slow 测量官方依赖的实际下载进度，`transfer=official-wheels`，两个 ABI 的总字节数从已核验锁冻结，不把内含成员当作网络流量。
 - Windows 消费者无既有 Python 时，清场两次登记 `python.present=false`，启动后记录内置解释器版本、架构和文件摘要，禁止改写系统环境。无前置场景独立实测。Mac 及 Skill 的已有解释器要求单列，不能由 Windows Wave 的通过代替。

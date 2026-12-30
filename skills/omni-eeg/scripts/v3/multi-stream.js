@@ -1,5 +1,5 @@
 /* Optional generic guard for trusted native omni.multi-frame.v1.
- * Native host owns mapping and independent authorization. Author owns models and result UI.
+ * The host validates mapping and distinct sessions. Author owns models and result UI.
  * Never collect, synthesize, persist or duplicate either player's raw data. */
 function createOmniMultiStream({playerInputs,onFrame,onPause,onStop}) {
   const keys=(x,s)=>x&&typeof x==='object'&&!Array.isArray(x)&&Object.keys(x).sort().join(',')===s;
@@ -14,7 +14,7 @@ function createOmniMultiStream({playerInputs,onFrame,onPause,onStop}) {
                   new Set(s.names).size!==s.names.length||!s.names.every(n=>ident(n)&&!/^[Cc][Hh][0-9]+$/.test(n))||
                   !Number.isInteger(s.minHz)||s.minHz<50||s.minHz>1000||
                   s.batchMs!==batch||s.unit!=='uV'||s.quality!=='valid'||!ident(s.reference)))
-    throw Error('Current host cannot authorize this input declaration');
+    throw Error('Current host does not support this input declaration');
   const ttl=Math.max(450,batch*2),tracks=ids.map(()=>({binding:null,cursor:null,stamp:null}));
   let serial=0,closed=false,timer=null;
   function stop(reason='本次连接已结束，请双方重新选择设备'){if(closed)return;closed=true;clearTimeout(timer);onStop(reason);}

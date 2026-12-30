@@ -1,4 +1,4 @@
-// Editable artwork. The host owns device selection and permission.
+// Editable artwork. The host owns device selection and session state.
 const scene = (() => {
   const $ = id => document.querySelector(id);
   const canvas = $('canvas'), c = canvas.getContext('2d');

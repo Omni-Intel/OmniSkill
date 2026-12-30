@@ -22,7 +22,7 @@ def main():
             sys.exit('Q09 BLOCKED missing or unsupported connector ABI')
         link=m['kit']['files'][('cp313/' if abi=='313' else '')+'runtime_link.pyc']
         subprocess.run([sys.executable,'-IB',here/'check.py',proof,'--manifest-sha256',SHA(release),
-                        '--link-sha256',link,'--cycle',m['cycle']],check=True)
+                        '--link-sha256',link,'--cycle',m['cycle'],'--engine',m['engine']],check=True)
     full=here.parent/'q09.py'
     if not full.is_file():sys.exit('Q09 BLOCKED full integrated evidence gate required')
     subprocess.run([sys.executable,'-IB',full,release,record],check=True)

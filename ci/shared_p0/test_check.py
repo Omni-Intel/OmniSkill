@@ -10,6 +10,7 @@ PIN='d'*64
 MAN='a'*64
 CYCLE='synthetic-001'
 INV='c'*64
+ENGINE='2026.12.30.7'
 
 class GateTests(unittest.TestCase):
     def setUp(self):
@@ -17,14 +18,14 @@ class GateTests(unittest.TestCase):
         self.addCleanup(self.tmp.cleanup)
         self.root=Path(self.tmp.name)
         self.d=dict(schema=gate.SCHEMA,cycle=CYCLE,manifest_sha256=MAN,link_sha256=PIN,
-                    version=gate.VERSION,protocol=gate.PROTOCOL,platform='macOS',source='virtual',
+                    version=ENGINE,protocol=gate.PROTOCOL,platform='macOS',source='virtual',
                     mode='integration',cases=[],checks=dict.fromkeys(gate.CHECKS, True))
         self.evidence(self.d,'root',dict(cycle=CYCLE,link_sha256=PIN))
         for i,name in enumerate(gate.ORDERS):
             c={'name':name}
             for j,role in enumerate(gate.ROLES):
                 start=100*(i+1)+(j*10 if i==0 else (1-j)*10 if i==1 else j)
-                h=dict(pid=100+i,instance=hx(10+i),session=hx(20+i*2+j),version=gate.VERSION,
+                h=dict(pid=100+i,instance=hx(10+i),session=hx(20+i*2+j),version=ENGINE,
                        protocol=gate.PROTOCOL,link_sha256=PIN,client_pid=300+i*2+j,
                        devices=0,consumers=0,active_sources=0)
                 c[role]=dict(health=h,session=h['session'],app='lab.test.'+role+'/1.0.0/'+PIN,
@@ -39,7 +40,7 @@ class GateTests(unittest.TestCase):
         (self.root/name).write_bytes(b)
         d.update(evidence=name,sha256=gate.sha(b))
     def verify(self,integration=True):
-        return gate.evaluate(self.d,self.root,MAN,PIN,CYCLE,integration)
+        return gate.evaluate(self.d,self.root,MAN,PIN,CYCLE,ENGINE,integration)
     def rejected(self,reason):
         with self.assertRaisesRegex(gate.Blocked,reason):self.verify()
     def test_layer_limits(self):
@@ -47,6 +48,10 @@ class GateTests(unittest.TestCase):
         self.assertFalse(result['q09_pass'] or result['release_approved'])
         self.assertEqual(result['status'],'SOFTWARE_EVIDENCE_ONLY')
         with self.assertRaisesRegex(gate.Blocked,'native evidence'):self.verify(False)
+    def test_unbound_engine(self):
+        self.d['version']='not-an-engine';self.rejected('contract')
+    def test_health_must_match_frozen_engine(self):
+        self.case['same'][0]['version']='unknown';self.rejected('stale SDK')
     def test_invalid_schema(self):
         self.d['schema']='old';self.rejected('contract')
     def test_reused_receipt(self):
@@ -107,7 +112,7 @@ class GateTests(unittest.TestCase):
     def test_unrelated_log(self):
         self.evidence(self.case,'old',dict(result='PASS'));self.rejected('session')
     def test_empty_controls(self):
-        self.d['checks']['wave_consent']=None;self.rejected('controls')
+        self.d['checks']['wave_read']=None;self.rejected('controls')
     def test_duplicate_key(self):
         with self.assertRaises(gate.Blocked):gate.parse('{"mode":"native","mode":"integration"}')
     def test_nonfinite_number(self):

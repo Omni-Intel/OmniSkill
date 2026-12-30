@@ -20,9 +20,13 @@ def test_packages(home):
         p=subprocess.run([sys.executable,'-ISB',SCRIPTS/'brain','platform',*args],cwd=home,
             env=dict(os.environ,HOME=str(home),TMPDIR=str(home),LOCALAPPDATA=str(home)),capture_output=True,timeout=15)
         assert (p.returncode==0)==ok,p.stderr
-    cases=[('one',['--kind','trigger'],['O1','O2']),
+    cli('create','implicit','--id','lab.demo.implicit','--name','implicit','--author','Test','--kind','trigger',ok=False)
+    project=home/'three'
+    project.mkdir()
+    (project/'index.html').write_text('<!doctype html><title>Channel fixture</title><p>CH2 · CH19</p>')
+    cases=[('one',['--kind','trigger','--sites','O1,O2','--min-hz','250'],['O1','O2']),
            ('two',['--sites','C3,C4','--min-hz','500'],['C3','C4']),
-           ('three',['--format','v3','--channels','CH2,CH19','--min-hz','500'],['CH2','CH19'])]
+           ('three',['--format','v3','--entry','index.html','--channels','CH2,CH19','--min-hz','500'],['CH2','CH19'])]
     for name,flags,expected in cases:
         cli('create',name,'--id','lab.demo.'+name,'--name',name,'--author','Test',*flags)
         cli('check',name)
@@ -34,7 +38,7 @@ def test_packages(home):
         reject(preview_host.package,target)
         target.write_bytes(target.read_bytes()+b'!')
         reject(dev.package_input,target)
-    print('PASS verified default, site and channel v3 Skill CLI packages, no native preview bypass, appended data rejected')
+    print('PASS rejected implicit sites, verified explicit site and channel v3 Skill CLI packages, no native preview bypass, appended data rejected')
 
 
 def test_sources(profiles):
@@ -59,7 +63,7 @@ def test_sources(profiles):
         def state(**kw):
             return dict(dict(device_id=ident,connected=True,provenance='virtual',virtual=True,epoch='e1',
                              hz=rate,mapping_confirmed=True,ready=True,overall='良好',channels=rows),**kw)
-        for spec in (demand,dict(mode='v2',kind='sites',names=['C3','CZ','C4'],minHz=500),
+        for spec in (demand,dict(mode='v3',kind='sites',names=['C3','CZ','C4'],minHz=500,batchMs=100),
                      dict(mode='v3',kind='channels',names=['CH1','CH32'],minHz=500,batchMs=100),None):
             result,binding=dev.inspect_source(lambda op:state(),state(),catalog,spec,ident)
             before=dev.options({ident:catalog[ident]},spec)[0]

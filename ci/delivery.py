@@ -783,7 +783,7 @@ def roles(r, when):
 
 # Q09-P. Validate all four independent owners and both handoffs, after S0.
 DIRECTIONS = {'Win-Mac': ('Windows','Mac'), 'Mac-Win': ('Mac','Windows')}
-CROSS_STEPS = 'catalog download select consent play result exit revoked'.split()
+CROSS_STEPS = 'catalog download select read play result exit stopped'.split()
 
 
 def parallel(m,r,folder,when):
@@ -853,12 +853,12 @@ def parallel(m,r,folder,when):
         require(isinstance(author,str) and bool(author.strip()),'P missing public author')
         require(q['B.submit']['facts']['createdThisCycle'] is True and
                 q['B.share']['end'] <= q['B.visitor']['start'], 'P publish before consumption')
-        for step in ('B.submit','B.visible','B.share','B.visitor','B.download','B.play','A.result','A.revoke','B.exit'):
+        for step in ('B.submit','B.visible','B.share','B.visitor','B.download','B.play','A.result','A.stop','B.exit'):
             v=q[step]
             require(v['releaseId']==item and v['facts']['author']==author,'P author and release handoff')
         require(q['B.download']['facts']['digest']==package and q['A.result']['facts']['completed'] is True
-                and q['A.revoke']['facts']['deniedAfterExit'] is True,'P play and revoke')
-        for k in ('A.consent','A.reauthorize'):
+                and q['A.stop']['facts']['sessionClosed'] is True,'P play and stop')
+        for k in ('A.read','A.secondRead'):
             once(sessions,name(q[k]['facts']['session']))
         releases[os]=(item,package,author,public)
         for role in ROLES:
@@ -910,9 +910,9 @@ def parallel(m,r,folder,when):
                 and payload['native'] is True and payload['normalTrust'] is True
                 and payload['cacheOnly'] is False and payload['userSelected'] is True
                 and payload['realFirst'] is True and payload['autoFallback'] is False
-                and payload['qualityPassed'] is True and payload['explicitConsent'] is True
+                and payload['qualityPassed'] is True and payload['directRead'] is True
                 and payload['completed'] is True and payload['exited'] is True
-                and payload['deniedAfterExit'] is True and payload['observedAfterExit']==0
+                and payload['sessionClosed'] is True and payload['observedAfterExit']==0
                 and type(payload['observedAfterExit']) is int
                 and type(payload['durationMs']) is int and payload['durationMs']>0
                 and digest(payload['inputProof']) and payload['source'] in ('physical','virtual','licensed-replay'),
@@ -920,7 +920,7 @@ def parallel(m,r,folder,when):
         require(isinstance(payload['outcome'],str) and payload['outcome'].strip() and
                 payload['inputProof']==j['shots']['select']['sha256'] and payload['source']==payload['observedSource'],
                 'P result, source or input mismatch')
-        once(sessions,name(payload['grant']))
+        once(sessions,name(payload['readerSession']))
         if payload['source']=='physical':
             require(m['hardware'] and payload['physicalVerified'] is True,'P hardware claim')
         if payload['source']=='licensed-replay':

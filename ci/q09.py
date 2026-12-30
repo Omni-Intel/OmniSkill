@@ -3,7 +3,7 @@ import hashlib,json,re,sys
 from pathlib import Path
 # Q09 v1.4 plus mandatory GitHub to normal chat install. A second person must follow the actual submitted release.
 CREATE='B.official B.github B.host B.idea B.runtime B.reuse B.device B.metric'.split()+['B.%02d'%i for i in range(1,12)]+' B.preview B.dropout B.retry B.rollback B.register B.login B.pair B.confirm B.submit B.review B.approve B.visible B.share'.split()
-PLAY='A.entry A.guest B.visitor A.download A.install A.launch B.download A.absent A.confirm A.progress A.cancel A.offline A.retry A.slow A.verify A.runtime A.health A.resume A.select A.random A.replay A.quality A.deny A.mismatch A.consent B.play A.result A.revoke B.exit A.second A.reuse A.reauthorize A.secondResult A.secondExit A.dropout A.restart'.split()
+PLAY='A.entry A.guest B.visitor A.download A.install A.launch B.download A.absent A.confirm A.progress A.cancel A.offline A.retry A.slow A.verify A.runtime A.health A.resume A.select A.random A.replay A.quality A.osDenied A.mismatch A.read B.play A.result A.stop B.exit A.second A.reuse A.secondRead A.secondResult A.secondExit A.dropout A.restart'.split()
 STEPS=CREATE+PLAY
 def journey_gate(m,r,folder):
  import math,datetime as dt,urllib.parse as url
@@ -56,13 +56,13 @@ def journey_gate(m,r,folder):
         if k in ('A.entry','B.official','B.share','B.visitor'):
             u=url.urlsplit(row['entry'])
             need(u.scheme in ('http','https') and u.netloc in m['publicOrigins'] and u.hostname and u.hostname not in ('localhost','::1','0.0.0.0') and not u.hostname.startswith('127.') and not u.username and not u.password,'entry')
-        if k in ('B.confirm','B.11','A.confirm','A.consent','A.reauthorize'):need(row['explicit'] is True,'consent')
-        if k in ('A.revoke','A.secondExit'):need(row['accessAfterExit'] is False,'revoke')
+        if k in ('B.confirm','B.11','A.confirm'):need(row['explicit'] is True,'consent')
+        if k in ('A.stop','A.secondExit'):need(row['accessAfterExit'] is False,'closed session')
         if k in ('A.absent','A.reuse','B.reuse'):need(row['downloads']==0 and row['installs']==0 and row['componentPresent']==(k!='A.absent'),'reuse')
         if k in ('A.progress','A.slow'):need(0<row['received']<row['total'] and count(row['received']) and count(row['total']),'progress')
         if k=='A.health':need(row['healthy'] is True and row['componentPresent'] is True,'health')
         if k in ('A.random','A.replay','A.hardware'):need(row['source']=={'A.random':'virtual','A.replay':'licensed-replay','A.hardware':'physical'}[k],'source')
-        if k in ('B.submit','B.review','B.approve','B.visible','B.share','B.visitor','B.download','B.play','A.result','A.revoke','B.exit','A.second','A.reuse','A.reauthorize','A.secondResult','A.secondExit'):
+        if k in ('B.submit','B.review','B.approve','B.visible','B.share','B.visitor','B.download','B.play','A.result','A.stop','B.exit','A.second','A.reuse','A.secondRead','A.secondResult','A.secondExit'):
             app=row['releaseId']
             need(re.fullmatch(r'[a-z][a-z0-9.-]+/[0-9]+\.[0-9]+\.[0-9]+/[a-f0-9]{64}',app),'app release')
             if k=='B.submit':issued=app
@@ -199,7 +199,7 @@ def facts(m,r,platform,rows):
  for n in range(1,12):
     f=proc['B.%02d'%n]['facts']
     need(f['step']==n and f['answeredInHost'] is True and real(f['userResponse']) and real(f['hostResult']),'11 host interactions')
- for k,expected in {'B.submit':'submitted','B.review':'rules-passed','B.approve':'approved','B.visible':'public','B.share':'shared','B.visitor':'anonymous-visible','B.download':'verified','B.play':'playing','A.cancel':'cancelled-clean','A.offline':'bundle-error-visible','A.retry':'retried','A.runtime':'installed-atomically','A.resume':'device-picker-resumed','A.dropout':'signal-lost-rejected','A.restart':'recovered','A.deny':'no-access','A.mismatch':'blocked','B.dropout':'signal-lost-rejected','B.retry':'recovered','B.rollback':'prior-state-restored'}.items():
+ for k,expected in {'B.submit':'submitted','B.review':'rules-passed','B.approve':'approved','B.visible':'public','B.share':'shared','B.visitor':'anonymous-visible','B.download':'verified','B.play':'playing','A.cancel':'cancelled-clean','A.offline':'bundle-error-visible','A.retry':'retried','A.runtime':'installed-atomically','A.resume':'device-picker-resumed','A.dropout':'signal-lost-rejected','A.restart':'recovered','A.osDenied':'no-access','A.mismatch':'blocked','B.dropout':'signal-lost-rejected','B.retry':'recovered','B.rollback':'prior-state-restored'}.items():
     need(proc[k]['facts']['observed']==expected,'observed '+k)
  for k in ('B.submit','B.review','B.approve','B.visible','B.download'):
     need(proc[k]['facts']['digest']==proc[k]['releaseId'].split('/')[-1],'verified release')
@@ -241,9 +241,10 @@ def facts(m,r,platform,rows):
     need(digest(proc[k]['facts']['instance']) and proc[k]['facts']['instance']==proc['A.health']['facts']['instance'],'same install')
  for k in ('A.result','A.secondResult'):
     f=proc[k]['facts'];need(f['completed'] is True and real(f['outcome']) and f['durationMs']>0,'finished game')
- need(proc['A.consent']['facts']['session']!=proc['A.reauthorize']['facts']['session'],'fresh grant')
- for a,b in [('A.consent','A.revoke'),('A.reauthorize','A.secondExit')]:
-    need(real(proc[a]['facts']['session']) and proc[b]['facts']['session']==proc[a]['facts']['session'] and proc[b]['facts']['deniedAfterExit'] is True,'exit')
+ need(proc['A.read']['facts']['session']!=proc['A.secondRead']['facts']['session'],'fresh session')
+ for a,b in [('A.read','A.stop'),('A.secondRead','A.secondExit')]:
+    need(proc[a]['facts']['directRead'] is True,'direct read')
+    need(real(proc[a]['facts']['session']) and proc[b]['facts']['session']==proc[a]['facts']['session'] and proc[b]['facts']['sessionClosed'] is True,'exit')
  if m['hardware']:
     f=proc['A.hardware']['facts']
     need(real(f['model']) and digest(f['sessionProof']) and f['physicalVerified'] is True and f['qualityPassed'] is True,'hardware')

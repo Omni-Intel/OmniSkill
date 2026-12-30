@@ -8,12 +8,11 @@ import sys
 from pathlib import Path
 
 SCHEMA = 'omni.shared-runtime-p0/1'
-VERSION = '2026.12.29.7'
 PROTOCOL = 'omni.device-hub/2'
 ORDERS = ('wave_first', 'skill_first', 'cold_race')
 ROLES = ('wave', 'skill')
 CHECKS = (
-    'wave_consent skill_consent wave_revoke skill_revoke cross_read_denied '
+    'wave_read skill_read wave_stop skill_stop '
     'invalid_api_denied forgery_denied replay_denied clean_exit_survived '
     'crash_survived idle_rejoin no_reinstall'
 ).split()
@@ -60,8 +59,9 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def evaluate(doc, root, manifest, link, cycle, integration=False):
-    require(doc['schema'] == SCHEMA and doc['version'] == VERSION and doc['protocol'] == PROTOCOL, 'wrong contract')
+def evaluate(doc, root, manifest, link, cycle, engine, integration=False):
+    require(isinstance(engine,str) and re.fullmatch(r'[0-9]{1,8}(?:[.][0-9]{1,8}){3}',engine), 'missing frozen engine')
+    require(doc['schema'] == SCHEMA and doc['version'] == engine and doc['protocol'] == PROTOCOL, 'wrong contract')
     require(isinstance(cycle, str) and cycle.strip() and cycle == doc['cycle'], 'wrong cycle')
     require(hexadecimal(manifest) and doc['manifest_sha256'] == manifest, 'wrong release manifest')
     require(hexadecimal(link) and link == doc['link_sha256'], 'wrong SDK pin')
@@ -112,7 +112,7 @@ def evaluate(doc, root, manifest, link, cycle, integration=False):
         tokens = [instance,server]
 
         def verify_health(h, row, sources=None):
-            require(h['protocol']==PROTOCOL and h['version']==VERSION and h['link_sha256']==link, order+' stale SDK')
+            require(h['protocol']==PROTOCOL and h['version']==engine and h['link_sha256']==link, order+' stale SDK')
             require(integer(h['pid'],2) and h['pid']==server and h['instance']==instance, order+' split owner')
             require(integer(h['client_pid'],2) and h['client_pid']==row['health']['client_pid'] and
                     h['session']==row['session'], order+' client changed')
@@ -170,14 +170,13 @@ def evaluate(doc, root, manifest, link, cycle, integration=False):
         # Require observed outcomes as well as references to the raw records.
         p=native['proofs']
         for role in ROLES:
-            consent=p[role+'_consent']
-            revoke=p[role+'_revoke']
-            require(consent['denied_before'] is True and integer(consent['explicit_actions']) and
-                    consent['explicit_actions']==1 and integer(consent['events_after'],1),'invalid consent')
-            require(revoke['denied_after'] is True and integer(revoke['other_events_after'],1),'revoke isolation failed')
+            reading=p[role+'_read']
+            stopped=p[role+'_stop']
+            require(reading['direct'] is True and integer(reading['permission_prompts']) and
+                    reading['permission_prompts']==0 and integer(reading['events_after'],1),'direct read failed')
+            require(stopped['session_closed'] is True and integer(stopped['other_events_after'],1),'reader isolation failed')
         for key in ('invalid_api_denied','forgery_denied','replay_denied'):
             require(p[key]['denied'] is True and integer(p[key]['leaked_events']) and p[key]['leaked_events']==0,'unsafe access')
-        require(all(p['cross_read_denied'][k] is True for k in ('wave_denied','skill_denied')),'one-way isolation')
         for key in ('clean_exit_survived','crash_survived'):
             for role in ROLES:
                 survivor=p[key][role]
@@ -204,13 +203,13 @@ def evaluate(doc, root, manifest, link, cycle, integration=False):
 def main():
     ap=argparse.ArgumentParser()
     ap.add_argument('report',type=Path)
-    for key in ('manifest-sha256','link-sha256','cycle'):
+    for key in ('manifest-sha256','link-sha256','cycle','engine'):
         ap.add_argument('--'+key,required=True)
     ap.add_argument('--integration-only',action='store_true')
     a=ap.parse_args()
     try:
         require(a.report.stat().st_size<=4*1024*1024,'oversized report')
-        out=evaluate(parse(a.report.read_bytes()),a.report.parent,a.manifest_sha256,a.link_sha256,a.cycle,a.integration_only)
+        out=evaluate(parse(a.report.read_bytes()),a.report.parent,a.manifest_sha256,a.link_sha256,a.cycle,a.engine,a.integration_only)
     except (ValueError,OSError,KeyError,TypeError,AttributeError,RecursionError,OverflowError) as exc:
         reason=str(exc) if isinstance(exc,Blocked) else 'invalid/missing evidence: '+type(exc).__name__
         print(json.dumps(dict(status='BLOCKED',reason=reason,q09_pass=False,release_approved=False)))

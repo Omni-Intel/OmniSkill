@@ -659,10 +659,10 @@ class TestParallel(unittest.TestCase):
                 r['s0Results'][os][role]=dict(loaded=dict(sha256=token(label+'-load')),
                     reuse=receipt(root,label+'reuse',dict(time=iso(start+18),label=label)))
                 owned=[]
-                steps='B.host B.submit B.visible B.share' if not n else 'B.visitor A.launch B.download A.consent B.play A.result A.revoke B.exit A.reauthorize'
+                steps='B.host B.submit B.visible B.share' if not n else 'B.visitor A.launch B.download A.read B.play A.result A.stop B.exit A.secondRead'
                 for i,k in enumerate(steps.split()):
                     f=dict(author=author,publisherId=j['accountId'],client='WorkBuddy' if os=='Mac' else 'OpenCode',createdThisCycle=True,
-                           digest=token(os),normalFirstOpen=True,completed=True,deniedAfterExit=True,session=label+k)
+                           digest=token(os),normalFirstOpen=True,completed=True,sessionClosed=True,session=label+k)
                     owned.append(dict(id=k,actor=j['actor'],task=j['task'],os=os,start=start+i,end=start+i+1,role=role,
                          releaseId=release,sha256=token(label+k),facts=f,entry=m['origin']+'/store#play/'+release))
                 rows.extend(owned)
@@ -685,9 +685,9 @@ class TestParallel(unittest.TestCase):
                 entry=share['entry'],http=200,anonymous=True,origin=m['origin'],session=m['session'],
                 wave=m['artifacts']['OmniWave-'+dst+'.zip'],runtime=m['artifacts'][gate['runtime_name'](m,dst)],
                 digest=token(src),opener=j['opener'],browser='Safari' if dst=='Mac' else 'Edge',native=True,normalTrust=True,
-                cacheOnly=False,userSelected=True,realFirst=True,autoFallback=False,qualityPassed=True,explicitConsent=True,
-                completed=True,exited=True,deniedAfterExit=True,durationMs=900,observedAfterExit=0,inputProof=j['shots']['select']['sha256'],
-                outcome='finished in 900 ms',observedSource='virtual',grant='test-session-'+label,source='virtual',steps=steps)
+                cacheOnly=False,userSelected=True,realFirst=True,autoFallback=False,qualityPassed=True,directRead=True,
+                completed=True,exited=True,sessionClosed=True,durationMs=900,observedAfterExit=0,inputProof=j['shots']['select']['sha256'],
+                outcome='finished in 900 ms',observedSource='virtual',readerSession='test-session-'+label,source='virtual',steps=steps)
             j['receipt']=receipt(root,label,proof)
             r['cross'][label]=j
 
@@ -733,9 +733,9 @@ class TestParallel(unittest.TestCase):
               ('runtime',token('old')),('change',token('old')),('digest',token('wrong')),('author','other'),
               ('releaseId','old'),('platform','Linux'),('entry','http://localhost'),('sourceWorker','stale'),
               ('browser','terminal'),('status','NOT_RUN'),('source','virtual-only'),('opener','CLI'),('native',False),
-              ('autoFallback',True),('userSelected',False),('qualityPassed',False),('explicitConsent',False),('exited',False),
-              ('deniedAfterExit',False),('observedAfterExit',1),('completed',False),('steps',previous['steps'][1:]),
-              ('steps',previous['steps'][::-1]),('grant','Mac-playerA.consent'),('durationMs',20001),('observedSource','physical'),('source','physical'),('source','licensed-replay')]:
+              ('autoFallback',True),('userSelected',False),('qualityPassed',False),('directRead',False),('exited',False),
+              ('sessionClosed',False),('observedAfterExit',1),('completed',False),('steps',previous['steps'][1:]),
+              ('steps',previous['steps'][::-1]),('readerSession','Mac-playerA.read'),('durationMs',20001),('observedSource','physical'),('source','physical'),('source','licensed-replay')]:
                 r=copy.deepcopy(self.r)
                 r['cross'][d]['receipt']=receipt(self.root,'changed',dict(previous,**{field:value}))
                 self.reject(r)
