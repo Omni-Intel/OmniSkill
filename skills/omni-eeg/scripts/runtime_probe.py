@@ -20,7 +20,7 @@ METHODS = {
     'app':'sessions.open', 'library':'sessions.close', 'allow':'permissions.request',
     'event':'streams.next', 'revoke':'permissions.revoke', 'stop':'permissions.revoke',
     'confirm.mapping':'devices.confirmMapping', 'capabilities':'runtime.capabilities',
-    'forget':'devices.forget','catalog':'metrics.list',
+    'catalog':'metrics.list',
     **{'scan.'+part:'devices.scan.'+part for part in ('start','status','results','cancel')}
 }
 

@@ -139,7 +139,7 @@ def observe(root,s):
     path,_=requirements(root,s)
     engine,signed=manager.current(False)
     observed=manager.manager_status(engine,signed,path)
-    require(observed.get('requirements_sha256')==s['requirements_sha256'], '当前管理器需求不是本任务。')
+    require(observed.get('requirements_sha256')==s['requirements_sha256'], '当前设备页需求不是本任务。')
     return observed
 
 
