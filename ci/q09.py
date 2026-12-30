@@ -1,0 +1,316 @@
+"""Fail closed on missing, stale or mixed release evidence. No external services."""
+import hashlib,json,re,sys
+from pathlib import Path
+# Q09 v1.4 plus mandatory GitHub to normal chat install. A second person must follow the actual submitted release.
+CREATE='B.official B.github B.host B.idea B.runtime B.reuse B.device B.metric'.split()+['B.%02d'%i for i in range(1,12)]+' B.preview B.dropout B.retry B.rollback B.register B.login B.pair B.confirm B.submit B.review B.approve B.visible B.share'.split()
+PLAY='A.entry A.guest B.visitor A.download A.install A.launch B.download A.absent A.confirm A.progress A.cancel A.offline A.retry A.slow A.verify A.runtime A.health A.resume A.select A.random A.replay A.quality A.deny A.mismatch A.consent B.play A.result A.revoke B.exit A.second A.reuse A.reauthorize A.secondResult A.secondExit A.dropout A.restart A.upgrade'.split()
+STEPS=CREATE+PLAY
+def journey_gate(m,r,folder):
+ import math,datetime as dt,urllib.parse as url
+ def text(v):return isinstance(v,str) and v.strip().casefold() not in ('','fixture','mock','todo','n/a','-','unknown','placeholder','test')
+ def stamp(v):return type(v) in (int,float) and math.isfinite(v) and v>0
+ def count(v):return type(v)==int and v>=0
+ def hex64(v):return isinstance(v,str) and re.fullmatch('[0-9a-f]{64}',v) and len(set(v))>1
+ def moment(s):
+    t=dt.datetime.fromisoformat(s.replace('Z','+00:00'))
+    need(t.tzinfo is not None,'timezone')
+    return t.timestamp()
+ need(m['rule']==r['rule']=='Q09/1.4' and m['cycle']==r['cycle'] and hex64(m['cycle']) and hex64(m['release']),'fresh release')
+ need(type(m['hardware'])==bool and set(m['platforms'])==set(r['runs'])=={'Mac','Windows'},'both platforms')
+ need(all(hex64(v) for v in m['artifacts'].values()),'hash')
+ pin=m['websiteSkill']
+ need(re.fullmatch(r'https://raw\.githubusercontent\.com/Omni-Intel/OmniSkill/[a-f0-9]{40}/omni-eeg\.zip',pin['url']) and pin['sha256']==m['artifacts']['omni-eeg.zip'],'GitHub pin')
+ need(set(r['layers']['L2']['journeys'])=={'Mac','Windows'} and all(set(j)=={'developer','player'} for j in r['layers']['L2']['journeys'].values()),'four journeys')
+ l1,l2,l3=[r['layers'][x] for x in ('L1','L2','L3')]
+ start,finish,review=[moment(x['time']) for x in (l1,l2,l3)]
+ need(moment(m['frozenAt'])<=start<finish<review<=dt.datetime.now(dt.timezone.utc).timestamp()+60,'layer order')
+ people={s.strip().casefold() for s in r['developers']+[l1['actor'],l3['actor']]}
+ roles={(p,k):j for p,jobs in l2['journeys'].items() for k,j in jobs.items()}
+ for j in roles.values():
+    who=j['actor'].strip().casefold()
+    need(text(who) and who not in people and j['help']==0 and j['kind'] in ('independent-ai','human') and j['newSession'] is True,'independent novices')
+    people.add(who)
+ seen=set()
+ def unique(f):
+    need(f['sha256'] not in seen,'reused evidence')
+    seen.add(f['sha256'])
+ for l in (l1,l2,l3):unique(l)
+ for j in roles.values():unique(j)
+ for group in l3['screens'].values():
+    for screen in group.values():unique(screen)
+ need(all(l1['cases'].get('N%02d'%i)=='PASS' for i in range(8,14)),'setup regressions')
+ for platform,rows in r['runs'].items():
+    art=m['artifacts']
+    client=art['OmniWave-'+platform+'.zip']
+    runtime=art['OmniRuntime-'+m['engine']+'.zip']
+    issued=None;second=None;last=start
+    for row in rows:
+        k=row['id'];role='developer' if k in CREATE else 'player'
+        need(row['actor']==roles[platform,role]['actor'] and row['role']==role and row['assisted'] is False and row['physicalOS'] is True,'role '+k)
+        need(row['browser'] in (['Safari','Chrome','Firefox'] if platform=='Mac' else ['Edge','Chrome','Firefox']) and row['transport']=='internet' and row['capture']=='native-user','real route '+k)
+        need(stamp(row['start']) and stamp(row['end']) and last<=row['start']<row['end']<=finish,'chronology '+k)
+        last=row['end']
+        need(all(count(row[x]) for x in ('clicks','backs','copies','waitMs','attempts')) and row['attempts']>0 and all(text(row[x]) for x in ('input','output','result','firstBlock','hardware','source')),'observations '+k)
+        need(row['artifact']==(pin['sha256'] if role=='developer' else client) and row['runtime']==runtime,'artifact '+k)
+        if k=='B.github':need(row['entry'].startswith('https://github.com/Omni-Intel/OmniSkill/'),'GitHub page')
+        if k in ('A.entry','B.official','B.share','B.visitor'):
+            u=url.urlsplit(row['entry'])
+            need(u.scheme in ('http','https') and u.netloc in m['publicOrigins'] and u.hostname and u.hostname not in ('localhost','::1','0.0.0.0') and not u.hostname.startswith('127.') and not u.username and not u.password,'entry')
+        if k in ('B.confirm','B.11','A.confirm','A.consent','A.reauthorize'):need(row['explicit'] is True,'consent')
+        if k in ('A.revoke','A.secondExit'):need(row['accessAfterExit'] is False,'revoke')
+        if k in ('A.absent','A.reuse','B.reuse'):need(row['downloads']==0 and row['installs']==0 and row['componentPresent']==(k!='A.absent'),'reuse')
+        if k in ('A.progress','A.slow'):need(0<row['received']<row['total'] and count(row['received']) and count(row['total']),'progress')
+        if k=='A.health':need(row['healthy'] is True and row['componentPresent'] is True,'health')
+        if k in ('A.random','A.replay','A.hardware'):need(row['source']=={'A.random':'virtual','A.replay':'licensed-replay','A.hardware':'physical'}[k],'source')
+        if k in ('B.submit','B.review','B.approve','B.visible','B.share','B.visitor','B.download','B.play','A.result','A.revoke','B.exit','A.second','A.reuse','A.reauthorize','A.secondResult','A.secondExit'):
+            app=row['releaseId']
+            need(re.fullmatch(r'[a-z][a-z0-9.-]+/[0-9]+\.[0-9]+\.[0-9]+/[a-f0-9]{64}',app),'app release')
+            if k=='B.submit':issued=app
+            if k=='A.second':
+                need(app.split('/')[0]!=issued.split('/')[0],'second app')
+                second=app
+            need(app==(second or issued),'handoff '+k)
+        unique(row)
+        p=(folder/row['file']).resolve()
+        need(p.is_relative_to(folder.resolve()) and p.is_file() and sha(p)==row['sha256'],'receipt')
+        receipt=json.loads(p.read_bytes())
+        need(receipt=={x:v for x,v in row.items() if x not in ('file','sha256')} and receipt['cycle']==m['cycle'] and receipt['manifest']==r['manifest'],'stale receipt')
+        shot=row['screenshot'];unique(shot)
+        path=Path(shot['file']);p=(folder/path).resolve()
+        need(not path.is_absolute() and p.is_relative_to(folder.resolve()) and p.is_file() and sha(p)==shot['sha256'],'shot hash')
+        with p.open('rb') as f:head=f.read(24)
+        need(head.startswith(b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR') and min(int.from_bytes(head[i:i+4],'big') for i in (16,20))>=240 and p.stat().st_size>2048,'screenshot PNG')
+
+def need(ok,msg):
+ if not ok:raise ValueError(msg)
+def sha(p):return hashlib.sha256(p.read_bytes()).hexdigest()
+def check_layers(m,r,folder):
+    import math
+    def text(s):return isinstance(s,str) and bool(s.strip())
+    def num(n):return type(n) in (int,float) and math.isfinite(n)
+    def proof(item,shot=False):
+        path=Path(item['file'])
+        p=(folder/path).resolve()
+        need(not path.is_absolute() and p.is_relative_to(folder.resolve()) and p.is_file() and p.stat().st_size>0 and sha(p)==item['sha256'],'evidence')
+        if shot:
+            with p.open('rb') as f:need(f.read(3) in (b'\x89PN',b'\xff\xd8\xff'),'screenshot')
+    need(isinstance(r['developers'],list) and r['developers'] and all(map(text,r['developers'])),'developers')
+    layers=r['layers']
+    need(set(layers)=={'L1','L2','L3'},'three layers')
+    people={x.strip().casefold() for x in r['developers']}
+    evidence=set()
+    for k in ('L1','L2','L3'):
+        v=layers[k]
+        need(v['status']=='PASS' and v['manifest']==r['manifest'] and text(v['actor']) and text(v['time']),k)
+        proof(v)
+        need(v['sha256'] not in evidence,'duplicated evidence')
+        evidence.add(v['sha256'])
+        who=v['actor'].strip().casefold()
+        need(k=='L1' or who not in people,'independence')
+        people.add(who)
+    need(all(layers['L1']['cases'].get('N%02d'%n)=='PASS' for n in range(1,8)),'regression')
+    explorer=layers['L2']
+    need(all(explorer[x] is True for x in ('independentAI','clean','goalOnly','normalTrust','unassisted')),'cold exploration')
+    for name,j in ((name,v[name]) for v in explorer['journeys'].values() for name in ('player','developer')):
+        need(text(j['firstBlock']) and all(type(j[x]) is int and j[x]>=0 for x in ('help','switches')) and num(j['waitSeconds']) and j['waitSeconds']>=0 and num(j['completion']) and j['completion']==1,name)
+        proof(j,True)
+    need(all(jobs['developer']['steps']==['%02d'%n for n in range(1,12)] for jobs in explorer['journeys'].values()),'creator order')
+    review=layers['L3']
+    need(all(text(review[x]) for x in ('simplicity','beginner','recovery','repetition','hierarchy')),'experience')
+    need(set(review['screens'])==set(m['platforms']),'review platform')
+    for screens in review['screens'].values():
+        need({'entry','catalog','detail','device','game','recovery'}<=set(screens),'review coverage')
+        for item in screens.values():
+            proof(item,True)
+            points=item['points']
+            need(len(points)==7 and all(num(a) and b/2<=a<=b for a,b in zip(points,(20,20,15,10,15,10,10))) and sum(points)>=85 and item['hardDefects']==0,'visual score')
+
+def check_chat_install(m,platform,proc):
+    import hashlib
+    def digest(s):
+        return hashlib.sha256(s.encode('utf-8')).hexdigest()
+    pin=m['websiteSkill']
+    commit=m['repos']['skill']
+    raw='https://raw.githubusercontent.com/Omni-Intel/OmniSkill/'+commit+'/omni-eeg.zip'
+    archive=m['artifacts']['omni-eeg.zip']
+    need(pin['url']==raw and pin['sha256']==archive,'exact GitHub source')
+    meta=m['skillEntry']
+    official='https://github.com/Omni-Intel/OmniSkill/'
+    pages={official+'tree/'+commit,official+'blob/'+commit+'/README.md'}
+    if meta.get('guideCommit'):
+        need(re.fullmatch('[a-f0-9]{40}',meta['guideCommit']),'guide identity')
+        pages.add(official+'tree/'+meta['guideCommit'])
+        pages.add(official+'blob/'+meta['guideCommit']+'/README.md')
+    if meta.get('releaseTag'):
+        need(re.fullmatch('[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}',meta['releaseTag']) and meta['releaseTag'].lower() not in ('latest','main','master'),'fixed release')
+        pages.add(official+'releases/tag/'+meta['releaseTag'])
+    g=proc['B.github'];h=proc['B.host']
+    a=g['facts'];b=h['facts']
+    need(g['entry'] in pages and a['resolvedCommit']==commit,'GitHub page pin')
+    need(a['http']==200 and a['browserVisible'] is True and a['bodySha']!=archive,'GitHub visible page')
+    need(type(g['copies'])==int and g['copies']>0 and a['copiedInBrowser'] is True,'copy required')
+    copied=g['output']
+    need(digest(copied)==a['copySha256']==b['pasteSha256'],'copy/paste mismatch')
+    if a['kind']=='link':
+        need(copied==g['entry'] and copied in h['input'] and
+             re.search('安装|install',h['input'],re.I) and
+             re.findall('https?://',h['input'],re.I)==['https://'] and
+             re.search(re.escape(copied)+r'(?=$|[\s，。！？、,;）)】>]|[.?!](?:$|\s))',h['input']),'one fixed source in chat')
+    else:
+        need(a['kind']=='prompt' and a['copySha256'] in meta['promptHashes'] and copied==h['input'] and raw in copied and archive in copied,'pinned prompt')
+    need(b['client'] in {'Mac':('WorkBuddy',),'Windows':('Codex','OpenCode')}[platform] and b['entry']=='ordinary-chat','normal client chat')
+    need(b['pasted'] is True and b['sent'] is True and b['agentInstalled'] is True and b['newChatLoaded'] is True and b['cleanBefore'] is True,'cold installation')
+    need(all(b[x] is False for x in ('manualDownload','manualImport','terminalByUser','preinstalled','securityBypass')),'manual or bypassed installation')
+    need(b['loadedSkill']=='omni-eeg' and b['commit']==commit and b['archiveSha256']==archive and b['archiveSha256']==pin['sha256'],'agent package')
+    urls=[raw]
+    if meta.get('releaseTag'):urls.append(official+'releases/download/'+meta['releaseTag']+'/omni-eeg.zip')
+    need(b['resolvedArchive'] in urls and b['http']==200,'agent download')
+    need(re.fullmatch('[0-9a-f]{64}',meta['treeSha256']) and b['loadedTreeSha256']==meta['treeSha256'],'loaded skill')
+    need(g['start']<=a['copyTime']<=g['end']<=h['start']<=b['pasteTime']<b['sentTime']<=b['installedTime']<b['loadedTime']<=h['end'],'copy to load chronology')
+
+def facts(m,r,platform,rows):
+ import ipaddress,urllib.parse as url
+ art=m['artifacts']
+ runtime='OmniRuntime-'+m['engine']+'.zip'
+ size=m['sizes'][runtime]
+ need(type(size)==int and size>0,'size')
+ def real(x):return isinstance(x,str) and len(x.strip())>2 and x.strip().casefold() not in ('fixture','mock','pass','n/a','none','unknown')
+ def digest(x):return isinstance(x,str) and re.fullmatch('[0-9a-f]{64}',x) and len(set(x))>1
+ proc={x['id']:x for x in rows}
+ for role in ('developer','player'):
+    prep=r['reset'][platform][role]
+    need(prep['actor']==r['layers']['L2']['journeys'][platform][role]['actor'] and prep['manifest']==r['manifest'] and prep['cycle']==m['cycle'],'reset binding')
+    need(prep['noActiveUsers'] is True and prep['noUserDataTouched'] is True and prep['clean'] is True and prep['runtimePresent'] is False and prep['clientStatePresent'] is False and all(real(prep[k]) for k in ('scope','strategy','restore','before','after')),'clean reset')
+    need(prep['mode'] in ('empty','backed-up') and (prep['mode']=='empty' or real(prep['backup'])),'backup')
+ for k in ('B.official','B.github','B.share','B.visitor','A.entry'):
+    row=proc[k];u=url.urlsplit(row['entry'])
+    try:need(ipaddress.ip_address(u.hostname).is_global,'local IP')
+    except ValueError as ex:
+        if str(ex)=='local IP':raise
+        need('.' in u.hostname and not u.hostname.endswith(('.local','.internal','.localhost','.invalid')) and not u.hostname.replace('.','').isdigit(),'not internet')
+    f=row['facts']
+    need(f['url']==row['entry'] and f['http']==200 and digest(f['bodySha']) and f['browserVisible'] is True,'endpoint')
+ need(proc['B.share']['entry']==proc['B.visitor']['entry'],'handoff link')
+ check_chat_install(m,platform,proc)
+ need(proc['A.download']['facts']['bodySha']==art['OmniWave-'+platform+'.zip'],'client download')
+ for n in range(1,12):
+    f=proc['B.%02d'%n]['facts']
+    need(f['step']==n and f['answeredInHost'] is True and real(f['userResponse']) and real(f['hostResult']),'11 host interactions')
+ for k,expected in {'B.submit':'submitted','B.review':'rules-passed','B.approve':'approved','B.visible':'public','B.share':'shared','B.visitor':'anonymous-visible','B.download':'verified','B.play':'playing','A.cancel':'cancelled-clean','A.offline':'network-error-visible','A.retry':'retried','A.runtime':'installed-atomically','A.resume':'device-picker-resumed','A.dropout':'signal-lost-rejected','A.restart':'recovered','A.upgrade':'previous-data-preserved','A.deny':'no-access','A.mismatch':'blocked','B.dropout':'signal-lost-rejected','B.retry':'recovered','B.rollback':'prior-state-restored'}.items():
+    need(proc[k]['facts']['observed']==expected,'observed '+k)
+ for k in ('B.submit','B.review','B.approve','B.visible','B.download'):
+    need(proc[k]['facts']['digest']==proc[k]['releaseId'].split('/')[-1],'verified release')
+ for k in ('A.progress','A.slow'):
+    a=proc[k];samples=a['facts']['samples']
+    progress_size=size
+    if platform=='Windows':
+        f=proc['A.verify']['facts']
+        need(f['member']=='portable/payload.zip' and f['container']==art['OmniWave-Windows.zip']
+             and f['abi'] in ('312','313') and a['facts']['transfer']=='official-wheels'
+             and proc['A.verify']['downloads']==0,'bundled payload or dependency evidence')
+        progress_size={'312':14112306,'313':14109001}[f['abi']]
+    need(a['total']==progress_size and len(samples)>=3 and samples[-1][1]==a['received'] and all(len(x)==2 and type(x[0]) in (float,int) and a['start']<=x[0]<=a['end'] and type(x[1])==int and 0<=x[1]<progress_size for x in samples),'progress total')
+    need(all(y[0]>x[0] and y[1]>x[1] for x,y in zip(samples,samples[1:])),'progress series')
+    if k=='A.slow':need(samples[-1][0]-samples[0][0]>=10,'slow transfer')
+ need(proc['A.verify']['facts']['digest']==art[runtime] and proc['A.verify']['facts']['bytes']==size,'verified component')
+ need(proc['A.runtime']['installs']==1 and proc['A.health']['facts']['protocol']=='omni.device-hub/2' and proc['A.resume']['facts']['automatic'] is True,'install')
+ for k in ('A.health','A.reuse','A.secondResult'):
+    need(digest(proc[k]['facts']['instance']) and proc[k]['facts']['instance']==proc['A.health']['facts']['instance'],'same install')
+ for k in ('A.result','A.secondResult'):
+    f=proc[k]['facts'];need(f['completed'] is True and real(f['outcome']) and f['durationMs']>0,'finished game')
+ need(proc['A.consent']['facts']['session']!=proc['A.reauthorize']['facts']['session'],'fresh grant')
+ for a,b in [('A.consent','A.revoke'),('A.reauthorize','A.secondExit')]:
+    need(real(proc[a]['facts']['session']) and proc[b]['facts']['session']==proc[a]['facts']['session'] and proc[b]['facts']['deniedAfterExit'] is True,'exit')
+ if m['hardware']:
+    f=proc['A.hardware']['facts']
+    need(real(f['model']) and digest(f['sessionProof']) and f['physicalVerified'] is True and f['qualityPassed'] is True,'hardware')
+ else:
+    need(proc['A.select']['facts']['realDisabled'] is True and proc['A.select']['facts']['restrictionVisible'] is True and not any(x['source']=='physical' for x in rows),'virtual only')
+
+def worker_plan(r):
+ # Supplied ahead of the run by the coordinator outside the receipt directory.
+ jobs={p+'-'+role:j for p,z in r['layers']['L2']['journeys'].items() for role,j in z.items()}
+ jobs.update(r['cross'])
+ return {k:{f:j[f] for f in ('actor','task','targetName','controller','accountId','resources','coldDir','warmDir')}
+         for k,j in jobs.items()}
+
+def seal(manifest,record):
+ import os,sqlite3,subprocess
+ m=json.loads(manifest.read_bytes());r=json.loads(record.read_bytes())
+ # Trusted inputs are supplied separately by the runner, never by the receipt.
+ root=Path(os.environ['Q09_RUNNER']).resolve(strict=True)
+ need(not root.is_relative_to(record.parent.resolve()),'separate runner')
+ cfg=json.loads((root/'freeze.json').read_bytes())
+ need(cfg['manifest']==sha(manifest) and cfg['cycle']==m['cycle'] and cfg['change']==m['change'] and sha(root/'automation.json')==m['automationSha256'],'current freeze')
+ if m.get('rule')=='Q09/1.4':
+    need(cfg['workerPlan']==worker_plan(r),'coordinator allocation changed')
+ for key,commit in m['repos'].items():
+    repo=cfg['repos'][key]
+    need(subprocess.check_output(['git','-C',repo,'rev-parse','HEAD'],text=True).strip()==commit,'head '+key)
+    need(not subprocess.check_output(['git','-C',repo,'status','--porcelain']),'dirty '+key)
+ need(m['repos']['skill']==m['websiteSkill']['url'].split('/')[-2],'skill source')
+ for name,h in m['artifacts'].items():
+    p=(root/'artifacts'/name).resolve(strict=True)
+    need(p.is_relative_to(root/'artifacts') and sha(p)==h and p.stat().st_size==m['sizes'][name],'artifact bytes')
+ def receipts(o):
+    if isinstance(o,list):
+        for v in o:yield from receipts(v)
+    elif isinstance(o,dict):
+        if 'sha256' in o and 'file' in o:yield o
+        for v in o.values():yield from receipts(v)
+ seen=set()
+ for o in receipts(r):
+    p=(record.parent/o['file']).resolve(strict=True)
+    need(p.is_relative_to(record.parent.resolve()) and sha(p)==o['sha256'] and o['sha256'] not in seen,'unique proof')
+    need(cfg['captures'][o['sha256']]==[m['cycle'],m['release'],r['manifest']],'current capture')
+    seen.add(o['sha256'])
+ for osname in m['platforms']:
+    for who in ('player','developer'):
+        prep=r['reset'][osname][who]
+        for phase in ('before','after'):
+            need(prep[phase+'Evidence']['sha256'] in seen,'reset evidence')
+ db=sqlite3.connect(root/'accepted.sqlite')
+ try:
+    with db:
+        db.execute('CREATE TABLE IF NOT EXISTS used (key TEXT PRIMARY KEY)')
+        db.executemany('INSERT INTO used VALUES (?)',[(v,) for v in [m['cycle'],r['manifest'],*seen]])
+ finally:db.close()
+
+def verify_shape(manifest,record):
+ m=json.loads(manifest.read_bytes());r=json.loads(record.read_bytes())
+ need(set(m['repos'])=={'website','skill','wave','cloud','runtime'} and all(re.fullmatch('[0-9a-f]{40}',v) for v in m['repos'].values()),'commits')
+ need(m['artifacts'] and all(re.fullmatch('[0-9a-f]{64}',v) for v in m['artifacts'].values()),'artifacts')
+ need(sha(manifest)==r['manifest'],'changed version')
+ check_layers(m,r,record.parent)
+ journey_gate(m,r,record.parent)
+ need(r['status']=='PASS' and r['humanReview'] is True and r['cold'] is True and r['hardDefects']==0 and 85<=r['score']<=100,'cold run / review / visual')
+ need(m['platforms'] and set(m['platforms'])==set(r['runs']),'platform coverage')
+ for platform,rows in r['runs'].items():
+    facts(m,r,platform,rows)
+    required=STEPS+(['A.hardware'] if m['hardware'] else [])
+    need([i['id'] for i in rows]==required,'step order')
+    last=0
+    for i in rows:
+        k=i['id']
+        need(i['status']=='PASS' and i['manifest']==r['manifest'] and i['mode']=='native-user' and not i['assisted'],k)
+        need(type(i['clicks'])==int and i['clicks']>=0 and last<=i['start']<i['end'],k)
+        last=i['end']
+        need(all(isinstance(i[f],str) and i[f].strip() for f in ('friction','repeatedFields','copy','switches','recovery','source','hardware')),k)
+        p=(record.parent/i['file']).resolve()
+        need(p.is_relative_to(record.resolve().parent) and p.is_file() and p.stat().st_size>0 and sha(p)==i['sha256'],k)
+        if platform=='Windows':
+            j=r['layers']['L2']['journeys']['Windows'][i['role']]
+            need(i['os']=='Windows' and i['remote']==j['access'] and (j['access'],j['controller']) in
+                 [('direct','windows-codex'),('UU','office-mac')],k)
+        else:need(i['os']==platform,k)
+        if k=='A.hardware':need(i['source']=='physical',k)
+def verify(manifest,record):
+ import runpy
+ runpy.run_path(str(Path(__file__).with_name('delivery.py')))['verify'](manifest,record)
+ verify_shape(manifest,record)
+ seal(manifest,record)
+if __name__=='__main__':
+ try:
+    verify(Path(sys.argv[1]),Path(sys.argv[2]))
+ except (Exception,IndexError,KeyError,TypeError,OverflowError,AttributeError,ValueError,OSError) as e:sys.exit('Q09 BLOCKED '+str(e))
+ print('Q09 evidence structure eligible for review only. Q08 still required.')

@@ -1,0 +1,18 @@
+{
+  "schema": "omni.skill.source-candidate/1",
+  "sourceCommit": "0519cddd03db1e0950303ec9991b682ba5c1365d",
+  "basePublicMain": "32de702911e7c42913b2f75b954493de67db4dfa",
+  "r4ManifestSha256": "107a2f2eb1636b78f1f1bfbed3860b54224b3e8e31bbadd2516b90717de2d05c",
+  "parentFrozenManifestSha256": "bd8eccf09d629e2646e8dc2bfcfe05e84927fba98692b587e4f071db4331ebde",
+  "skillZipSha256": "3d91e7c58bceea50a339b3a0b499c67dd066ed838f138bc1748ac6b09c0f8bec",
+  "skillZipFiles": 199,
+  "status": {
+    "A0": "PASS",
+    "A1": "BLOCKED",
+    "Q09": "NOT_RUN",
+    "release": "CANDIDATE_ONLY"
+  },
+  "runtimeDistribution": "PUBLIC_REPOSITORY_TARGET",
+  "anonymousRuntimeColdInstall": "NOT_RUN",
+  "audit": "Exact snapshot only; no local Git ancestry. Pattern scan found no credential/private key or known private path literals in source/ZIP; human release review remains pending."
+}

@@ -118,4 +118,4 @@ Cleaned 的 quality 按 names 顺序汇总本批最差状态。valid 表示本�
 
 按[脑电应用输入规范](eeg-input.md)将应用需要的电极位置与当前会话绑定。确认后 /v1/eeg 附带 montage，原始列顺序仍由 names 给出。
 
-商店游戏按[同包预览](omni-app.md)使用共享控制事件。以下 HTTP 说明只适用于独立实验工具。GET /v1/capabilities 返回当前能力，GET /v1/control 读取实验性节律事件。
+v1 商店游戏按[同包预览](omni-app.md)使用共享控制事件。v2 的本机通道订阅仅由匹配的原生宿主处理。以下 HTTP 说明只适用于独立实验工具。GET /v1/capabilities 返回当前能力，GET /v1/control 读取实验性节律事件。

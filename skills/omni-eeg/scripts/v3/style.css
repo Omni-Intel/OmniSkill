@@ -1,0 +1,16 @@
+*{box-sizing:border-box}
+body{margin:0;overflow:hidden;color:#fff6df;background:#112839 url(assets/texture.png) center/cover no-repeat fixed;font:14px/1.5 -apple-system,"PingFang SC",sans-serif}
+canvas{position:absolute;inset:0;width:100vw;height:100vh;touch-action:none}
+header,footer{position:fixed;width:100%;padding:clamp(16px,3vw,44px) 4vw;display:flex;justify-content:space-between;align-items:center;gap:18px;pointer-events:none}
+header{top:0;background:linear-gradient(#0c162f99,transparent)}
+footer{bottom:0;background:linear-gradient(transparent,#061a32dc);padding-top:44px}
+h1,strong{font-size:clamp(25px,4.1vw,54px);font-weight:600;letter-spacing:.08em;line-height:1.12;margin:6px 0}
+strong{display:block;font-weight:300;font-variant-numeric:tabular-nums}
+aside{text-align:right}
+small{font-size:11px;font-weight:600;letter-spacing:.23em;color:#ffdda6}
+p{margin:.2em 0 0;color:#d7e6ef}
+b{font:500 12px/1.6 -apple-system,sans-serif;letter-spacing:.05em;color:#fff1bc}
+nav{display:flex;gap:8px;pointer-events:auto}
+button{font:inherit;font-weight:600;cursor:pointer;padding:.7em 1.1em;border-radius:22px;background:#102239ae;border:1px solid #fff6df99;color:inherit;white-space:nowrap}
+button:hover,button:focus-visible,button[aria-pressed=true]{background:#fff0cb;color:#163451}
+@media(max-width:680px){footer{flex-wrap:wrap;gap:8px}p{font-size:12px}header,footer{padding:14px}}

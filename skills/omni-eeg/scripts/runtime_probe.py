@@ -9,7 +9,7 @@ import subprocess
 import sys
 
 _LOCK = json.loads(Path(__file__).with_name("runtime-lock.json").read_bytes())
-LINK_SHA256 = 'a010970be3908a852f5e46520878b40e9af890fb7cf8b4bc2bc7cddd6f43efdb'
+LINK_SHA256 = 'bd0f9f220d2016f691bc287dca6abbf907ce47775ba81cc09562050816425f99'
 API = '1.0'
 METHODS = {
     'hello':'runtime.negotiate', 'health':'runtime.health',
@@ -80,7 +80,7 @@ def _on313():
     return index.is_file() and not index.is_symlink() and hashlib.sha256(index.read_bytes()).hexdigest()=='f13d1c6a83f5d5dff078883f70e5c441f086cdf0793d34ca74856b1f0e194172'
 
 def _expected_link():
-    return 'ba78b206247a912725b4c7f592e384338ded516496dc001d75b78dc5eaa58546' if _on313() else LINK_SHA256
+    return '158377553350832f218d52ca03c245bdf0d4caf0d3af71e45c859aa565ea13cb' if _on313() else LINK_SHA256
 
 def link_args(exe,root):
     """Execute only the sibling connector using a host verified by runtime_loader."""

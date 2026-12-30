@@ -6,7 +6,7 @@ HERE=Path(__file__).resolve().parent
 _path=HERE/'runtime-lock.json'
 _raw=_path.read_bytes()
 if (_path.is_symlink() or getattr(_path.lstat(),'st_file_attributes',0)&0x400 or
-        hashlib.sha256(_raw).hexdigest()!='8428a7ba9587dc9c11ecdb92bc29de8c88d416c6059056eb0cb3dacd15476040'):
+        hashlib.sha256(_raw).hexdigest()!='556755478ead60d04e877afe8efb2f011b57f528dfc3fd49562710e10269690c'):
     raise ValueError('设备组件版本锁不符，停止准备。请重新获取同一版本的 Skill。')
 LOCK=json.loads(_raw)
 VERSION=LOCK['version']

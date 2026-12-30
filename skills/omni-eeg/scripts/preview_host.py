@@ -34,9 +34,14 @@ if __name__=='__main__':
 
 def package(path):
     import runtime_apps, recipe
+    import v3_project
+    require(not v3_project.is_v3(path),
+            'v3 须在同版 Mac OmniWave Preview 中选择原包和虚拟设备，由本人授权运行。')
     raw = runtime_apps.read(path)
     plan = recipe.verify(raw)
     info = runtime_apps.check(raw)
+    require(info.get('schema')!='omni.app.v2',
+            'v2 需要支持 channels.local 的原生 Wave。此网页不接收通道数据，尚未授权、连接或开局。')
     require(plan.get('schema') in ('omni.scene.v1','omni.constellation.v1'),
             '此包由 Wave 专用渲染器支持，请在对应的 Wave 中验证。')
     require(info['permissions']==['events'] and hashlib.sha256(raw).hexdigest()==info['digest'],

@@ -225,8 +225,8 @@ def _upgrade_guard(base, version, abi, installed, hold=None):
         if not st or not 0 < st.st_size < 1024 or (os.name != 'nt' and st.st_mode & 0o077):
             return False
         data = json.loads(os.read(checked(record, st, stack), 1024))
-        link = ('ba78b206247a912725b4c7f592e384338ded516496dc001d75b78dc5eaa58546' if abi == '313'
-                else 'a010970be3908a852f5e46520878b40e9af890fb7cf8b4bc2bc7cddd6f43efdb')
+        link = ('158377553350832f218d52ca03c245bdf0d4caf0d3af71e45c859aa565ea13cb' if abi == '313'
+                else 'bd0f9f220d2016f691bc287dca6abbf907ce47775ba81cc09562050816425f99')
         return (isinstance(data, dict) and data.get('version') == version and
                 data.get('digest') == link and type(data.get('pid')) is int and data['pid'] > 1)
 
