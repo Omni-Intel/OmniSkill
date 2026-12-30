@@ -54,7 +54,12 @@ def integration():
     sys.path.insert(0,str(runtime/'tests'))
     sys.path[:0]=[str(p) for p in runtime.parent.glob('websockets*.whl')]
     from shared_ui_control import LocalAccess,api,broker,brain_reference
-    with tempfile.TemporaryDirectory() as tmp,patch.object(brain_reference,'root',return_value=Path(tmp)/'ref'):
+    import devices,station
+    def replay():
+        return devices.clip(runtime.parent/'musmet')
+    replay()
+    with patch.object(broker,'clip',replay),patch.object(station,'clip',replay), \
+            tempfile.TemporaryDirectory() as tmp,patch.object(brain_reference,'root',return_value=Path(tmp)/'ref'):
         hub=broker.Hub(Path(tmp)/'hub')
         hub.access=LocalAccess()
         class Actor:
@@ -100,6 +105,7 @@ def integration():
             server.shutdown()
         first.api.close()
         second.api.close()
+        hub.close()
 
 if __name__=='__main__':
     if '--integration' in sys.argv:integration()
