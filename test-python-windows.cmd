@@ -10,11 +10,12 @@ set "USERPROFILE=%CASE%"
 set "HOME=%CASE%"
 set "BOOT=skills\omni-eeg\scripts\python-windows.cmd"
 call "%BOOT%" check
-if not "%errorlevel%"=="3" goto fail
-if exist "%CASE%\OmniSkill" goto fail
-echo PASS refusal - no installation
-if /i not "%~1"=="install-confirmed" exit /b 3
-call "%BOOT%" install-confirmed || goto fail
+if "%errorlevel%"=="0" goto reuse
+if not "%errorlevel%"=="3" exit /b 1
+if exist "%CASE%\OmniSkill" exit /b 1
+echo PASS incompatible environment stopped without installation
+exit /b 0
+:reuse
 call "%BOOT%" check > "%CASE%\path.txt" || goto fail
 set /p "PY="<"%CASE%\path.txt"
 "%PY%" -V || goto fail

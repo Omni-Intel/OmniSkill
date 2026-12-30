@@ -37,5 +37,8 @@ def call(sid,data,csrf='',endpoint=None):
         if res.getheader("X-Omni-API","1")!="1":raise ValueError("OmniCloud API 版本不兼容")
         if res.status not in (200,400,401,403,409,429) or res.headers.get_content_type()!='application/json':raise ValueError('服务器响应异常')
         result=json.loads(res.read(16000000))
-        return dict(status=res.status,session=result.pop('_session',None),data=result)
+        reply=dict(status=res.status,session=result.pop('_session',None),data=result)
+        if res.status==429:
+            reply['retryAfter']=res.getheader('Retry-After','') or ''
+        return reply
     finally:h.close()

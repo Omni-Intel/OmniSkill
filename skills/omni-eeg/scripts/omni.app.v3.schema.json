@@ -1,0 +1,256 @@
+{
+  "type": "object",
+  "properties": {
+    "schema": {
+      "enum": [
+        "omni.app.v3"
+      ]
+    },
+    "id": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 75,
+      "pattern": "^(?!cn\\.omni\\.)[a-z][a-z0-9]*(\\.[a-z][a-z0-9-]*){2,6}$"
+    },
+    "version": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 17,
+      "pattern": "^(0|[1-9][0-9]{0,4})(\\.(0|[1-9][0-9]{0,4})){2}$"
+    },
+    "name": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+    },
+    "author": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 64,
+      "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+    },
+    "license": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128,
+      "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+    },
+    "entry": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^[^\\\\:*?\"<>|%#\\x00-\\x1f\\x7f]+$"
+    },
+    "cover": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 1024,
+      "pattern": "^[^\\\\:*?\"<>|%#\\x00-\\x1f\\x7f]+$"
+    },
+    "host": {
+      "enum": [
+        "web.sandbox.v1"
+      ]
+    },
+    "permissions": {
+      "enum": [
+        [],
+        [
+          "channels.local"
+        ]
+      ]
+    },
+    "input": {
+      "oneOf": [
+        {
+          "type": "null"
+        },
+        {
+          "type": "object",
+          "properties": {
+            "kind": {
+              "enum": [
+                "sites",
+                "channels"
+              ]
+            },
+            "names": {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+              }
+            },
+            "minHz": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "unit": {
+              "enum": [
+                "uV"
+              ]
+            },
+            "reference": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+            },
+            "quality": {
+              "enum": [
+                "valid"
+              ]
+            },
+            "batchMs": {
+              "type": "integer",
+              "minimum": 1
+            }
+          },
+          "required": [
+            "kind",
+            "names",
+            "minHz",
+            "unit",
+            "reference",
+            "quality",
+            "batchMs"
+          ],
+          "additionalProperties": false,
+          "if": {
+            "properties": {
+              "kind": {
+                "const": "sites"
+              }
+            }
+          },
+          "then": {
+            "properties": {
+              "names": {
+                "items": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[A-Z][A-Z0-9]*$"
+                }
+              }
+            }
+          }
+        }
+      ]
+    },
+    "models": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "path": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "pattern": "^[^\\\\:*?\"<>|%#\\x00-\\x1f\\x7f]+$"
+          },
+          "format": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+          },
+          "license": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[^\\x00-\\x1f\\x7f]+$"
+          },
+          "loader": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 1024,
+            "pattern": "^[^\\\\:*?\"<>|%#\\x00-\\x1f\\x7f]+$"
+          }
+        },
+        "required": [
+          "path",
+          "format",
+          "license",
+          "loader"
+        ],
+        "additionalProperties": false
+      }
+    },
+    "files": {
+      "type": "object",
+      "minProperties": 1,
+      "propertyNames": {
+        "type": "string",
+        "minLength": 1,
+        "maxLength": 1024,
+        "pattern": "^[^\\\\:*?\"<>|%#\\x00-\\x1f\\x7f]+$"
+      },
+      "additionalProperties": {
+        "type": "object",
+        "properties": {
+          "bytes": {
+            "type": "integer",
+            "minimum": 0
+          },
+          "sha256": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 64,
+            "pattern": "^[a-f0-9]{64}$"
+          }
+        },
+        "required": [
+          "bytes",
+          "sha256"
+        ],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": [
+    "schema",
+    "id",
+    "version",
+    "name",
+    "author",
+    "license",
+    "entry",
+    "host",
+    "permissions",
+    "input",
+    "models",
+    "files"
+  ],
+  "additionalProperties": false,
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Omni application package manifest v3",
+  "if": {
+    "properties": {
+      "input": {
+        "type": "null"
+      }
+    }
+  },
+  "then": {
+    "properties": {
+      "permissions": {
+        "const": []
+      }
+    }
+  },
+  "else": {
+    "properties": {
+      "permissions": {
+        "const": [
+          "channels.local"
+        ]
+      }
+    }
+  }
+}

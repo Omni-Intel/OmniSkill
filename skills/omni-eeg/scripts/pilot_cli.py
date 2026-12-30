@@ -1,12 +1,13 @@
 import argparse,sys,os,hashlib,secrets,time,json,base64,subprocess
 from pathlib import Path
 import runtime_apps as a,recipe as r
+import app_v3, v3_project
 def main(argv):
     if argv[:1]==['journey']:return journey(argv[1:])
     cmd=argparse.ArgumentParser(prog='brain platform pilot')
     sub=cmd.add_subparsers(dest='action',required=True)
     for op in ('create','revise','publish','status','login'):
-        item=sub.add_parser(op)
+        item=sub.add_parser(op,allow_abbrev=False)
         if op not in ('status','login'):item.add_argument('path',type=Path,nargs='+' if op=='publish' else None)
         if op=='create':
             for k in ('id','name','author'):item.add_argument('--'+k,required=True)
@@ -15,13 +16,21 @@ def main(argv):
             item.add_argument('--points',required=True)
             item.add_argument('--version',default='1.0.0',required=op=='revise')
         else:item.add_argument('--email',help=argparse.SUPPRESS)
+        if op=='status':
+            item.add_argument('--v3-upload', help='按上传编号查询自己的 v3 内测投稿')
         if op=='publish':
-            item.add_argument('--channel',choices=['beta','public'],required=True,help='beta 开放内测和 public 均面向所有访客')
+            item.add_argument('--confirm-v3-beta',action='store_true',help='确认 v3 上架后登录的桌面内测用户可见')
+            item.add_argument('--channel',choices=['beta','public'],required=True,help='v3 仅登录桌面内测 beta，v1/v2 的 beta 和 public 面向所有访客')
             item.add_argument('--confirm-rights',action='store_true',required=True)
             item.add_argument('--confirm-open-beta',action='store_true',help='确认开放内测上架后所有访客可见')
     x=cmd.parse_args(argv)
-    if x.action=='publish' and x.channel=='beta' and not x.confirm_open_beta:
-        cmd.error('开放内测对所有访客可见。取得公开授权后添加 --confirm-open-beta')
+    if x.action=='publish' and x.channel=='beta' and not (x.confirm_open_beta or x.confirm_v3_beta):
+        cmd.error('请确认范围，v1/v2 开放内测用 --confirm-open-beta，v3 登录桌面内测用 --confirm-v3-beta')
+    if x.action=='publish' and x.confirm_v3_beta and (x.confirm_open_beta or x.channel!='beta'):
+        cmd.error('v3 只支持登录桌面内测，请单独确认此范围')
+    if x.action=='status' and x.v3_upload is not None:
+        import re
+        if not re.fullmatch('[0-9a-f]{32}',x.v3_upload):cmd.error('上传编号格式不符')
     if x.action in ('create','revise'):
         import contextlib,io
         if x.action=='create':
@@ -31,7 +40,11 @@ def main(argv):
         r.verify(a.pack(x.path))
         print('声明式应用已生成',x.version)
         return
-    return online(x.action,x.path if x.action=='publish' else None,getattr(x,'channel',None))
+    try:
+        return online(x.action,x.path if x.action=='publish' else None,getattr(x,'channel',None),
+                      v3_beta=getattr(x,'confirm_v3_beta',False),upload=getattr(x,'v3_upload',None))
+    except (OSError,ValueError) as exc:
+        cmd.error(str(exc))
 
 def journey(args):
     if len(args)!=1:sys.exit('请指定新的工程目录或上次创建的目录')
@@ -43,6 +56,7 @@ def journey(args):
     data=a.pack(path)
     board=r.verify(data)
     info=a.check(data)
+    if board.get('schema')!='omni.constellation.v1':sys.exit('journey 仅适用于旧星图，请先验包再用 platform submit')
     target=path.parent/(path.name+'-'+info['version']+'.omniapp')
     if not target.exists():a.main(['pack',str(path),'--out',str(target)])
     a.main(['check',str(target)])
@@ -54,7 +68,7 @@ def journey(args):
     if channel not in ('beta','public'):return
     return online('publish',target,channel,data)
 
-def online(action,path,channel,expected=None):
+def online(action,path,channel,expected=None,*,v3_beta=False,upload=None):
     import transport
     from transport import call
     batch=[]
@@ -62,6 +76,16 @@ def online(action,path,channel,expected=None):
         paths=path if isinstance(path,list) else [path]
         if not 1<=len(paths)<=8:sys.exit('每批 1–8 款')
         for item in paths:
+            if v3_project.is_v3(item)!=v3_beta:
+                raise ValueError('v3 请仅确认登录桌面内测 --confirm-v3-beta，此范围不适用于 v1/v2')
+            if v3_beta:
+                if channel!='beta' or expected is not None or len(paths)!=1:
+                    raise ValueError('v3 每次只提交一个包到登录桌面内测，须人工复核')
+                info=app_v3.verify(item)
+                info['digest']=app_v3.sha256(item)
+                batch.append((item,info))
+                print(info['id'],info['version'],info['digest'],channel)
+                continue
             raw=a.read(item)
             if expected is not None and raw!=expected:sys.exit('预览后文件变化，请重新确认')
             r.verify(raw)
@@ -71,7 +95,15 @@ def online(action,path,channel,expected=None):
             print(info['id'],info['version'],info['digest'],channel)
     verifier=secrets.token_urlsafe(32)
     def request(sid,op,csrf='',**fields):
-        res=call(sid,dict(op=op,**fields),csrf)
+        for attempt in range(5):
+            res=call(sid,dict(op=op,**fields),csrf)
+            if res['status']!=429 or not op.startswith('uploadV3') or attempt==4:
+                break
+            delay=res.get('retryAfter','')
+            seconds=int(delay) if delay.isdecimal() and len(delay)<=3 else 2**attempt
+            if seconds>60:
+                sys.exit('当前请求受限，请稍后用原包续传。')
+            time.sleep(max(1,seconds))
         if op=='pair' and res['status']==400:
             sys.exit('官网拒绝 Skill 配对（HTTP 400），尚未上传。请检查服务版本和权限：'+transport.server+'/store')
         if res['status']!=200:sys.exit(res['data']['error'])
@@ -97,10 +129,17 @@ def online(action,path,channel,expected=None):
         csrf=user['csrf']
         view=request(sid,'view')['data']
         if view['user']!=user:sys.exit('账号状态已改变，请重新授权')
-        if action=='publish':
-            if channel=='beta' and view.get('openBeta') is not True:
+        if action=='status' and upload:
+            result=request(sid,'uploadV3Status',csrf,upload=upload)['data']
+            fields=('upload','offset','expires','app','version','digest','build','state','channels')
+            print(json.dumps({k:result[k] for k in fields if k in result},ensure_ascii=False))
+        elif action=='publish':
+            if channel=='beta' and not v3_beta and view.get('openBeta') is not True:
                 sys.exit('官网尚不支持开放内测，未上传。')
             for raw,info in batch:
+                if info.get('schema')=='omni.app.v3':
+                    v3_project.upload(request,sid,csrf,raw,info)
+                    continue
                 def matches(v):
                     return next((b for b in v['builds'] if (b['app'],b['version'],b['digest'])==(info['id'],info['version'],info['digest'])),None)
                 if not matches(view):

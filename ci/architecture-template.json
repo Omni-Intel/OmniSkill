@@ -1,0 +1,101 @@
+{
+  "schema": "omni.architecture/1",
+  "requirement": "",
+  "A0": {
+    "status": "NOT_RUN",
+    "time": "",
+    "owner": "",
+    "reviewer": "",
+    "conclusion": "",
+    "blockers": [],
+    "todos": [],
+    "evidence": {
+      "file": "",
+      "sha256": ""
+    },
+    "goal": "",
+    "invariants3to5Years": "",
+    "nonGoals": "",
+    "generality": "",
+    "extensibility": "",
+    "ownership": "",
+    "interfaces": "",
+    "dependencies": "",
+    "duplication": "",
+    "compatibility": "",
+    "privacySecurity": "",
+    "performance": "",
+    "maintenance": "",
+    "examplesVsLimits": "",
+    "timing": "beforeDevelopment",
+    "majorDecision": null,
+    "userApproval": {
+      "file": "",
+      "sha256": ""
+    }
+  },
+  "A1": {
+    "status": "NOT_RUN",
+    "time": "",
+    "owner": "",
+    "reviewer": "",
+    "conclusion": "",
+    "blockers": [],
+    "todos": [],
+    "evidence": {
+      "file": "",
+      "sha256": ""
+    },
+    "source": "",
+    "configuration": "",
+    "fiveInterfaces": "",
+    "distributionReview": "",
+    "distribution": {},
+    "designMatch": "",
+    "extensibility": "",
+    "securityBoundaries": "",
+    "developers": [],
+    "manifest": "",
+    "sourceCommits": {},
+    "artifacts": {},
+    "cases": [
+      {
+        "app": "",
+        "model": "",
+        "input": "",
+        "outcome": "ACCEPT",
+        "expected": "ACCEPT",
+        "observed": "",
+        "evidence": {
+          "file": "",
+          "sha256": ""
+        }
+      },
+      {
+        "app": "",
+        "model": "",
+        "input": "",
+        "outcome": "ACCEPT",
+        "expected": "ACCEPT",
+        "observed": "",
+        "evidence": {
+          "file": "",
+          "sha256": ""
+        }
+      },
+      {
+        "app": "",
+        "model": "",
+        "input": "",
+        "outcome": "REJECT",
+        "expected": "REJECT",
+        "observed": "",
+        "evidence": {
+          "file": "",
+          "sha256": ""
+        },
+        "incompatibility": ""
+      }
+    ]
+  }
+}

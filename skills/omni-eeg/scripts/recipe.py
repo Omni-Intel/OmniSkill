@@ -2,6 +2,7 @@
 import re,io,zipfile,json,hashlib
 from pathlib import Path
 import runtime_apps as a
+import portable_v2
 from runtime_control import declaration,POSTERIOR
 import scene
 RULE='scene/1.0'
@@ -43,12 +44,14 @@ def labels(n):
     return dict(subtitle='循迹点亮 '+str(n)+' 颗星',manual='点击星点或按空格依次点亮',guide='只使用触发事件，收集全部星点完成一轮')
 def configure(path,version,style,points):
     m=json.loads((path/'manifest.json').read_text(encoding='utf8'))
+    a.require(m.get('schema')=='omni.app.v1','星图工具只支持 v1 工程')
     data=plan(style,points)
     m.update(labels(len(points)),version=version)
     (path/'manifest.json').write_bytes(canonical(m))
     (path/'index.html').write_bytes(canonical(data))
     (path/'cover.jpg').write_bytes(COVER)
 def verify(raw):
+    if portable_v2.is_v2(raw):return portable_v2.check(raw)['board']
     a.require(len(raw)<=96*1024,'over limit')
     with zipfile.ZipFile(io.BytesIO(raw)) as z:
         a.require(len(z.infolist())==5 and tuple(z.namelist())==a.FILES and not z.comment,'仅接收 Skill 规范五文件包')
@@ -75,6 +78,7 @@ def verify(raw):
     a.require(all(info[k]==v for k,v in labels(len(data['points'])).items()),'请用 Skill 生成玩法说明')
     return data
 def metadata(info,channel):
+    if info.get('schema')=='omni.app.v2':return portable_v2.metadata(info,channel)
     if firstparty(info) or info.get('format')==scene.SCHEMA or scene.SCHEMA in info.get('html',''):
         return dict(intro=info['subtitle'],rights='投稿人确认拥有作品与素材发布权',purpose='仅本机使用授权控制事件，无原始脑电、网络或存储权限',device=DEVICE,scope='真机待核验',audience=channel)
     return dict(intro=info['subtitle'],rights=RIGHTS,purpose=USE,device=DEVICE,scope='键鼠',audience=channel)
@@ -83,6 +87,8 @@ def review(raw,meta):
     info=a.check(raw)
     flags=[]
     if meta.get('picture') or any(meta.get(k)!=v for k,v in metadata(info,meta['audience']).items()):flags.append('数据用途、权属或验证范围需核对')
+    if info.get('schema')=='omni.app.v2':
+        return dict(provider='scene/2.0',decision='uncertain',evidence=flags+['核对本地通道、模型、权属和实际运行'])
     if firstparty(info):
         return dict(provider=RULE,decision='revise' if flags else 'pass',evidence=flags or ['第一方审核摘要匹配','仅 events，真机未验证'])
     if board.get('schema')==scene.SCHEMA:

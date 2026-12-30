@@ -2,7 +2,7 @@
 
 ## 第一次体验
 
-在 WorkBuddy 中上传 omni-eeg.zip，开启新任务后直接说：
+按 [GitHub 源码安装入口](docs/product/SKILL_INSTALL.md) 让 WorkBuddy 助手安装后，开启新任务直接说：
 
 > 我没有脑电设备，帮我用虚拟设备验收三个客户端是否一致，模拟接触不良、丢样、断线、过期和恢复。给我能打开的回放和报告。
 

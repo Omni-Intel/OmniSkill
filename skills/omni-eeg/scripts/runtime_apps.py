@@ -2,6 +2,7 @@
 import argparse, base64, hashlib, io, json, os, re, stat, sys, tempfile, threading, zipfile
 from pathlib import Path
 from runtime_control import declaration, POSTERIOR
+import portable_v2, v2_project, v3_project
 
 FILES = ('manifest.json','eeg-input.json','control.json','index.html','cover.jpg')
 LIMIT = 2*1024*1024
@@ -27,6 +28,7 @@ def unique(pairs):
 
 def check(data):
     require(len(data)<=LIMIT,'包超过 2 MiB')
+    if portable_v2.is_v2(data):return portable_v2.check(data)
     try:
         with zipfile.ZipFile(io.BytesIO(data)) as z:
             require(sorted(z.namelist())==sorted(FILES),'包内文件错误，禁止额外文件或路径')
@@ -59,6 +61,8 @@ def read(path):
         return stream.read(LIMIT+1)
 
 def pack(project):
+    if (project/'scene.json').exists() or (project/'scene.json').is_symlink():
+        return v2_project.pack(project)
     out=io.BytesIO()
     with zipfile.ZipFile(out,'w') as z:
         for name in FILES:
@@ -101,10 +105,12 @@ class Catalog:
             self.refresh()
             if path.startswith('/app/'):
                 item=self.items.get(path[5:])
+                if item and item['schema']=='omni.app.v2':
+                    return dict(board=item['board'],digest=item['digest'])
                 return dict(html=item['html'],digest=item['digest']) if item else dict(error='应用已移除')
             rev=hashlib.sha256(json.dumps([[i['digest'] for i in self.items.values()],self.errors]).encode()).hexdigest()
             if path=='/catalog/'+rev: return {}
-            return dict(rev=rev,errors=self.errors,apps=[{k:v for k,v in item.items() if k!='html'} for item in self.items.values()])
+            return dict(rev=rev,errors=self.errors,apps=[{k:v for k,v in item.items() if k not in ('html','board')} for item in self.items.values()])
 
     def publish(self,data):
         item=check(data)
@@ -133,16 +139,32 @@ def main(args):
         cmd=sub.add_parser(op)
         if op not in ('list','remote'): cmd.add_argument('path',type=Path)
         if op=='create':
-            for k in ('id','name','author','kind'): cmd.add_argument('--'+k,required=True)
+            for k in ('id','name','author'): cmd.add_argument('--'+k,required=True)
+            cmd.add_argument('--kind',help='v1 控制类型')
+            v2_project.arguments(cmd)
+            v3_project.arguments(cmd)
         if op=='pack': cmd.add_argument('--out',type=Path,required=True)
     a=parser.parse_args(args)
     try:
         if a.action=='list':
             result=Catalog().get('/catalog')
             print(library(),[(i['id'],i['version']) for i in result['apps']],result['errors'])
+            for path in sorted((library().parent/'apps-v3').glob('*.omniapp')):
+                try:
+                    v3_project.show(v3_project.codec.verify(path),path)
+                except (ValueError,OSError) as exc:
+                    print(path,exc)
             return
         p=a.path
         if a.action=='create':
+            if a.format=='v3':
+                return v3_project.create(a)
+            require(not a.no_input and all(v is None for v in (a.example,a.entry,a.channels,a.batch_ms,a.reference)),
+                    '这些选项需要指定 --format v3')
+            if a.format=='v2':
+                return v2_project.create(a)
+            require(a.kind and all(v is None for v in (a.sites,a.min_hz,a.model,a.license)),
+                    'v1 需要 --kind，使用自定义通道或模型请指定 --format v2')
             control=declaration(a.kind)
             require(re.fullmatch(ID,a.id),'请使用反向域名 ID')
             p.mkdir(parents=True)
@@ -156,6 +178,8 @@ def main(args):
             (p/'cover.jpg').write_bytes(Path(__file__).with_name('cover.jpg').read_bytes())
             print(p,'请按创意编辑场景、说明和封面')
             return
+        if v3_project.is_v3(p):
+            return v3_project.command(a,library())
         if a.action=='publish':
             import recipe
             raw=read(p)
@@ -170,6 +194,12 @@ def main(args):
         if a.action=='pack':
             require(a.out.suffix=='.omniapp','请用 .omniapp 扩展名')
             with a.out.open('xb') as out: out.write(data)
+        if item['schema']=='omni.app.v2':
+            spec=item['input']
+            model=item['board']['model']
+            print('v2', '/'.join(spec['sites']), '≥'+str(spec['minHz'])+'Hz',
+                  model['schema']+' '+model['version'] if model else '首点 RMS / 100',
+                  item['license'], 'channels.local')
         print(item['id'],item['version'],item['digest'])
     except (OSError,ValueError) as exc:
         parser.error(str(exc))

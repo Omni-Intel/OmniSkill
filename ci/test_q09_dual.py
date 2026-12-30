@@ -1,0 +1,207 @@
+"""Synthetic local structure controls only. Never export these as acceptance evidence."""
+from pathlib import Path
+import tempfile,json,copy,hashlib,struct,zlib,runpy
+base=Path(__file__).parent
+g=runpy.run_path(str(base/'q09.py'))
+def digest(x):return hashlib.sha256(str(x).encode()).hexdigest()
+def png(tag):
+ def chunk(k,d):return struct.pack('>I',len(d))+k+d+struct.pack('>I',zlib.crc32(k+d))
+ return b'\x89PNG\r\n\x1a\n'+chunk(b'IHDR',struct.pack('>IIBBBBB',240,240,8,0,0,0,0))+chunk(b'tEXt',b'Test\0Synthetic '+tag.encode())+chunk(b'IDAT',zlib.compress((b'\0'+bytes(range(240)))*240,0))+chunk(b'IEND',b'')
+def test_dual():
+ with tempfile.TemporaryDirectory() as directory:
+    d=Path(directory);mf=d/'m.json';report=d/'r.json'
+    def write(o,key,content):
+        p=d/key;p.write_bytes(content)
+        o.update(file=key,sha256=g['sha'](p))
+    r=json.loads((base/'q09-template.json').read_text())
+    art={n:digest(n) for n in ('omni-eeg.zip','OmniWave-Mac.zip','OmniWave-Windows.zip','OmniRuntime-1.zip','OmniRuntime-API-1.0-preview.3.zip')}
+    m=dict(engine='1',rule='Q09/1.4',release=digest('release'),cycle=digest('cycle'),frozenAt='2021-01-01T00:00:00Z',artifacts=art,platforms=['Mac','Windows'],hardware=False,publicOrigins=['example.org'],repos={k:digest(k)[:40] for k in ['wave','cloud','runtime','website','skill']},websiteSkill=dict(url='https://raw.githubusercontent.com/Omni-Intel/OmniSkill/'+digest('skill')[:40]+'/omni-eeg.zip',sha256=art['omni-eeg.zip']))
+    m['sizes']={k:400 if 'Windows' in k else 200 for k in art}
+    link='https://github.com/Omni-Intel/OmniSkill/tree/'+m['repos']['skill']
+    m['skillEntry']=dict(promptHashes=[],treeSha256=digest('loaded'))
+    mf.write_text(json.dumps(m))
+    r.update(developers=['author'],cycle=m['cycle'],manifest=g['sha'](mf),status='PASS',humanReview=True,cold=True,hardDefects=0,score=90)
+    for i,(k,l) in enumerate(r['layers'].items()):
+        l.update(actor=k,status='PASS',manifest=r['manifest'],time='2021-01-01T0%d:00:01Z'%i)
+        write(l,k,k.encode())
+    a,b,c=[r['layers'][n] for n in ('L1','L2','L3')]
+    a['cases']=dict.fromkeys(a['cases'],'PASS')
+    b.update(independentAI=True,clean=True,goalOnly=True,normalTrust=True,unassisted=True)
+    for os,jobs in b['journeys'].items():
+        for k,j in jobs.items():
+            j.update(actor=os+k,kind='independent-ai',newSession=True,firstBlock='none',help=0,switches=0,waitSeconds=0,completion=1)
+            write(j,os+k,png(os+k))
+        jobs['developer']['steps']=['%02d'%i for i in range(1,12)]
+    c.update(simplicity='review',beginner='review',recovery='review',repetition='review',hierarchy='review')
+    r['reset']={}
+    states={
+        'B.submit':'submitted','B.review':'rules-passed','B.approve':'approved',
+        'B.visible':'public','B.share':'shared','B.visitor':'anonymous-visible',
+        'B.download':'verified','B.play':'playing','A.cancel':'cancelled-clean',
+        'A.offline':'network-error-visible','A.retry':'retried','A.runtime':'installed-atomically',
+        'A.resume':'device-picker-resumed','A.dropout':'signal-lost-rejected',
+        'A.restart':'recovered','A.upgrade':'previous-data-preserved','A.deny':'no-access',
+        'A.mismatch':'blocked','B.dropout':'signal-lost-rejected','B.retry':'recovered',
+        'B.rollback':'prior-state-restored'}
+    def receipt(item,key):
+        write(item,key,json.dumps({x:v for x,v in item.items() if x not in ('file','sha256')}).encode())
+    for os,rows in r['runs'].items():
+        size=m['sizes']['OmniRuntime-1.zip']
+        r['reset'][os]={}
+        for role in ('developer','player'):
+            name=os+'-'+role
+            prep=dict(actor=os+role,manifest=r['manifest'],cycle=m['cycle'],noActiveUsers=True,
+                      noUserDataTouched=True,clean=True,runtimePresent=False,clientStatePresent=False,
+                      scope=name+' synthetic profile',strategy='separate disposable profile',
+                      restore='discard synthetic profile',before='synthetic inspection',after='empty profile',
+                      mode='empty' if role=='developer' else 'backed-up')
+            if role=='player':prep['backup']=name+' synthetic backup'
+            for phase in ('before','after'):
+                key=name+'-'+phase
+                write(prep.setdefault(phase+'Evidence',{}),key,key.encode())
+            r['reset'][os][role]=prep
+        for k,x in c['screens'][os].items():
+            x.update(points=[18,18,14,9,13,9,9],hardDefects=0);write(x,os+k,png(os+k))
+        app='one'
+        for n,item in enumerate(rows):
+            k=item['id'];tag=os+k
+            if k=='A.second':app='two'
+            t=1609459210+(1600 if os=='Windows' else 0)+n*20
+            item.update(status='PASS',actor=os+item['role'],cycle=r['cycle'],manifest=r['manifest'],start=t,end=t+15,mode='native-user',capture='native-user',physicalOS=True,os=os,remote='UU' if os=='Windows' else 'local',browser='Safari' if os=='Mac' else 'Edge',transport='internet',entry=link if k=='B.github' else 'https://example.org/store',source='licensed-replay' if k=='A.replay' else 'virtual',assisted=False,clicks=1,attempts=1,backs=0,copies=0,waitMs=0,explicit=True,healthy=True,componentPresent=k!='A.absent',downloads=0,installs=int(k=='A.runtime'),received=100,total=size,accessAfterExit=False,releaseId='lab.example.'+app+'/1.0.0/'+digest(app),artifact=art['omni-eeg.zip' if item['role']=='developer' else 'OmniWave-'+os+'.zip'],runtime=art['OmniRuntime-1.zip'])
+            for key in 'input output result firstBlock friction repeatedFields copy switches recovery hardware'.split():item[key]='synthetic control'
+            write(item['screenshot'],tag+'.png',png(tag))
+            f=item['facts']={}
+            if k in states:f['observed']=states[k]
+            if k in ('B.official','B.github','B.share','B.visitor','A.entry'):
+                f.update(url=item['entry'],http=200,bodySha=digest(tag),browserVisible=True)
+            if k=='A.download':f['bodySha']=item['artifact']
+            if k=='B.github':
+                item.update(copies=1,output=link)
+                f.update(copyTime=t+4,copiedInBrowser=True,kind='link',resolvedCommit=m['repos']['skill'],copySha256=digest(link))
+            if k=='B.host':
+                item.update(input='请安装 '+link)
+                f.update(client='WorkBuddy' if os=='Mac' else 'OpenCode',entry='ordinary-chat',pasteSha256=digest(link),pasted=True,sent=True,agentInstalled=True,newChatLoaded=True,cleanBefore=True,manualDownload=False,manualImport=False,terminalByUser=False,preinstalled=False,securityBypass=False,loadedSkill='omni-eeg',commit=m['repos']['skill'],archiveSha256=art['omni-eeg.zip'],resolvedArchive=m['websiteSkill']['url'],http=200,loadedTreeSha256=digest('loaded'),pasteTime=t+1,sentTime=t+2,installedTime=t+5,loadedTime=t+10)
+            if k.startswith('B.') and k[2:].isdigit():
+                f.update(step=int(k[2:]),answeredInHost=True,userResponse=tag+' response',hostResult=tag+' result')
+            if k in ('B.submit','B.review','B.approve','B.visible','B.download'):f['digest']=digest(app)
+            if k in ('A.progress','A.slow'):f['samples']=[[t,1],[t+5,50],[t+10,100]]
+            if k=='A.verify':f.update(digest=item['runtime'],bytes=size)
+            if os=='Windows':
+                r['layers']['L2']['journeys'][os][item['role']].update(access='direct',controller='windows-codex')
+                item['remote']='direct'
+                if k=='B.host':f['client']='Codex'
+                if k=='A.verify':f.update(member='portable/payload.zip',container=art['OmniWave-Windows.zip'],abi='313')
+                if k in ('A.progress','A.slow'):
+                    f['transfer']='official-wheels'
+                    item['total']=14109001
+            if k=='A.health':f['protocol']='omni.device-hub/2'
+            if k=='A.resume':f['automatic']=True
+            if k in ('A.health','A.reuse','A.secondResult'):f['instance']=digest(os+'-instance')
+            if k in ('A.result','A.secondResult'):f.update(completed=True,outcome='synthetic score 3',durationMs=3000)
+            if k in ('A.consent','A.revoke','A.reauthorize','A.secondExit'):f['session']=os+'-'+app
+            if k in ('A.revoke','A.secondExit'):f['deniedAfterExit']=True
+            if k=='A.select':f.update(realDisabled=True,restrictionVisible=True)
+            receipt(item,tag)
+    def run(o):
+        report.write_text(json.dumps(o));g['verify_shape'](mf,report)
+    run(r)
+    count=0
+    def reject(o):
+        nonlocal count
+        try:run(o)
+        except (KeyError,ValueError,TypeError):count+=1
+        else:raise AssertionError('accepted invalid evidence')
+    for k in ['B.01','B.04','B.11','B.confirm','B.submit','B.approve','A.absent','A.slow','A.cancel','A.health','A.result','A.revoke','A.secondExit']:
+        x=copy.deepcopy(r);x['runs']['Windows']=[i for i in x['runs']['Windows'] if i['id']!=k];reject(x)
+    # Recompute the receipt for mutated rows so stale hashes cannot hide a missing check.
+    def invalid(platform,k,fields=None,changes=None,missing=None):
+        x=copy.deepcopy(r)
+        row=next(i for i in x['runs'][platform] if i['id']==k)
+        row.update(fields or {})
+        row['facts'].update(changes or {})
+        if missing:del row['facts'][missing]
+        receipt(row,'negative.json')
+        try:reject(x)
+        except AssertionError as exc:raise AssertionError((platform,k,fields,changes,missing)) from exc
+    for key,value in [('screenshot',{}),('cycle','stale'),('artifact',digest('stale')),('actor','author'),('mode','fixture'),('physicalOS',False),('transport','loopback'),('assisted',True),('input',''),('attempts',0),('start',1),('entry','http://localhost/')]:
+        invalid('Mac','B.official',{key:value})
+    for os,other in [('Windows','Mac'),('Mac','Windows')]:
+        def row(k):return next(x for x in r['runs'][os] if x['id']==k)
+        for role in ('developer','player'):
+            x=copy.deepcopy(r);del x['reset'][os][role];reject(x)
+            for key,value in [('actor','author'),('manifest','old'),('cycle','stale'),
+                              ('noActiveUsers',False),('noUserDataTouched',False),('clean',False),
+                              ('runtimePresent',True),('clientStatePresent',True),('scope',''),
+                              ('strategy','mock'),('restore','none'),('before','n/a'),('after','unknown'),
+                              ('mode','skip')]:
+                x=copy.deepcopy(r);x['reset'][os][role][key]=value;reject(x)
+        x=copy.deepcopy(r);del x['reset'][os]['player']['backup'];reject(x)
+        invalid(os,'B.github',{'copies':0})
+        invalid(os,'B.github',{'entry':m['websiteSkill']['url']},{'url':m['websiteSkill']['url']})
+        invalid(os,'B.github',changes={'copiedInBrowser':False})
+        invalid(os,'B.github',changes={'resolvedCommit':'0'*40})
+        invalid(os,'B.github',changes={'copySha256':digest('other')})
+        invalid(os,'B.host',{'input':'请导入旧文件'})
+        for key in ('manualDownload','manualImport','terminalByUser','preinstalled','securityBypass'):
+            invalid(os,'B.host',changes={key:True})
+        for key in ('pasted','sent','agentInstalled','newChatLoaded','cleanBefore'):
+            invalid(os,'B.host',changes={key:False})
+        for key,value in [('client','Terminal'),('entry','upload'),('pasteSha256',digest('stale')),('commit','0'*40),('resolvedArchive','https://example.org/x'),('http',404),('loadedSkill','legacy'),('archiveSha256',digest('old')),('loadedTreeSha256',digest('old')),('pasteTime',1)]:
+            invalid(os,'B.host',changes={key:value})
+        invalid(os,'A.entry',{'os':other})
+        invalid(os,'A.entry',{'artifact':art['OmniWave-'+other+'.zip']})
+        invalid(os,'A.download',changes={'bodySha':art['OmniWave-'+other+'.zip']})
+        invalid(os,'A.verify',{'runtime':art['OmniWave-'+other+'.zip']})
+        invalid(os,'A.verify',changes={'digest':art['OmniWave-'+other+'.zip']})
+        invalid(os,'A.verify',changes={'bytes':size+1})
+        if os=='Windows':
+            invalid(os,'A.verify',changes={'member':'old'})
+            invalid(os,'A.verify',changes={'abi':'312'})
+            invalid(os,'A.verify',{'downloads':1})
+            invalid(os,'A.slow',changes={'transfer':'runtime'})
+            invalid(os,'B.host',{'remote':'UU'})
+        invalid(os,'A.select',{'source':'physical'})
+        invalid(os,'A.random',{'source':'licensed-replay'})
+        invalid(os,'A.replay',{'source':'virtual'})
+        invalid(os,'A.reuse',{'installs':1})
+        invalid(os,'A.runtime',{'installs':0})
+        invalid(os,'A.second',{'releaseId':row('B.submit')['releaseId']})
+        invalid(os,'B.visitor',{'entry':'https://example.org/other'},{'url':'https://example.org/other'})
+        invalid(os,'B.play',{'releaseId':row('A.second')['releaseId']})
+        invalid(os,'A.slow',{'start':row('A.retry')['end']-1})
+        invalid(os,'A.upgrade',{'end':1609462802})
+        t=row('A.slow')['start']
+        for samples in ([[t,1],[t+10,100]],[[t,1],[t+5,50],[t+9,100]],
+                        [[t,1],[t+5,50],[t+16,100]],[[t,1],[t,50],[t+10,100]],
+                        [[t,50],[t+5,50],[t+10,100]],[[t,1],[t+5,50],[t+10,99]]):
+            invalid(os,'A.slow',changes={'samples':samples})
+        for k,key,value in [
+            ('B.github','bodySha',art['omni-eeg.zip']),('B.official','http',404),
+            ('B.visitor','browserVisible',False),('B.04','step',5),
+            ('B.11','answeredInHost',False),('B.01','userResponse','none'),
+            ('B.download','digest',digest('other')),('A.select','realDisabled',False),
+            ('A.select','restrictionVisible',False),('A.health','protocol','v1'),
+            ('A.resume','automatic',False),('A.reuse','instance',digest(other+'-instance')),
+            ('A.result','completed',False),('A.secondResult','durationMs',0),
+            ('A.revoke','deniedAfterExit',False),('A.secondExit','session',os+'-one')]:
+            invalid(os,k,changes={key:value})
+        for k in states:invalid(os,k,changes={'observed':'synthetic wrong state'})
+        for k,key in [('B.github','url'),('B.11','hostResult'),('B.approve','digest'),
+                      ('A.slow','samples'),('A.result','outcome'),('A.reauthorize','session')]:
+            invalid(os,k,missing=key)
+        x=copy.deepcopy(r)
+        for item in x['runs'][os]:
+            if item['id'] in ('A.reauthorize','A.secondExit'):
+                item['facts']['session']=os+'-one'
+                receipt(item,'invalid-'+item['id'])
+        reject(x)
+    invalid('Windows','A.launch',{'remote':'local'})
+    run(r)
+    for key,value in [('actor','Macdeveloper'),('newSession',False),('help',1)]:
+        x=copy.deepcopy(r);x['layers']['L2']['journeys']['Mac']['player'][key]=value;reject(x)
+    x=copy.deepcopy(r);x['layers']['L1']['cases']['N09']='FAIL';reject(x)
+    x=copy.deepcopy(r);x['layers']['L3']['time']=a['time'];reject(x)
+    x=copy.deepcopy(r);x['runs'].pop('Windows');reject(x)
+    mf.write_text(json.dumps(m)+'\n');reject(r)
+    print('synthetic structure only',count,'negative controls PASS')
+if __name__=='__main__':test_dual()
