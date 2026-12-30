@@ -1,3 +1,9 @@
+# 历史审阅分支 · 已停止 ZIP 分发 / Archived review branch
+
+本分支仅保留历史源代码与版本记录，不再提供ZIP安装入口。当前公开源码路径：https://github.com/Omni-Intel/OmniSkill/tree/016646190eb54259650d2451ae81c0c4b2a1ae08/skills/omni-eeg。请在普通创作助手对话中使用该路径，按客户端安全流程固定提交并核验加载版本。当前真实新手完整验收尚未通过；不得沿用下方历史安装方式。
+
+<details><summary>历史审阅记录（非安装指引）</summary>
+
 # 冻结 Skill 源码审阅候选（非正式发布）
 
 候选来源 commit 0519cddd03db1e0950303ec9991b682ba5c1365d；整合冻结 r4 manifest SHA-256 107a2f2eb1636b78f1f1bfbed3860b54224b3e8e31bbadd2516b90717de2d05c。本分支仅供源码审阅，不包含 ZIP，不提供本候选的下载或安装入口。原冻结包 SHA-256 3d91e7c58bceea50a339b3a0b499c67dd066ed838f138bc1748ac6b09c0f8bec（199文件）仅作追溯校验，并非一个新的发行工件。
@@ -67,3 +73,6 @@ Windows 使用 py -3.12 或已核实的 Python 3.12 x64 解释器完整路径。
 测试输出 1024 维编码的摘要，没有专注、情绪或意图分类。虚拟窗口按加速顺序运行，不能据此推断真机实时性能。
 
 ## 在 Codex 中开始
+
+
+</details>
