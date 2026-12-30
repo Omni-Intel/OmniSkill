@@ -2,7 +2,9 @@
 
 本候选按应用 API 1.0 和所需能力复用共享 Runtime，安装包版本独立演进。Skill 只携带启动和校验工具。兼容时不查新、不下载。缺失或已确认接口不兼容时，用户同意后由助手获取并验证适用于本机的最新稳定兼容版。若发布通道尚未开放，保留现有环境并说明停点。
 
-当前 main 为源码内测版本，供手动体验与测试，未完成双角色冷启动、全平台及物理硬件验收。新版 Runtime 标准发行尚待同步；若本机已有兼容的共享 Runtime，可按实际能力复用，若官方最新发行尚不匹配则明确报告停点。已验证的 Mac 组件不代表完整 GUI 或 Windows 实机已通过。
+本次为源码内测。第 03 步由 Skill 在 Agent 内打开本机 HTML 设备页。连接等操作需要已核验的 Runtime 提供 `device_control.browser_action = loopback-navigation/1`。缺少该能力时页面只读。安装 Skill 本身不会更新 Runtime。
+
+Mac 在独立环境使用 Runtime 2026.12.30.6 候选，已核验虚拟八导的页面连接、指标共享和第 04、05 步。此版本号仅用于记录联测环境。公开发行与本地候选可能不同，请以实际协商的能力为准。前台断开、真实硬件、Windows 实机和完整双角色流程尚未在本候选上验收。
 
 本源码为内测，发布与再分发须经权利方授权。本地创作与运行不依赖测试后台。本人可任选实际满足声明点位、采样率、质量及授权范围的真实设备、随机模拟或合法公开回放，分别真实标明来源；原始脑电默认留在本机。
 
@@ -12,7 +14,7 @@
 
 ## 开始创作
 
-安装入口：[GitHub · skills/omni-eeg](https://github.com/Omni-Intel/OmniSkill/tree/main/skills/omni-eeg)。当前 main 可使用此链接；没有 Skill ZIP 下载或手工导入步骤。Apple 芯片 Mac 的启动器是此项目自有配套文件，可由 `native/mac/build.sh` 构建；它不是 Runtime 或 Python 安装包。源树摘要及来源见 [SOURCE_PROVENANCE_20261230.json](SOURCE_PROVENANCE_20261230.json)。
+安装入口：[本次实测的 Skill 源码](https://github.com/Omni-Intel/OmniSkill/tree/b2cb3eb69949f3a53dc5d292abe9839470ed843f/skills/omni-eeg)。安装时按本页所链接的来源清单核对，不需要手动下载或导入 ZIP。Apple 芯片 Mac 的启动器是此项目自有配套文件，可由 `native/mac/build.sh` 构建；它不是 Runtime 或 Python 安装包。源树摘要及来源见 [SOURCE_PROVENANCE_20261230.json](SOURCE_PROVENANCE_20261230.json)。
 
 从 GitHub 固定版本页面复制安装指令或版本链接，粘贴到 WorkBuddy 普通空白对话，请助手安装全域脑电 Skill。助手按客户端安全流程取得指定 GitHub 源码提交与 skills/omni-eeg 子目录，核对源码树摘要和实际加载版本；普通用户无需下载或导入 ZIP。已有同版可复用，遇到冲突先保留原文件并征求确认。新开对话输入「我要开发一个脑电应用。」。详见[创建者安装验收](docs/product/SKILL_INSTALL.md)。
 
