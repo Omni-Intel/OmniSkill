@@ -1,4 +1,4 @@
-"""Verify the pinned connector and the shared service, without a device grant."""
+"""Verify the pinned connector and the shared service, without starting a source."""
 import hashlib
 import json
 import os
@@ -28,8 +28,14 @@ class ApiError(RuntimeError):
     def __init__(self, error):
         self.code = error['code']
         self.retryable = error['retryable']
-        # Never forward a remote message or its diagnostic details into a CLI log.
-        super().__init__('共享服务拒绝了此次操作（'+self.code+'），请检查设备、版本和授权。')
+        self.operation = ''
+        self.message = error.get('message', '')
+        super().__init__(self.code)
+
+    def detail(self, operation=''):
+        # Only the authenticated device bridge should display the service text.
+        message = ' '.join(self.message.split())[:512]
+        return ' · '.join(filter(None, (operation or self.operation, self.code, message)))
 
 
 def request(number,op,key='',*,confirmed=False):
@@ -74,7 +80,39 @@ def response(line,number):
     return result
 
 
-_REQUEST=b''.join(request(i,op) for i,op in enumerate(('hello','capabilities','status','event','health'),1))
+_REQUEST=b''.join((json.dumps(dict(api=API,id=i,method=method,
+                   params={'versions':[API]} if i==1 else {}))+'\n').encode()
+                   for i,method in enumerate(('runtime.negotiate','runtime.capabilities','runtime.health'),1))
+
+
+def supports_picker(caps):
+    policy = caps.get('source_sharing')
+    control = caps.get('device_control')
+    channels = caps.get('channels')
+    return (isinstance(policy,dict) and policy.get('policy')=='local-open/1'
+            and policy.get('metrics_default') is True and policy.get('raw_default') is True
+            and isinstance(channels,dict) and channels.get('permission')=='local'
+            and isinstance(control,dict) and control.get('policy')=='runtime-owner/1'
+            and control.get('owner_lifetime')=='runtime'
+            and control.get('browser_action')=='loopback-navigation/1')
+
+
+def picker_capabilities(caps):
+    if (not isinstance(caps,dict) or caps.get('api_version')!=API
+            or not isinstance(caps.get('methods'),list)
+            or not all(isinstance(v,str) for v in caps['methods'])):
+        raise RuntimeError('runtime.capabilities · INVALID_RESPONSE · 本机设备能力响应不完整。')
+    if not supports_picker(caps):
+        raise Incompatible('INCOMPATIBLE · 缺少本机直读或网页设备控制能力，请确认更新运行组件。')
+    required = {'runtime.negotiate','runtime.health','runtime.capabilities',
+                'devices.managed.list','devices.managed.select','devices.connect','devices.release',
+                'devices.status','devices.quality','devices.confirmMapping','devices.disconnect',
+                'devices.scan.start','devices.scan.cancel','devices.scan.results',
+                'streams.subscribe','streams.next','streams.unsubscribe',
+                'channels.subscribe','channels.next','channels.revoke'}
+    missing = required.difference(caps['methods'])
+    if missing:
+        raise Incompatible('INCOMPATIBLE · 本机服务缺少接口 '+', '.join(sorted(missing))+'，请确认更新。')
 
 
 def relay_identity(root):
@@ -139,23 +177,17 @@ def health(value,pid,previous=None,*,expected=None):
 
 def _validate(output,pid,expected):
     try:
-        a,caps,b,c,d=output.splitlines()
+        a,caps,b=output.splitlines()
         first=health(response(a,1),pid,expected=expected)
-        info=capabilities(response(caps,2),'catalog')
-        methods=set(info['methods'])
-        if not methods.issubset({'runtime.negotiate','runtime.health','runtime.capabilities','metrics.list'}):
-            raise Incompatible('INCOMPATIBLE · Runtime 仍提供旧的独立数据路径；请确认更新统一设备管理版本。')
-        for line,no in ((b,3),(c,4)):
-            try:response(line,no)
-            except ApiError as exc:
-                if exc.code != 'NOT_AUTHORIZED':raise
-            else:raise RuntimeError('探测会话意外获得设备或控制权限')
-        last=health(response(d,5),pid,first)
+        picker_capabilities(response(caps,2))
+        last=health(response(b,3),pid,first)
         if first['devices']!=0 or last['devices']!=0:
-            raise RuntimeError('设备状态或权限异常，已停止检查。')
-
+            raise RuntimeError('检查连接意外绑定了设备，已停止。')
+    except ApiError as exc:
+        raise RuntimeError(exc.detail('检查本机运行组件')) from exc
     except (ValueError,KeyError,TypeError,RecursionError):
         raise RuntimeError('设备组件返回的状态不完整，请重新检查安装。') from None
+    # The bootstrap receipt describes this check. It sent no device commands.
     return dict(last,permission='no-control',api_version=API)
 
 
@@ -174,6 +206,7 @@ def probe(path):
         raise RuntimeError('设备组件无法执行，请检查系统许可。')
     try:
         args=link_args(exe,root)
+        args[-1]='local-app'
         link,expected=relay_identity(root)
         if link!=Path(args[-3]):raise RuntimeError('共享连接器已变化，请重新核验')
         with subprocess.Popen(args,stdin=subprocess.PIPE,stdout=subprocess.PIPE,
@@ -187,7 +220,10 @@ def probe(path):
                 raise
             if child.returncode:
                 raise RuntimeError('共享设备服务未就绪，请检查安装版本与系统许可，已有连接不会被抢占。')
-            return _validate(output,child.pid,expected)
+            result=_validate(output,child.pid,expected)
+            if not (root/'omni.pyc').is_file():
+                raise Incompatible('INCOMPATIBLE · 安装中缺少本机读取 SDK，请确认更新。')
+            return result
     except subprocess.TimeoutExpired:
         raise RuntimeError('设备组件启动超时，请稍后重试。') from None
     except (OSError,KeyError):

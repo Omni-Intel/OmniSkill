@@ -1,14 +1,14 @@
 <!doctype html><html lang="zh-CN"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>选择设备 · Omni EEG</title>
 <style>
-*{box-sizing:border-box}body{margin:0;font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:#eff3f7;color:#182e43}main{max-width:1350px;margin:auto;padding:22px 3vw}header,.row,nav,.bar,.controls,.metrics{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.bar{justify-content:space-between}header{margin-bottom:21px}header strong{font-size:20px;letter-spacing:-.6px}header svg{background:#11665f;border-radius:10px;padding:5px}small,footer,.muted{color:#5b7186;font-size:13px}h1,h2,p{margin:0}h1{font-size:21px}h2{font-size:16px}section,aside,.metrics{background:white;border:1px solid #dce4ec;border-radius:16px;box-shadow:0 4px 13px #15395905}section,aside{padding:18px}aside{margin-bottom:16px}button,input,select{font:inherit;border:1px solid #d2dde6;background:#fff;border-radius:8px;color:inherit;padding:8px 13px;min-height:39px;max-width:100%}button{font-weight:550;cursor:pointer}button:hover{border-color:#198779}button:disabled{opacity:.48;cursor:default}button.on{background:#ddf3ed;color:#066553;border-color:#b4ded6}#start{background:#106f64;color:white;border-color:#106f64}#stop{color:#a03232}
+*{box-sizing:border-box}body{margin:0;font:14px/1.55 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;background:#eff3f7;color:#182e43}main{max-width:1350px;margin:auto;padding:22px 3vw}header,.row,nav,.bar,.controls{display:flex;align-items:center;gap:12px;flex-wrap:wrap}header,.bar{justify-content:space-between}header{margin-bottom:21px}header strong{font-size:20px;letter-spacing:-.6px}header svg{background:#11665f;border-radius:10px;padding:5px}small,footer,.muted{color:#5b7186;font-size:13px}h1,h2,p{margin:0}h1{font-size:21px}h2{font-size:16px}section,aside{background:white;border:1px solid #dce4ec;border-radius:16px;box-shadow:0 4px 13px #15395905}section,aside{padding:18px}aside{margin-bottom:16px}button,input,select{font:inherit;border:1px solid #d2dde6;background:#fff;border-radius:8px;color:inherit;padding:8px 13px;min-height:39px;max-width:100%}button{font-weight:550;cursor:pointer}button:hover{border-color:#198779}button:disabled{opacity:.48;cursor:default}button.on{background:#ddf3ed;color:#066553;border-color:#b4ded6}#start{background:#106f64;color:white;border-color:#106f64}#stop{color:#a03232}
 main{max-width:1180px}nav{margin:16px 0}aside{background:#153b46;color:white}aside small{color:#bdd9de}
 .grid{display:grid;grid-template-columns:minmax(290px,34%) minmax(0,1fr);gap:16px}
 #list{max-height:59vh;overflow:auto;margin-top:12px}#list button{display:block;text-align:left;width:100%;margin-bottom:7px}
 #list small{display:block;font-weight:400;margin-top:3px}.warn,#problem{color:#97411b}.good{color:#006955}
 #problem:empty{display:none}#problem{padding:10px;background:#fff1dd;border-radius:8px;margin:10px 0}
 #table{max-height:39vh;overflow:auto}table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:8px;border-bottom:1px solid #e6edf1}th{background:#f1f5f8;position:sticky;top:0}
-tr.need{background:#ebf8f5;color:#005c54}p,footer{margin:12px 0}#share{padding:12px 0;border-top:1px solid #dae3ea;margin-top:12px}
+tr.need{background:#ebf8f5;color:#005c54}p,footer{margin:12px 0}#next{display:block;margin-top:12px}
 #badge{color:#075e55;background:#def4ef;padding:5px 12px;border-radius:16px}#empty{padding:60px 12px;text-align:center}#detail,aside,button{overflow-wrap:anywhere}
 [hidden]{display:none!important}@media(max-width:750px){.grid{grid-template-columns:1fr}#list{max-height:240px}}
 </style>
@@ -16,6 +16,7 @@ tr.need{background:#ebf8f5;color:#005c54}p,footer{margin:12px 0}#share{padding:1
 <header><div class="row"><svg width="35" height="35" viewBox="0 0 28 28"><path d="M1 14H6L10 5L15 23L20 9L23 14H27" fill="none" stroke="white" stroke-linejoin="round" stroke-width="2.5"/></svg><strong>Omni EEG</strong></div><small>第 03 / 11 步　·　数据获取与处理</small></header>
 <aside><div class="bar"><h1>选择设备并开始采集</h1><span id="badge"></span></div>
 <p id="needs"></p><small id="active"></small></aside>
+<p class="muted">设备连接后，同一系统账户下的所有本机应用都能直接读取指标和原始脑电。</p>
 <div id="problem" role="alert"></div>
 <div class="grid">
 <section><div class="bar"><h2>可用设备</h2><button id="scan">扫描真实设备</button></div>
@@ -28,9 +29,7 @@ tr.need{background:#ebf8f5;color:#005c54}p,footer{margin:12px 0}#share{padding:1
 <p id="info"></p>
 <div id="table"><table><thead><tr><th>通道</th><th>电极位置</th><th>本次需求</th><th>信号质量</th></tr></thead><tbody id="rows"></tbody></table></div>
 <button id="confirm" hidden>已核对实际接线，确认映射</button>
-<div id="share" hidden><div class="row"><button id="metrics"></button><button id="raw"></button></div>
-<p class="muted">开启后，同一系统账户的本机应用可读取相应数据。核对本步只需指标共享。关闭共享会停止相应读取。</p>
-<strong id="next"></strong></div></div></section>
+<strong id="next" hidden></strong></div></section>
 </div><footer>关闭页面或查看其他设备不会停止采集。断开设备会同时停止其他应用对该设备的读取。</footer>
 </main>
 <script>
@@ -39,7 +38,7 @@ const $=id=>document.getElementById(id)
 const put=(id,text)=>$(id).textContent=text
 const source=s=>({sdk:'真实',virtual:'虚拟',replay:'公开回放'})[s]||s||'来源待核实'
 const join=a=>a.join('、')||'无'
-let view,chosen='',busy=false,signature='',pending=null,timer
+let view,chosen='',busy=false,signature='',pending=null,timer,lastAction=''
 function compare(d,live){
  const required=view.requirement.sites.filter(x=>x.required).map(x=>x.site)
  const names=d.channels.map(r=>r.site?.toUpperCase()).filter(Boolean)
@@ -65,7 +64,7 @@ function render(){
  put('active','当前设备　'+join(active.map(a=>source(a.provenance)+' · '+a.label+(a.connected?'（已连接）':'（等待信号）'))))
  put('badge',current?'正在查看 · '+source(current.source):'未选用')
  put('scan',scan==='scanning'?'取消扫描':'扫描真实设备')
- put('hint',({scanning:'正在查找设备…',empty:'未发现设备，请检查电源和蓝牙。',permission:'未取得蓝牙或操作权限。',timeout:'扫描超时，请重试。',cancelled:'已取消扫描',found:'已完成扫描',busy:'设备正忙，请稍后重试。'})[scan]||(scan?'扫描未完成。':'真实、虚拟与回放均可选择。'))
+ put('hint',({scanning:'正在查找设备…',empty:'未发现设备，请检查电源和蓝牙。',permission:'系统未允许访问蓝牙，请检查系统蓝牙权限。',timeout:'扫描超时，请重试。',cancelled:'已取消扫描',found:'已完成扫描',busy:'设备正忙，请稍后重试。'})[scan]||(scan?'扫描未完成。':'真实、虚拟与回放均可选择。'))
  const all=[...active.map(a=>devices.find(d=>d.id===a.id)||{...a,source:a.provenance,channels:[]}),
    ...devices.filter(d=>!active.some(a=>a.id===d.id))]
  const listKey=JSON.stringify([all,active,chosen])
@@ -95,9 +94,9 @@ function render(){
  if(!item)return
  const live=current?.id===chosen,d=live?current:item
  put('title',source(d.source)+' · '+item.label)
- put('identity',chosen+(a?'　·　指标共享'+(a.share.metrics?'已开':'已关')+'　·　原始共享'+(a.share.raw?'已开':'已关'):''))
+ put('identity','设备标识　'+chosen)
  $('start').hidden=live
- $('stop').hidden=$('share').hidden=!live
+ $('stop').hidden=$('next').hidden=!live
  put('start',a?'选用已连接设备':'连接并开始采集')
 
  const issue=compare(d,live)
@@ -105,7 +104,7 @@ function render(){
  put('match',(issue||(live?'实际点位、采样率和质量符合要求':'声明匹配，连接后复核'))+(optional.length?'　可选缺少 '+join(optional):''))
  $('match').className=issue?'warn':'good'
  put('basis',live?'本次实测 · '+(d.overall||'质量待核实'):'连接前预览 · '+(d.basis||'选用后核对实际映射'))
- put('info',(live&&Number.isInteger(d.cursor)?'样本位置 '+d.cursor+'　·　':'')+(d.hz?d.hz+' Hz':'采样率待核实')+'　·　'+d.channels.length+' 个已列通道　·　参考 '+(d.reference==='device'?'设备参考':d.reference||'未提供'))
+ put('info',(live&&Number.isInteger(d.cursor)?'样本位置 '+d.cursor+'　·　':'')+(d.hz?d.hz+' Hz':'采样率待核实')+'　·　'+d.channels.length+' 个已列通道　·　'+(d.reference==='device'?'设备参考':'参考　'+(d.reference||'未提供')))
  $('rows').replaceChildren()
  for(const r of d.channels){
    const tr=$('rows').insertRow(),s=r.site?.toUpperCase()
@@ -114,12 +113,9 @@ function render(){
    for(const v of [r.name,r.site||'未配置',need,live?((r.quality||'待核实')+(r.valid===false?' · 无效':'')):'连接后核实'])tr.insertCell().textContent=v
  }
  $('confirm').hidden=!live||!d.confirmable
- if(live){
-   for(const k of ['metrics','raw'])put(k,(d.share[k]?'关闭':'开启')+(k==='metrics'?'本机指标共享':'原始脑电共享'))
-   put('next',!d.ready?'请先核对上方匹配与质量。':!d.share.metrics?'请开启本机指标共享以核实读数。':'请回复「已开始」，由助手核对本次共享读数。')
- }
+ if(live)put('next',d.ready?'已连接，可以核对本次读数。':'请核对上方点位、采样率和信号质量。')
 }
-const controls=['scan','create','start','stop','metrics','raw','confirm']
+const controls=['scan','create','start','stop','confirm']
 function action(button){
  const key=button==='scan'||button==='create'?'':chosen
  return view?.actions.find(a=>a.button===button&&a.id===key)
@@ -142,14 +138,18 @@ async function refresh(){
    if(!response.ok)throw Error(data.error||'请刷新后重试。')
    view=data
    let message=view.error
-   if(!view.enabled)message='当前设备组件仅支持查看，无法核验页面点击。请由助手检查兼容版本。'
-   if(pending&&view.outcome!==pending.before)pending=null
+   if(!view.enabled)message='当前设备组件缺少本机直读或网页操作接口，请由助手检查更新。'
+   if(pending&&view.outcome!==pending.before){
+     lastAction=pending.label
+     pending=null
+   }
    if(pending&&performance.now()-pending.time>20000){
      message='未收到操作结果，请先核对当前设备。'
      pending=null
    }
-   put('problem',message)
+   put('problem',message&&lastAction?lastAction+' · '+message:message)
    if(!chosen&&view.current)chosen=view.current.id
+   if(!message)lastAction=''
    render()
  }catch(e){
    view=null
@@ -168,8 +168,7 @@ function activate(event){
  const button=event.currentTarget
  const plan=action(button.id)
  if(!plan||pending||button.disabled||button.hidden||!button.getClientRects().length)return
- if(!event.isTrusted||window.top!==window||document.visibilityState!=='visible'||
-    !document.hasFocus()||!navigator.userActivation?.isActive){
+ if(!event.isTrusted||window.top!==window||!navigator.userActivation?.isActive){
    put('problem','请在当前设备页直接点击操作。')
    return
  }
@@ -183,7 +182,7 @@ function activate(event){
  field.value=plan.intent
  form.append(field)
  document.body.append(form)
- pending={before:view.outcome,time:performance.now()}
+ pending={before:view.outcome,time:performance.now(),label:button.textContent}
  buttons()
  form.submit()
  field.value=''

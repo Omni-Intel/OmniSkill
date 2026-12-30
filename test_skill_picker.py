@@ -1,5 +1,5 @@
 """Run with a sibling Runtime checkout on sys.path (tests + websockets).
-Uses Runtime's own foreground fixture, never touches installed devices."""
+Uses Runtime's local peer fixture without foreground privileges or installed devices."""
 import http.client
 import json
 import secrets
@@ -10,7 +10,7 @@ import sys
 import tempfile
 import threading
 import unittest
-from unittest.mock import patch
+from unittest.mock import patch, MagicMock
 
 sys.path.insert(0,str(Path(__file__).parent/'skills/omni-eeg/scripts'))
 import runtime_device_manager as m
@@ -80,6 +80,79 @@ class PickerTest(unittest.TestCase):
             with self.assertRaises(ValueError):picker.dispatch(dict(action='connect',id='x'))
 
 
+    def test_no_switches_or_implicit_start(self):
+        class Relay:
+            caps=dict(methods=[],virtual_devices=[],profiles=[])
+            def call(self,method):
+                if method!='devices.managed.list':raise AssertionError(method)
+                return []
+        with tempfile.TemporaryDirectory() as temp:
+            path=Path(temp)/'input.omnirequirements'
+            path.write_text(json.dumps(dict(schema=m.REQUEST_SCHEMA,minHz=100,sites=[dict(site='CZ',required=True)])))
+            picker=m.Picker(Relay(),path)
+            snap=picker.snapshot()
+            self.assertIsNone(snap['current'])
+            snap['devices']=[dict(id='x')]
+            self.assertIn(('start','x','devices.connect',dict(key='x',start=True),''),list(picker.plans(snap)))
+            snap.update(active=[dict(id='x',epoch='one')],current=dict(id='x',epoch='one'))
+            self.assertEqual([a[2:] for a in picker.plans(snap) if a[1]=='x'],
+                             [('devices.disconnect',dict(key='x'),'one')])
+            page=Path(m.__file__).with_name('device_picker.html').read_text()
+            for control in ('metrics','raw','share'):
+                self.assertNotIn('id="'+control+'"',page)
+
+    def test_capability_upgrade(self):
+        methods=['runtime.negotiate','runtime.health','runtime.capabilities',
+            'devices.managed.list','devices.managed.select','devices.connect','devices.release',
+            'devices.status','devices.quality','devices.confirmMapping','devices.disconnect',
+            'devices.scan.start','devices.scan.cancel','devices.scan.results',
+            'streams.subscribe','streams.next','streams.unsubscribe',
+            'channels.subscribe','channels.next','channels.revoke']
+        caps=dict(api_version='1.0',methods=methods,channels=dict(permission='local'),
+                  device_control=dict(policy='runtime-owner/1',browser_action='loopback-navigation/1',owner_lifetime='runtime'),
+                  source_sharing=dict(policy='local-open/1',metrics_default=True,raw_default=True))
+        m.probe.picker_capabilities(caps)
+        for change in [dict(source_sharing=dict(policy='manager-owner-epoch/2')),
+                       dict(device_control={}),dict(channels={}),dict(methods=methods[:-1])]:
+            with self.assertRaises(m.probe.Incompatible):
+                m.probe.picker_capabilities(dict(caps,**change))
+        with self.assertRaisesRegex(RuntimeError,'INVALID_RESPONSE'):
+            m.probe.picker_capabilities(dict(caps,methods=None))
+        self.assertEqual([json.loads(x)['method'] for x in m.probe._REQUEST.splitlines()],
+            ['runtime.negotiate','runtime.capabilities','runtime.health'])
+
+    def test_sdk_receipt(self):
+        selected=dict(id='x',source='sdk',epoch='one')
+        req=dict(sites=[dict(site='FZ',required=True)],minHz=250)
+        state=dict(device_id='x',provenance='sdk',epoch='one',connected=True,mapping_confirmed=True,
+                   connection_ready=True,hz=250,channels=[dict(name='CH1',site='FZ',valid=True,quality='良好')])
+        sdk=MagicMock()
+        reader=sdk.reader.return_value.__enter__.return_value
+        reader.status.return_value=state
+        reader.quality.return_value=state
+        receipt=(12345,dict(selected=selected,revision=1))
+        root=Path('/verified')
+        with patch.object(m,'runtime_sdk',return_value=sdk), patch.object(m.loader,'discover',return_value={}), \
+             patch.object(m,'read_requirements',return_value=(req,'digest')), patch.object(m,'state_receipt') as current:
+            current.return_value=receipt
+            result=m.manager_status(root,{},None)
+            self.assertTrue(result['ready'])
+            self.assertFalse(any('shar' in k for k in result))
+            reader.connect.assert_called_once_with('x')
+            reader.status.assert_called_once_with()
+            reader.quality.assert_called_once_with()
+            reader.disconnect.assert_not_called()
+            sdk.reader.return_value.__exit__.assert_called_once()
+            reader.quality.return_value=dict(state,epoch='two')
+            with self.assertRaisesRegex(ValueError,'SOURCE_CHANGED'):m.manager_status(root,{},None)
+            reader.quality.return_value=state
+            current.side_effect=[receipt,(12345,dict(selected=selected,revision=2))]
+            with self.assertRaisesRegex(ValueError,'SOURCE_CHANGED'):m.manager_status(root,{},None)
+
+    def test_error_detail(self):
+        error=m.probe.ApiError(dict(code='BLUETOOTH_PERMISSION',message='系统未允许蓝牙访问。',retryable=False))
+        self.assertEqual(error.detail('扫描'),'扫描 · BLUETOOTH_PERMISSION · 系统未允许蓝牙访问。')
+
 def integration():
     runtime = Path(sys.argv[-1]).resolve()
     sys.path.insert(0,str(runtime/'tests'))
@@ -99,9 +172,7 @@ def integration():
                 self.call('runtime.negotiate',versions=['1.0'])
                 self.role='local-app' if role.get('local_app') else 'reader'
                 self.pending={}
-                self.refresh()
-                if role.get('local_app'):
-                    self.caps['device_control']['browser_action']='loopback-navigation/1'
+                if self.role=='local-app':self.refresh()
             refresh=m.Relay.refresh
             def invoke(self,conn,revision):
                 # Component fixture only. Verify what Chromium really emitted.
@@ -128,7 +199,7 @@ def integration():
                 print(self.role if hasattr(self,'role') else 'init',method,flush=True)
                 try:return self.api.dispatch(method,params)
                 except api.Fault as exc:
-                    raise m.probe.ApiError(dict(code=exc.code,retryable=False)) from exc
+                    raise m.probe.ApiError(api.failure(exc.code)) from exc
         first=Actor(local_app=True)
         second=Actor(local_app=True)
         path=Path(tmp)/'test.omnirequirements'
@@ -139,16 +210,13 @@ def integration():
             threading.Thread(target=server.serve_forever,daemon=True).start()
             for command in sys.stdin:
                 if command.strip()=='stop':break
-                if command.strip()=='deny':hub.access.front=False
-                if command.strip()=='allow':hub.access.front=True
                 if command.strip()=='second':
-                    second.call('devices.connect',key='sim-band',consent=True)
+                    second.call('devices.connect',key='sim-band',start=True)
                     print('second OK',flush=True)
                 if command.strip()=='read':
                     d=picker.selected
                     readers=[Actor(reader=True),Actor(reader=True)]
                     for reader in readers:
-                        m.shared_match(reader.call('devices.shared.list'),d)
                         reader.call('devices.connect',key=d['id'])
                         assert m.status_match(picker.req,d,reader.call('devices.status'))['ready']
                     readers[0].call('devices.release')
