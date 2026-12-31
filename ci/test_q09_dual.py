@@ -14,9 +14,11 @@ def test_dual():
         p=d/key;p.write_bytes(content)
         o.update(file=key,sha256=g['sha'](p))
     r=json.loads((base/'q09-template.json').read_text())
-    art={n:digest(n) for n in ('omni-eeg.zip','OmniWave-Mac.zip','OmniWave-Windows.zip','OmniRuntime-1-mac-arm64.zip','OmniRuntime-1-windows-x64.exe',
+    art={n:digest(n) for n in ('omni-eeg.zip','OmniWave-Mac.zip','OmniWave-Windows.exe','OmniRuntime-1-mac-arm64.zip','OmniRuntime-1-windows-x64.exe',
         'omni-runtime-api1-windows-x64.json','omni-runtime-api1-mac-arm64.json','OmniRuntime-API-1.0-preview.3.zip')}
+    art['OmniWave-Windows.exe']=g['delivery']['V3_EXE']
     m=dict(engine='1',rule='Q09/1.4',release=digest('release'),cycle=digest('cycle'),frozenAt='2021-01-01T00:00:00Z',artifacts=art,platforms=['Mac','Windows'],hardware=False,publicOrigins=['example.org'],repos={k:digest(k)[:40] for k in ['wave','cloud','runtime','website','skill']},websiteSkill=dict(url='https://raw.githubusercontent.com/Omni-Intel/OmniSkill/'+digest('skill')[:40]+'/omni-eeg.zip',sha256=art['omni-eeg.zip']))
+    m['runtimeLatest']={p:dict(schema='omni.runtime.latest/2') for p in m['platforms']}
     m['sizes']={k:400 if 'Windows' in k else 200 for k in art}
     link='https://github.com/Omni-Intel/OmniSkill/tree/'+m['repos']['skill']
     m['skillEntry']=dict(promptHashes=[],treeSha256=digest('loaded'))
@@ -70,7 +72,7 @@ def test_dual():
             k=item['id'];tag=os+k
             if k=='A.second':app='two'
             t=1609459210+(1600 if os=='Windows' else 0)+n*20
-            item.update(status='PASS',actor=os+item['role'],cycle=r['cycle'],manifest=r['manifest'],start=t,end=t+15,mode='native-user',capture='native-user',physicalOS=True,os=os,remote='UU' if os=='Windows' else 'local',browser='Safari' if os=='Mac' else 'Edge',transport='internet',entry=link if k=='B.github' else 'https://example.org/store',source='licensed-replay' if k=='A.replay' else 'virtual',assisted=False,clicks=1,attempts=1,backs=0,copies=0,waitMs=0,explicit=True,healthy=True,componentPresent=k!='A.absent',downloads=0,installs=int(k=='A.runtime'),received=100,total=size,accessAfterExit=False,releaseId='lab.example.'+app+'/1.0.0/'+digest(app),artifact=art['omni-eeg.zip' if item['role']=='developer' else 'OmniWave-'+os+'.zip'],runtime=art[runtime])
+            item.update(status='PASS',actor=os+item['role'],cycle=r['cycle'],manifest=r['manifest'],start=t,end=t+15,mode='native-user',capture='native-user',physicalOS=True,os=os,remote='UU' if os=='Windows' else 'local',browser='Safari' if os=='Mac' else 'Edge',transport='internet',entry=link if k=='B.github' else 'https://example.org/store',source='licensed-replay' if k=='A.replay' else 'virtual',assisted=False,clicks=1,attempts=1,backs=0,copies=0,waitMs=0,explicit=True,healthy=True,componentPresent=k!='A.absent',downloads=0,installs=int(k=='A.runtime'),received=100,total=size,accessAfterExit=False,releaseId='lab.example.'+app+'/1.0.0/'+digest(app),artifact=art['omni-eeg.zip' if item['role']=='developer' else g['wave_name'](m,os)],runtime=art[runtime])
             for key in 'input output result firstBlock friction repeatedFields copy switches recovery hardware'.split():item[key]='synthetic control'
             write(item['screenshot'],tag+'.png',png(tag))
             f=item['facts']={}
@@ -92,7 +94,7 @@ def test_dual():
             if k in ('A.progress','A.cancel','A.offline','A.retry','A.slow','A.verify','A.runtime','A.health','A.reuse','B.reuse'):
                 f.update(loadedSource='reused' if k.endswith('.reuse') else 'bundled',runtimeRequests=0)
             if k in ('B.runtime','A.upgrade'):
-                f.update(loadedSource='online',runtimeRequests=2,signatureVerified=True,
+                f.update(loadedSource='online',runtimeRequests=2,integrityVerified=True,
                          indexSha256=art['omni-runtime-api1-'+target+'.json'],digest=item['runtime'])
             if k=='A.upgrade':
                 f.update(reason='incompatible',loadedSource='bundled',runtimeRequests=0,bundleVerified=True,
@@ -100,17 +102,17 @@ def test_dual():
             if k=='A.offline':
                 f['offlinePair']=dict(reason='missing',source='bundled',networkAvailable=False,runtimeRequests=0,version=m['engine'],platform=target,
                     digest=item['runtime'],indexSha256=art['omni-runtime-api1-'+target+'.json'],
-                    container=art['OmniWave-'+os+'.zip'],signatureVerified=True,apiNegotiated=True,healthy=True,
+                    container=art[g['wave_name'](m,os)],integrityVerified=True,apiNegotiated=True,healthy=True,
                     httpFallback=False,badSignatureFallback=False,expiredFallback=False,corruptFallback=False,missingFallback=False,downgrade=False)
             if k=='A.verify':
-                f.update(digest=item['runtime'],bytes=size,platform=target,version=m['engine'],signatureVerified=True,
+                f.update(digest=item['runtime'],bytes=size,platform=target,version=m['engine'],integrityVerified=True,
                          indexSha256=art['omni-runtime-api1-'+target+'.json'])
-                f['container']=art['OmniWave-'+os+'.zip']
+                f['container']=art[g['wave_name'](m,os)]
             if os=='Windows':
                 r['layers']['L2']['journeys'][os][item['role']].update(access='direct',controller='windows-codex')
                 item['remote']='direct'
                 if k=='B.host':f['client']='Codex'
-                if k=='A.verify':f.update(container=art['OmniWave-Windows.zip'],abi='313')
+                if k=='A.verify':f.update(container=art['OmniWave-Windows.exe'],abi='313')
             if k=='A.health':f['protocol']='omni.device-hub/2'
             if k=='A.resume':f['automatic']=True
             if k in ('A.health','A.reuse','A.secondResult'):f['instance']=digest(os+'-instance')
@@ -166,16 +168,19 @@ def test_dual():
         for key,value in [('client','Terminal'),('entry','upload'),('pasteSha256',digest('stale')),('commit','0'*40),('resolvedArchive','https://example.org/x'),('http',404),('loadedSkill','legacy'),('archiveSha256',digest('old')),('loadedTreeSha256',digest('old')),('pasteTime',1)]:
             invalid(os,'B.host',changes={key:value})
         invalid(os,'A.entry',{'os':other})
-        invalid(os,'A.entry',{'artifact':art['OmniWave-'+other+'.zip']})
-        invalid(os,'A.download',changes={'bodySha':art['OmniWave-'+other+'.zip']})
-        invalid(os,'A.verify',{'runtime':art['OmniWave-'+other+'.zip']})
-        invalid(os,'A.verify',changes={'digest':art['OmniWave-'+other+'.zip']})
+        invalid(os,'A.entry',{'artifact':art[g['wave_name'](m,other)]})
+        invalid(os,'A.download',changes={'bodySha':art[g['wave_name'](m,other)]})
+        invalid(os,'A.verify',{'runtime':art[g['wave_name'](m,other)]})
+        invalid(os,'A.verify',changes={'digest':art[g['wave_name'](m,other)]})
         invalid(os,'A.verify',changes={'bytes':size+1})
         pair=next(x['facts']['offlinePair'] for x in r['runs'][os] if x['id']=='A.offline')
         for flag in ('httpFallback','badSignatureFallback','expiredFallback','corruptFallback','missingFallback','downgrade'):
             invalid(os,'A.offline',changes={'offlinePair':dict(pair,**{flag:True})})
-        invalid(os,'A.offline',changes={'offlinePair':dict(pair,signatureVerified=False)})
-        invalid(os,'A.verify',changes={'signatureVerified':False})
+        invalid(os,'A.offline',changes={'offlinePair':dict(pair,integrityVerified=False)})
+        invalid(os,'A.verify',changes={'integrityVerified':False})
+        for step in ('A.verify','B.runtime','A.upgrade'):
+            invalid(os,step,changes={'signatureVerified':True})
+        invalid(os,'A.offline',changes={'offlinePair':dict(pair,signatureVerified=True)})
         invalid(os,'A.verify',changes={'version':'old'})
         invalid(os,'A.verify',changes={'loadedSource':'online'})
         invalid(os,'A.verify',changes={'runtimeRequests':1})
