@@ -32,10 +32,13 @@ def entry_points():
     repo=Path(__file__).resolve().parent
     skill=repo/'skills/omni-eeg'
     guide=(repo/'新手指南.md').read_text()
-    assert re.findall(r'^### ([0-9]{2})',guide,re.M)==[f'{i:02}' for i in range(1,12)]
-    assert '选用已连接设备' in guide and '连接并开始采集' in guide
+    assert re.findall(r'^### ([0-9]{2})',guide,re.M)==[f'{i:02}' for i in range(1,6)]
+    assert '导入本地应用' in guide and '选择设备' in guide
     instructions=(skill/'SKILL.md').read_text()
-    assert 'manager --status --requirements' in instructions
+    assert 'manager --status --requirements' in (skill/'references/devices.md').read_text()
+    for text in (instructions,guide,(skill/'references/creator-workflow.md').read_text()):
+        assert 'manager --open' not in text and '十一步' not in text
+    assert '不打开设备页' in instructions
     assert not hasattr(devices,'main') and not hasattr(devices,'session')
     with tempfile.TemporaryDirectory() as tmp:
         def invoke(*args):
@@ -51,7 +54,7 @@ def entry_points():
             assert result.returncode and not result.stdout and 'manager --open --requirements' in result.stderr
             assert '--status' in result.stderr and 'Traceback' not in result.stderr
         assert not list(Path(tmp).iterdir())
-    print('PASS manager only for device selection and status, no implicit capture, 11 guide steps')
+    print('PASS manager only for device selection and status, no implicit capture, 5 guide steps')
 
 
 def installed(fixture):

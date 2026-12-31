@@ -26,7 +26,7 @@
 
 - 前端写入一次 `const D=/*SESSION*/null;`。D.blocks 每项包含 t（秒）、bands（δ、θ、α、β、γ 相对功率）、spectrum、label。D.pred 与完整两秒窗对齐，来自第一个模型。D.source、D.name、D.model 标明来源。模板额外包含 `/*COMPARE*/` 时，D.comparisons 提供各组合的 device、model、outputs、score、reason。仅在需要时嵌入。用 textContent 显示文件名和标签，不引入外部服务。
 - check.py 从标准输入读 JSON 数组，每项含 device、model、t、bands、prediction。标准输出只能是等长 JSON 数组，每项必须带布尔 ok。测试用户目标、边界和异常，尽量直接执行应用实际逻辑，避免重写同一计算当作验证。检查界面实际使用的数据，另测交互。测试替身无法验证浏览器画面和声音。
-- 非零退出先查错误和 app-tests.json。修复根因后换输出目录重试，不放宽断言来求通过。检查 app.html 的数据注入与交互，第 11 步获准交付后必须运行 `./brain release work/trial-01`。它校验结果与制品后再发布。旧版本没有 release 时，先核对测试数量、每条 ok 以及输出与输入一致，再执行 `./brain deploy work/trial-01 --target local`。核对 dist/index.html。勿分享整个工作目录，里面有原始数据。发布页仍可能含特征和标签。
+- 非零退出先查错误和 app-tests.json。修复根因后换输出目录重试，不放宽断言来求通过。检查 app.html 的数据注入与交互，第 5 步获准交付后必须运行 `./brain release work/trial-01`。它校验结果与制品后再发布。旧版本没有 release 时，先核对测试数量、每条 ok 以及输出与输入一致，再执行 `./brain deploy work/trial-01 --target local`。核对 dist/index.html。勿分享整个工作目录，里面有原始数据。发布页仍可能含特征和标签。
 - 只报告实测结果、可打开文件和未验证范围。云端为模拟回执，只有用户要演练时才用 --target cloud，不给出虚假线上地址。
 
 ## 联动中断与证据

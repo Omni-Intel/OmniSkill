@@ -16,7 +16,7 @@ def build(destination):
     scripts={'scripts/'+name for name in install_global.FILES}
     docs={'SKILL.md','agents/openai.yaml'}
     docs.update('references/'+name for name in (
-        'agent.md','build.md','consumer-ux.md','delivery.md','design.md','device-layout.md',
+        'agent.md','build.md','consumer-ux.md','creator-workflow.md','delivery.md','design.md','device-layout.md',
         'devices.md','eeg-input.md','experiments.md','labels.md',
         'layout.example.json','memory.md','models.md','monitor.md','omni-app.md','omnieeg.md',
         'runtime.md','simulation.md'))

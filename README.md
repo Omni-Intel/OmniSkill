@@ -1,32 +1,16 @@
-# Omni EEG · GitHub 源码内测候选
+# Omni EEG Skill · 五步创作
 
-本候选使用本轮 Runtime 和内置 SDK。Skill 只携带启动和校验工具。当前组件就绪时不查新、不下载。缺少组件或本轮所需接口时，用户同意后由助手获取并验证当前平台的最新稳定版。若发布通道尚未开放，保留现有环境并说明停点。
+在 Codex、WorkBuddy 等 AI 工具里开发。说想法 → 定玩法 → 做应用 → 检查打包 → 导入 Wave 试玩。开发期间无需连接设备或打开设备页。见[新手指南](新手指南.md)。
 
-第 03 步由 Skill 在 Agent 内打开本机 HTML 设备页。需要 Runtime 提供 `device_control.browser_action = loopback-navigation/1`、`source_sharing.policy = local-open/1` 和官方本机 SDK。安装 Skill 本身不会更新 Runtime。
+安装或更新时，把 [当前 Skill 目录](skills/omni-eeg) 的 GitHub 链接发给你的 AI 助手，请它把该目录安装为 omni-eeg，保留原有修改并确认加载版本。新对话可以说「帮我做一个信号变强时花朵亮起来的应用」。[源码清单](SOURCE_PROVENANCE_FIVE.json)用于核对安装文件。
 
-连接设备后，同一系统账户下的所有本机应用均可通过官方 SDK 直接读取指标、控制事件和原始脑电，无需逐应用注册或授权。关闭页面或退出应用只结束自己的读取。明确断开设备会停止该来源的采集，所有应用随即停止读取。换源或重连后重新核验，不能沿用旧读数。
+[五步创建与验包](skills/omni-eeg/references/creator-workflow.md)使用 v3，普通 Wave 打开「应用 → 导入本地应用」，选择交付的 .omniapp。详情展示所需点位与最低采样率，再由本人选择真实设备或虚拟设备。多人按 playerInputs 逐一核对。打包不等于实测，导入不等于发布。
 
 本源码为内测，发布与再分发须经权利方授权。本地创作与运行不依赖测试后台。本人可任选实际满足声明点位、采样率和质量的真实设备、随机模拟或合法公开回放，分别真实标明来源；原始脑电默认留在本机。
 
-## 新作品默认 v3 · 普通 Wave
-
-普通十一步创作先完成 [creator 阶段门禁](skills/omni-eeg/references/creator-workflow.md)，再以 `brain creator create` 创作可改写工程；专业独立作者仍可用通用 `brain platform create`，也可用 `--entry` 指向作者已有的网页与本机模型。按[作品规范](skills/omni-eeg/references/omni-app.md)提交封面、玩法、人数和有序输入要求，双人各自声明 playerInputs。历史原件独立保留。需要迁移时以新工程验证。
-
-## 开始创作
-
-安装入口：[当前提交的 Skill 源码](skills/omni-eeg)。安装时按本页所链接的来源清单核对，不需要手动下载或导入 ZIP。Apple 芯片 Mac 的启动器是此项目自有配套文件，可由 `native/mac/build.sh` 构建；它不是 Runtime 或 Python 安装包。源树摘要及来源见 [SOURCE_PROVENANCE_20261230.json](SOURCE_PROVENANCE_20261230.json)。
-
-从 GitHub 固定版本页面复制安装指令或版本链接，粘贴到 WorkBuddy 普通空白对话，请助手安装全域脑电 Skill。助手按客户端安全流程取得指定 GitHub 源码提交与 skills/omni-eeg 子目录，核对源码树摘要和实际加载版本；普通用户无需下载或导入 ZIP。已有同版可复用，遇到冲突先保留原文件并征求确认。新开对话输入「我要开发一个脑电应用。」。详见[创建者安装验收](docs/product/SKILL_INSTALL.md)。
-
-[Omni EEG Skill](skills/omni-eeg/SKILL.md) 按五阶段十一步引导创作。第 02 步确认指标和点位。作品按目标确定输入、采样率、算法和模型，见[两份可重建的工程示例](skills/omni-eeg/references/omni-app.md)。第 03 步由助手检查共享 Runtime，传入第02步确认的结构化点位和最低采样率，并在 Agent 内打开 Skill 的本机 HTML 设备页。本人选择并连接设备，核对实际输入，无需打开 Wave。操作失败时说明操作名、错误码及原因。
-
-第 04–06 步分别检查实际点位、质量和预处理，第 07 步由本人确认模型、规则或无模型，第 08 步执行本任务具体验证。换设备会使相关旧记录失效；每步显示结论或不适用理由，不能跳到09。规则演示无需下载权重。模拟信号仅验证软件流程，不能代替真人校准或模型验证。参阅[设备与环境](skills/omni-eeg/references/devices.md)和[模型与算法](skills/omni-eeg/references/omnieeg.md)。
-
-第 09 步检查工程、使用普通创作门禁 creator pack/verify-package 绑定实际功能入口和已验证依赖并验原包。在普通 Wave 的「应用 → 导入本地应用」打开同一作品，核对封面、玩法和输入详情。本人可任选实际满足点位、采样率和质量的真实或虚拟设备，明确标明来源。第 10 步核对本次输入、试用与停止。第 11 步按验过的包和摘要做本机交付。线上投稿须另外确认。
-
 [普通 Wave 创作与导入](skills/omni-eeg/references/omni-app.md)
 
-## 本机设备和数据读取
+## 单独的设备与数据任务（创作无需操作）
 
 同一系统用户下，Skill 和 Wave 复用一个 [OmniRuntime](https://github.com/Omni-Intel/OmniRuntime)。Skill 按 API 1.0 和当前实际能力复用本机已核验的服务。有输入的作品需核对当前服务的通道能力。Apple 芯片 Mac 通过原生入口核验 Runtime 自带的私有运行环境。Windows x64 复用 Runtime 安装包内已经核验的共享私有解释器；缺失时自动获取同一个官方 Runtime 安装包。无需手动安装 Python，不修改系统解释器或 PATH。系统保护、权限或文件异常时停止。Windows 实机与真机采集尚未验收。
 
@@ -69,3 +53,5 @@ Windows 使用 py -3.12 或已核实的 Python 3.12 x64 解释器完整路径。
 测试输出 1024 维编码的摘要，没有专注、情绪或意图分类。虚拟窗口按加速顺序运行，不能据此推断真机实时性能。
 
 ## 在 Codex 中开始
+
+安装后输入「用 $omni-eeg 带我做一个脑电应用」。

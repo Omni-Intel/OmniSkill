@@ -363,7 +363,7 @@ def run_tool(args):
         print('brain runtime manager (--open | --status) --requirements <本次需求文档绝对路径>')
         raise SystemExit(0)
     if args[:1]!=['app'] and args not in (['status'],['state']):
-        raise SystemExit('请使用 Skill 第 03 步设备页。由助手用 brain runtime manager --open --requirements <本次需求文档绝对路径> 打开，使用 --status 配合同一需求核对点位与质量。')
+        raise SystemExit('独立设备诊断请使用 Skill 设备页。由助手用 brain runtime manager --open --requirements <本次需求文档绝对路径> 打开，使用 --status 配合同一需求核对点位与质量。')
     os.environ["UV_PYTHON_DOWNLOADS"]="never"
     try:root,_=ensure()
     except (ValueError,OSError,RuntimeError) as e:raise SystemExit(str(e))

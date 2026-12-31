@@ -1,31 +1,26 @@
-# 普通创作者 · 逐步验证再建工程
+# 五步创作 · 助手操作手册
 
-此入口供普通 Skill 十一步引导使用，低层平台 SDK/包格式仍开放。此门禁只验证本任务的创作阶段证据，不赋予设备、原始数据或上传权限，也不能证明 Agent 转述的用户确认必然真实或代替真实 GUI/真人验收。
+只在自己的 AI 工具里开发。以下是助手执行的命令，不是要求用户逐条完成的操作。不打开设备网页，不依赖连接状态，禁止模拟设备就绪或真人验收。复用宿主可信解释器运行 scripts/brain，命令路径见 SKILL.md。任务目录、下列文件和工程由助手创建。普通单人示例中的点位和速率需替换为本次实际需求。
 
-## 01–03 · 确认目标和需求
+## 1 说想法 · 2 定玩法
 
-助手创建本次独立任务目录（非最终 `.omniapp` 的资源目录），保存第02步已确认的 `.omnirequirements`。目标、输入需求、是否需要脑电，由本人确认；不要用没有设备、沉默或 `已切换` 代替确认。已选择实际输入后，按[设备手册](devices.md)打开 Skill 设备页；本人选择并连接设备。连接设备后，同一系统账户下的所有本机应用均可通过官方 SDK 直接读取指标、控制事件和原始脑电，无需逐应用注册或授权。
+确认目标、反馈规则或模型及局限。在独立任务目录写入 UTF-8 input.omnirequirements。例如
 
-以下 `brain` 均指本 Skill 的已核验平台入口，用户不需要敲命令。示例的路径、位置及速率仅供解释，不是默认值。普通脑电作品进入第03之前，运行：
-
-```text
-brain creator begin --project 任务目录 --goal 本人已确认的目标 --purpose eeg --requirements 本次需求文档 --confirmed
-brain runtime manager --open --requirements 本次需求文档
+```json
+{"schema":"omni.runtime.device-requirements/1","sites":[{"site":"FZ","required":true},{"site":"CZ","required":true}],"minHz":250}
 ```
 
-`--purpose eeg|display|rule|model|no-input` 依任务选择；普通脑电创意若尚未选算法用 `eeg`，07再由本人决定；纯手动作品 `no-input` 不传需求文件、不安装设备组件，仍逐项显示 N/A 和后续实际验收。项目状态在任务目录的隐藏本地文件，不进入作品资源目录，不共享用户设备信息。相同已确认需求恢复时复用已验证步骤；需求修改需要重新确认，不继承旧状态。
+本人确认方案后执行 `brain creator begin --project 任务目录 --goal 目标 --purpose eeg --requirements input.omnirequirements --confirmed`。确认无脑电输入才改用 --purpose no-input 并省略 --requirements。需求文件只用于本地校验。所需设备由 Wave 根据最终包的 input 判断。恢复时用 creator status --project 任务目录，历史记录不证明当前设备可用。
 
-## 04–08 · 独立证据而非跳步
+## 3 做应用
 
-每条命令获得真实返回后，先向本人展示 `title`、`verdict`、一条 `summary` 和必要的可理解证据，再执行下一条。每步单独一轮。先展示本步实际结果并结束本轮，收到继续意图后只进入相邻一步。快捷回复仅可指向相邻动作，不能预填“已完成”。继续不等于授权、验收或选型确认。若任何一步非零或无证据，展示实际停点和恢复动作，不能直接跳到09。`brain creator status --project 任务目录` 可查看记录。切换设备后先重新核对04，不能把“已切换”视作后面步骤通过；05–08旧证据自动失效。操作失败保留停点并说明原因。
+完成原型并按下列命令验证实际代码。后续命令都在 creator 子命令后加 `--project 任务目录`。文件路径相对任务目录。
 
-- 04 `brain creator step04 --project 任务目录` 核对本次页面选择与 SDK 实际连接、点位、速率、需求及来源和连接代次。缺必需点位或映射未知时说明具体原因，停在本步。
-- 05 `brain creator step05 --project 任务目录` 独立查询同一来源的必要通道质量。状态不证明采样连续性。质量不足停步，来源改变回 04。
-- 06 写 `prepare.json`：`mode` passthrough（无需额外处理）/implementation（真实预处理）、`method`、`reason`、`requiredMetadata`（可包含 unit/reference/rawContinuity）、`artifacts`、`adapter`、`delivery`。直通时后三项分别为 `[]`, `null`, `{}`，实际检查元数据并报告N/A。预处理实现须声明实际文件/适配函数及最终作品功能文件对应关系，使用 `brain creator step06 --project 任务目录 --plan prepare.json --fixtures 预先定义的输入与输出期待.json`。可信Skill实际调用算法并验证输出，不信作者自报通过。必要元数据未知、连续原始采样未取得证据则阻断，不能拿合成冒充真人采集。
-- 07 阐明适合本任务的规则、模型或不需要模型及限制，**本人确认后**创建 `choice.json`。`kind` none/rule/model、`name`、`reason`、`validationScope` component-only/human-required/live-raw-required、`artifacts` 本任务实际代码与依赖相对文件路径数组、`adapter` 实际调用 `{ "path":"模型或薄适配器文件", "function":"实际导出的函数名" }`，以及 `delivery` 下述功能资源绑定。执行 `brain creator step07 --project 任务目录 --choice choice.json --confirmed`。无需脑电的话，适配器、交付绑定为null，资源为空，选型kind=none，不强制装模型。
-- 08 执行 `brain creator step08 --project 任务目录 --fixtures 预先定义的实际正反输入及期待.json`。必须实际调用07选定的函数并由可信驱动独立判断输出与异常拒识，不能拿固定α/β演示或作者`passed`字符串代替。当前内部阶段本人明确选Runtime虚拟设备，可以完成真实软件创作、独立合成算法验证及最终真实GUI验收；不因未来真人使用目标强制做人体校准或物理采集。实际人体效果单独标未验。仅若本人明确要求本次创建前必须取得真人校准/真实连续数据，尚缺对应证据时才停在08，不用合成测试报通过。纯展示仍验证输入输出和失效拒识，无脑电输入才明确N/A。旧版自报PASS阶段记录保留在旧目录，新建任务目录重新核验，不能继承。
+- `brain creator prepare --project 任务目录 --plan prepare.json`。直通示例 `{"mode":"passthrough","method":"原样","reason":"规则直接计算","requiredMetadata":["unit","reference"],"artifacts":[],"adapter":null,"delivery":{}}`。元数据需求留待运行时检查。使用 implementation 时列出 artifacts、adapter、delivery 并加 --fixtures 预处理用例.json。无输入时省略 --plan。
+- `brain creator choose --project 任务目录 --choice choice.json --confirmed`。沿用本人确认的方案，声明 kind 为 none/rule/model，填写 name 和 reason，validationScope 选 component-only/human-required/live-raw-required 之一，artifacts 为代码依赖路径数组，adapter 为 {"path":"adapter.cjs","function":"run"}，delivery 见下文。无输入用 none、空数组、adapter 和 delivery 均为 null。
+- `brain creator test --project 任务目录 --fixtures cases.json`。无输入省略 --fixtures。此处只验证组件，若需真人、原始样本或校准，在交付中标明尚未验证，不能宣称效果达标。
 
-### 06/08 可信验证契约：实际数据，而非自报通过
+### 可信验证契约：实际数据，而非自报通过
 
 由助手根据本次真实任务，在运行前固定 UTF-8 fixture 文档，定义两个以上不同的实际数据输入、正常预期与异常拒识要求。不要编造人体样本；用明确标注的合成数据，选择合理任务相关的规则与期待，不能降低真实用户目标。示例仅解释结构，具体算法、输入和预期必须按用户任务改写：
 
@@ -38,18 +33,24 @@ brain runtime manager --open --requirements 本次需求文档
 
 正例 `expect` 是对实际 `output` 的 JSON Pointer（空路径表示整体输出）断言，支持 `eq/value`、数值 `approx/value/absTolerance`、`range/minimum/maximum`；针对任意标量、数组、对象和不同模型自主定义。至少一项正常和一项异常输入，预期在运行前记录并哈希，禁止通过空阈值、复制同输入或作者的passed字段伪过。异常必须返回明确拒识及空反馈。允许多个正常输入验证真实变化，而非固定单一模板指标。
 
-实际适配器仅收到该用例的 `input`，不收到用例类别、预期、challenge、测试报告或凭据；Skill在隔离临时目录复制校验已确认的实际资源后真实调用所声明 Python/JS 函数。薄适配器可调用任何本机获准且可复现的模型/算法/资源；函数返回 `{"schema":"omni.creator-adapter-output/1","accepted":true,"output":<实际计算的JSON结果>}` 或拒识时 `{"schema":"omni.creator-adapter-output/1","accepted":false,"output":null}`。这是数据接口，不是作者的测试报告。不得输出`passed`回执或事先写死正反答案。可信驱动实际计算断言与拒识结果，前后比对代码、权重、适配入口、fixture、驱动摘要及同一当前来源/epoch和需求，将实际合成输出和摘要保存到任务目录（不入包）。任何变更或运行失败都不通过。独立的实际作者/消费者验收仍必须证明最终作品真实调用所选实现，不能宣称对故意造假的本地代码或虚假的测试期待有全能防护。本地测试执行不是OS沙箱，不运行未经本人同意的陌生代码，不上传脑电或传凭据。
+实际适配器仅收到该用例的 `input`，不收到用例类别、预期、challenge、测试报告或凭据；Skill在隔离临时目录复制校验已确认的实际资源后真实调用所声明 Python/JS 函数。薄适配器可调用任何本机获准且可复现的模型/算法/资源；函数返回 `{"schema":"omni.creator-adapter-output/1","accepted":true,"output":<实际计算的JSON结果>}` 或拒识时 `{"schema":"omni.creator-adapter-output/1","accepted":false,"output":null}`。这是数据接口，不是作者的测试报告。不得输出`passed`回执或事先写死正反答案。可信驱动实际计算断言与拒识结果，前后比对代码、权重、适配入口、fixture、驱动摘要及本次需求，将实际合成输出和摘要保存到任务目录（不入包）。任何变更或运行失败都不通过。独立的实际作者/消费者验收仍必须证明最终作品真实调用所选实现，不能宣称对故意造假的本地代码或虚假的测试期待有全能防护。本地测试执行不是OS沙箱，不运行未经本人同意的陌生代码，不上传脑电或传凭据。
 
-### 07–09 绑定真实功能交付依赖
+### 绑定真实功能交付依赖
 
 选择声明的 `delivery` 包括 `entry` 最终HTML路径、`entrySource` 任务目录内实际原型HTML路径、`entryMode`（`route` 核对script/src及事件属性等功能入口路由；算法内嵌或复杂入口用 `exact` 并将完整HTML文件列入功能映射）、`files` 对象（最终作品内相对路径→本任务中确切已选源资源路径，例如 `{"model/predict.mjs":"prototype/predict.mjs"}`）、`models`（实际最终manifest模型清单数组；无需模型时为空）。预处理实现计划的 `delivery` 仅是相同路径映射。作者测试专用薄适配器不必随包分发，但真实被测并供作品消费的算法、权重、加载器、预处理、功能代码及入口都要正确声明；若代码/权重有合法转换，先实际验证转换后的最终实现及其对应资源，不可把不同结果冒充同一个模型。纯文字或CSS的UI修改如不改变功能路由和功能文件，可直接重打包，但新包仍要实际试玩；原生入口路由签名是保守变更检验，不能代替独立代码审查及GUI实际消费验证。
 
-## 09 · 机器门禁建工程
+新建时执行 `brain creator create --project 任务目录 -- app --id lab.demo.flower --name 花园 --author 作者 --kind trigger --sites FZ,CZ --min-hz 250`。已有自编 HTML 用 --entry main.html，省略 --kind。无输入用 --no-input，省略 --kind、--sites 和 --min-hz。修改已有工程后可用 creator review-app --project 任务目录 --app app 重新检查。多人和设备专用作品按[专业规范](omni-app.md)单独验证。
 
-普通 Skill 作者只使用 `brain creator create --project 任务目录 -- <作品目录> --id ... --name ... --author ... --sites ... --min-hz ...`；无脑电作品使用已确认的 `--no-input`。09前重新查询当前选择并核对04–08记录、需求摘要、预处理/模型/验证代码，实际输入不得偷偷降低、增加未确认必需点位或使用当前未映射的位置。创建目录须为任务目录之下的独立作品子目录，避免把阶段记录、测试代码及内部信息装进作品。现有作者代码仍可显式 `--entry`。创建起点不是模型交付或最终验收；作者需在09实现07已选择、08已验证的算法/模型，后续在10用实际最终工程和包验证。作品使用原始输入时，核对本次包、设备、通道声明和用途。更换来源要重新验证。
+## 4 检查打包
 
-本轮普通门禁的 Skill 设备页只核对单来源；多人、明确设备专用或历史示例仍可通过专业通用 `brain platform create` 独立开发，需按实际角色与设备另行验证，不得把单源门禁证据冒充多人通过。普通引导不得因某阶段失败/未运行、旧记录、UI卡点或用户只说“已切换”而改用低层入口规避。
+按顺序执行。替换任务目录为绝对路径，交付目录不含临时文件、适配器或开发记录。
 
-## 09–10 · 绑定最终原包与真实试玩
+```text
+brain platform check 任务目录/app
+brain creator pack --project 任务目录 --out 作品.omniapp
+brain creator verify-package --project 任务目录 --package 作品.omniapp
+```
 
-实际实现完后只用 `brain creator pack --project 任务目录 --out 新原包.omniapp`，机器重新验证输入及最终包的入口、模型清单、预处理及算法/模型/加载器的内容摘要与06/07/08的实际证据；再用 `brain creator verify-package --project 任务目录 --package 同一原包.omniapp`，返回精确原包SHA和可导入状态（GUI未验）。当功能入口、模型、依赖、预期或选择发生变化必须从受影响步重验证，不可借其他合法包内容；仅功能路由变更而算法选择/资源未变，不机械重复询问07，只重验08。经08重验后可用 `brain creator review-app --project 任务目录 --app 已有草稿` 重新绑定同一草稿，不覆盖原工程。若纯素材/UI改动后功能映射不变，新包重新pack及verify，仍需要第10步真实试玩，不必重跑未改算法。本人从普通Wave导入同一精确原包，验证实际玩法、算法消费、异常、结束；不因文件哈希正确申报真实GUI通过。通用 v3 作品契约、第三方作者工具及包验收不强制安装 Skill 或采用此项目阶段文件。
+## 5 导入 Wave 试玩
+
+交付刚核验的文件，提示「应用 → 导入本地应用」。查看作品详情的输入要求，由 Wave 核验实际映射、速率、单位、质量与断流。在 Wave 选择合适的来源并运行，记录实际结果。无设备时可完成交付，试玩待验证。不要打开额外的设备页面或自动发布。
