@@ -1,6 +1,6 @@
 {
   "active_file_hashes": {
-    "SKILL.md": "d1a653988bc8d28f519f9bafdfb3f4f6746c79090871d77c136b362ed4e5a376",
+    "SKILL.md": "5806cbaf0a355600aab7c8a344c5e1306364b75a9047fa36d62fd2a07b0134b7",
     "agents/openai.yaml": "9fd7da204a4064ffd67d8bf7c528652e5f1c19a51d6353304f67ffba996a46b8",
     "references/agent.md": "2a64e57c5b2e0830e59181c971149b46889cf23cb973509b392c66a44e53511a",
     "references/build.md": "db6669475087cec3c0468e2c9ec15521fc1f42eb683c4e635618513f19cc4cc6",
@@ -17,7 +17,7 @@
     "references/memory.md": "30a2c0ef336e61dcbd8c697ff378502916ed1d9cf62a0b55d6b442ff92f074fd",
     "references/models.md": "857f9c2564f89da8bc4ea6a9689a33063731655de2d44d6c9346e262ab1940bd",
     "references/monitor.md": "dd4bf054c37b8b5a02e73e98e1c715452cad490b644fd83c003c413cca2b1154",
-    "references/omni-app.md": "5408b3e9a25f7412b195f5e15f51e277338696791cb8777f23b4fd3cc2b9a36b",
+    "references/omni-app.md": "153e0cc783c3e22358b02aee3139bebef3d78eecff0aa5371c042a7f1ef3561f",
     "references/omnieeg.md": "70e8a7a3e41ffadd54a7090933b933ac7d560e9bfdd13e1e07e169ee6f702b92",
     "references/runtime.md": "a2b283d593c8cddb712817026825e7c449f4393e0e35154671e5b29b2b39727d",
     "references/simulation.md": "5a4a1474b9e3a05ad085dd9ea3ba885ebc9774c9a4ce8fdc27ffc7d0ba42953a",
@@ -59,7 +59,7 @@
     "scripts/creator_adapter.cjs": "e8cf32e991c5ac2baee17b772501ab8d3cbccacafe7575e75a8fd35e022da206",
     "scripts/creator_runner.py": "b517903053358cfc0f99fca131aa8c0057be81a43272ed0b73bc8e0fbc42d665",
     "scripts/creator_workflow.py": "45aaf3cbab075b762d8c5b1569a4009ba1d6e516cd781658c0b0b2a3898b5000",
-    "scripts/device_picker.html": "34021a5078773ac9a29c7a2d40026582c16888d0dde98875b5a3e53f16e4ba3e",
+    "scripts/device_picker.html": "2d128e06c9e3fa2de70d786906dbf13a1723d8d3cc1d831110b93f8ea2049265",
     "scripts/dialogue.py": "c89d02904252f37788c237446d605c8c4b5e807ef809ec6fff36acc58def17c7",
     "scripts/eeg-input.json": "d1b2519ae9d324f7f635d2748ad025abed4e202ab0ec4e33de07e461bdeb4e54",
     "scripts/eeg_input.py": "9c9bb226ec4d62fd4e18ad9ddf44131fd7674d174a248e6d8bcd30daa676f0e0",
@@ -109,7 +109,7 @@
     "scripts/omni_runtime.py": "aceefb044451f37fcef24ec6102db85a488d2604a3d5c54771fed04df20e4df6",
     "scripts/openbci_bridge.py": "284027508c1810e3a68b1db76a06c93eec5596912dc950973fbdd9fa48414d9a",
     "scripts/personal_svm.py": "e47f71642df617c7cdf05519408a81286a3d13f300c8bc157958bfe1d65724c2",
-    "scripts/pilot_cli.py": "dbf2a1498aca504f0f2d01245ee32144c6937729bc24326e9ac81169af255f66",
+    "scripts/pilot_cli.py": "d741a02f31d50d99ad8a8fef23ff4623b03490b3927fb1b12ccf67db45f3a69a",
     "scripts/preview.html": "1f81cfb02ccb1cbdc4a02a969a03a282bbdef525bc3bdb12538c972d5f9f0f36",
     "scripts/preview_host.py": "7bf156d7477ceb5c7ed6c84afa838829dd4cada5bd5a34aaa83d13da4b26938b",
     "scripts/preview_scene.js": "fa228612eca06f340605a741a9e0c6f64c282c5655497d94fb3ef33b15850417",
@@ -130,7 +130,7 @@
     "scripts/runtime_control.py": "09e61c094692d110253719ef1ecfdc23737b686b7105d6987510d74f9ca590d1",
     "scripts/runtime_core.py": "aceefb044451f37fcef24ec6102db85a488d2604a3d5c54771fed04df20e4df6",
     "scripts/runtime_decoder.py": "aceefb044451f37fcef24ec6102db85a488d2604a3d5c54771fed04df20e4df6",
-    "scripts/runtime_device_manager.py": "6172f315800636408cfb11750eff888364fc8382898f9e07d1612872a44d25d4",
+    "scripts/runtime_device_manager.py": "6389b125c0fe58f78ab9e1573c2f790b78c799b2bad551befebddcba33a5843c",
     "scripts/runtime_direct.py": "aceefb044451f37fcef24ec6102db85a488d2604a3d5c54771fed04df20e4df6",
     "scripts/runtime_fetch.py": "0bd10d5b4b580ad82d4bbe62cc2d44bf910dd6711aef91410b7d581e9cd93a79",
     "scripts/runtime_gui.py": "aceefb044451f37fcef24ec6102db85a488d2604a3d5c54771fed04df20e4df6",
@@ -172,7 +172,7 @@
     "scripts/v3/weather-app.js": "4d981638b7ee8527cd506c13cf946290db050052bf1be227063feda64981f60b",
     "scripts/v3/weather-predict.js": "6fd92ff2d545b13fd6d3587b097e572711bfd253fb0d7509e085d77f7f30e0f0",
     "scripts/v3/weather-weights.js": "269f61428afb9fa807cddec4ec4e13ae770a9cb52a76e920ccf77cfca2cd15dd",
-    "scripts/v3_project.py": "c34c6e479c5d793e2365c87220eb87e539bfc40ae1ef0b2f68da413c206bd34f",
+    "scripts/v3_project.py": "7c448740e831140502046c87d00d72a9b9aaec918d826f9e4e6efaefa0b201b1",
     "scripts/vendor/corebluetooth-address-LICENSE.txt": "5bff30e7a5176a8cf01adc091ca69a3812dc4ba3ceb74bd1425e02e7769f1de1",
     "scripts/vendor/websockets-LICENSE.txt": "3d6a0c050d8bec52fabad502e45fb25bd02bcadbd70dea34d447b6a0ff4e6da8",
     "scripts/virtual_check.py": "b8281da7a02907c4c64cf1f1107020799af3c10bde14b67d69eb3000820b26c2",
@@ -204,7 +204,8 @@
     "scripts/语音实验助手.command": "e358f96b9938f41c58f1692cb4d95b317a473998989bdd8a617c2445e15d939f"
   },
   "active_files": 202,
-  "active_tree_sha256": "13b46525e38cc29e90055a537bec592c110024acea52d3b344ae3a7b7c9bb185",
+  "active_tree_sha256": "5cdaa3bc6883e60efdafee047cfdc77f5c1419f733e9fad02e1145c0fc379a69",
   "previous_candidate": "f548de2558c3fab42ff87cb2a70e34df223d252d",
-  "scope": "Five steps. Wave checks the device after import."
+  "scope": "Five steps. Wave checks the device after import.",
+  "source_commit": "45807b3d638e3a2f3de5e58e38093325ad48f63c"
 }

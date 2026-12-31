@@ -8,11 +8,11 @@ class Seal(unittest.TestCase):
     t=tempfile.TemporaryDirectory();self.addCleanup(t.cleanup)
     d=P(t.name);self.root=d/'runner';self.root.mkdir();(d/'evidence').mkdir()
     self.m=d/'manifest';self.r=d/'evidence'/'record'
-    (self.root/'artifacts').mkdir();self.art=self.root/'artifacts'/'omni-eeg.zip'
+    (self.root/'artifacts').mkdir();self.art=self.root/'artifacts'/'runtime.zip'
     self.art.write_bytes(b'synthetic zip')
     self.auto=self.root/'automation.json';self.auto.write_bytes(b'{}')
-    h=g['sha'];self.commit='a'*40
-    self.meta=dict(platforms=['Mac'],repos=dict(skill=self.commit),websiteSkill={'url':'https://raw.githubusercontent.com/Omni-Intel/OmniSkill/'+self.commit+'/omni-eeg.zip'},cycle='c'*64,release='d'*64,change='new',automationSha256=h(self.auto),artifacts={self.art.name:h(self.art)},sizes={self.art.name:self.art.stat().st_size})
+    h=g['sha'];self.commit='ab'*20
+    self.meta=dict(platforms=['Mac'],repos=dict(skill=self.commit),websiteSkill={'url':'https://github.com/Omni-Intel/OmniSkill/tree/'+self.commit+'/skills/omni-eeg','commit':self.commit,'treeSha256':h(self.art)},skillEntry={'treeSha256':h(self.art)},cycle='c'*64,release='d'*64,change='new',automationSha256=h(self.auto),artifacts={self.art.name:h(self.art)},sizes={self.art.name:self.art.stat().st_size})
     self.cfg=dict(change='new',repos={'skill':'synthetic'},captures={})
     self.data={'reset':{'Mac':{'player':{},'developer':{}}}}
     for name,record in self.data['reset']['Mac'].items():
@@ -29,7 +29,7 @@ class Seal(unittest.TestCase):
     self.write()
  def write(self):(self.root/'freeze.json').write_text(json.dumps(self.cfg))
  def check(self,commit=None,dirty=b''):
-    with patch.dict(os.environ,Q09_RUNNER=str(self.root)),patch.object(subprocess,'check_output',side_effect=[(commit or self.commit)+'\n',dirty]):g['seal'](self.m,self.r)
+    with patch.dict(os.environ,Q09_RUNNER=str(self.root)),patch.object(subprocess,'check_output',side_effect=[(commit or self.commit)+'\n',dirty]),patch.dict(g['delivery'],check_guide=lambda *_:None,tree_sha=lambda *_:self.meta['websiteSkill']['treeSha256']):g['seal'](self.m,self.r)
  def test_replay(self):
     self.check()
     with self.assertRaises(sqlite3.IntegrityError):self.check()

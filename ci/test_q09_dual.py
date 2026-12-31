@@ -14,13 +14,13 @@ def test_dual():
         p=d/key;p.write_bytes(content)
         o.update(file=key,sha256=g['sha'](p))
     r=json.loads((base/'q09-template.json').read_text())
-    art={n:digest(n) for n in ('omni-eeg.zip','OmniWave-Mac.zip','OmniWave-Windows.exe','OmniRuntime-1-mac-arm64.zip','OmniRuntime-1-windows-x64.exe',
+    art={n:digest(n) for n in ('OmniWave-Mac.zip','OmniWave-Windows.exe','OmniRuntime-1-mac-arm64.zip','OmniRuntime-1-windows-x64.exe',
         'omni-runtime-api1-windows-x64.json','omni-runtime-api1-mac-arm64.json','OmniRuntime-API-1.0-preview.3.zip')}
     art['OmniWave-Windows.exe']=g['delivery']['V3_EXE']
-    m=dict(engine='1',rule='Q09/1.4',release=digest('release'),cycle=digest('cycle'),frozenAt='2021-01-01T00:00:00Z',artifacts=art,platforms=['Mac','Windows'],hardware=False,publicOrigins=['example.org'],repos={k:digest(k)[:40] for k in ['wave','cloud','runtime','website','skill']},websiteSkill=dict(url='https://raw.githubusercontent.com/Omni-Intel/OmniSkill/'+digest('skill')[:40]+'/omni-eeg.zip',sha256=art['omni-eeg.zip']))
+    m=dict(engine='1',rule='Q09/1.4',release=digest('release'),cycle=digest('cycle'),frozenAt='2021-01-01T00:00:00Z',artifacts=art,platforms=['Mac','Windows'],hardware=False,publicOrigins=['example.org'],repos={k:digest(k)[:40] for k in ['wave','cloud','runtime','website','skill']},websiteSkill=dict(url='https://github.com/Omni-Intel/OmniSkill/tree/'+digest('skill')[:40]+'/skills/omni-eeg',commit=digest('skill')[:40],treeSha256=digest('loaded')))
     m['runtimeLatest']={p:dict(schema='omni.runtime.latest/2') for p in m['platforms']}
     m['sizes']={k:400 if 'Windows' in k else 200 for k in art}
-    link='https://github.com/Omni-Intel/OmniSkill/tree/'+m['repos']['skill']
+    link=m['websiteSkill']['url']
     m['skillEntry']=dict(promptHashes=[],treeSha256=digest('loaded'))
     mf.write_text(json.dumps(m))
     r.update(developers=['author'],cycle=m['cycle'],manifest=g['sha'](mf),status='PASS',humanReview=True,cold=True,hardDefects=0,score=90)
@@ -72,7 +72,7 @@ def test_dual():
             k=item['id'];tag=os+k
             if k=='A.second':app='two'
             t=1609459210+(1600 if os=='Windows' else 0)+n*20
-            item.update(status='PASS',actor=os+item['role'],cycle=r['cycle'],manifest=r['manifest'],start=t,end=t+15,mode='native-user',capture='native-user',physicalOS=True,os=os,remote='UU' if os=='Windows' else 'local',browser='Safari' if os=='Mac' else 'Edge',transport='internet',entry=link if k=='B.github' else 'https://example.org/store',source='licensed-replay' if k=='A.replay' else 'virtual',assisted=False,clicks=1,attempts=1,backs=0,copies=0,waitMs=0,explicit=True,healthy=True,componentPresent=k!='A.absent',downloads=0,installs=int(k=='A.runtime'),received=100,total=size,accessAfterExit=False,releaseId='lab.example.'+app+'/1.0.0/'+digest(app),artifact=art['omni-eeg.zip' if item['role']=='developer' else g['wave_name'](m,os)],runtime=art[runtime])
+            item.update(status='PASS',actor=os+item['role'],cycle=r['cycle'],manifest=r['manifest'],start=t,end=t+15,mode='native-user',capture='native-user',physicalOS=True,os=os,remote='UU' if os=='Windows' else 'local',browser='Safari' if os=='Mac' else 'Edge',transport='internet',entry=link if k=='B.github' else 'https://example.org/store',source='licensed-replay' if k=='A.replay' else 'virtual',assisted=False,clicks=1,attempts=1,backs=0,copies=0,waitMs=0,explicit=True,healthy=True,componentPresent=k!='A.absent',downloads=0,installs=int(k=='A.runtime'),received=100,total=size,accessAfterExit=False,releaseId='lab.example.'+app+'/1.0.0/'+digest(app),artifact=digest('loaded') if item['role']=='developer' else art[g['wave_name'](m,os)],runtime=art[runtime])
             for key in 'input output result firstBlock friction repeatedFields copy switches recovery hardware'.split():item[key]='synthetic control'
             write(item['screenshot'],tag+'.png',png(tag))
             f=item['facts']={}
@@ -85,7 +85,7 @@ def test_dual():
                 f.update(copyTime=t+4,copiedInBrowser=True,kind='link',resolvedCommit=m['repos']['skill'],copySha256=digest(link))
             if k=='B.host':
                 item.update(input='请安装 '+link)
-                f.update(client='WorkBuddy' if os=='Mac' else 'OpenCode',entry='ordinary-chat',pasteSha256=digest(link),pasted=True,sent=True,agentInstalled=True,newChatLoaded=True,cleanBefore=True,manualDownload=False,manualImport=False,terminalByUser=False,preinstalled=False,securityBypass=False,loadedSkill='omni-eeg',commit=m['repos']['skill'],archiveSha256=art['omni-eeg.zip'],resolvedArchive=m['websiteSkill']['url'],http=200,loadedTreeSha256=digest('loaded'),pasteTime=t+1,sentTime=t+2,installedTime=t+5,loadedTime=t+10)
+                f.update(client='WorkBuddy' if os=='Mac' else 'OpenCode',entry='ordinary-chat',pasteSha256=digest(link),pasted=True,sent=True,agentInstalled=True,newChatLoaded=True,cleanBefore=True,manualDownload=False,manualImport=False,terminalByUser=False,preinstalled=False,securityBypass=False,loadedSkill='omni-eeg',commit=m['repos']['skill'],sourceOnly=True,fetchedTreeSha256=digest('loaded'),resolvedSource=m['websiteSkill']['url'],http=200,loadedTreeSha256=digest('loaded'),pasteTime=t+1,sentTime=t+2,installedTime=t+5,loadedTime=t+10)
             if k.startswith('B.') and k[2:].isdigit():
                 f.update(step=int(k[2:]),answeredInHost=True,userResponse=tag+' response',hostResult=tag+' result')
             if k in ('B.submit','B.review','B.approve','B.visible','B.download'):f['digest']=digest(app)
@@ -156,7 +156,7 @@ def test_dual():
                 x=copy.deepcopy(r);x['reset'][os][role][key]=value;reject(x)
         x=copy.deepcopy(r);del x['reset'][os]['player']['backup'];reject(x)
         invalid(os,'B.github',{'copies':0})
-        invalid(os,'B.github',{'entry':m['websiteSkill']['url']},{'url':m['websiteSkill']['url']})
+        invalid(os,'B.github',{'entry':link+'/old'},{'url':link+'/old'})
         invalid(os,'B.github',changes={'copiedInBrowser':False})
         invalid(os,'B.github',changes={'resolvedCommit':'0'*40})
         invalid(os,'B.github',changes={'copySha256':digest('other')})
@@ -165,7 +165,7 @@ def test_dual():
             invalid(os,'B.host',changes={key:True})
         for key in ('pasted','sent','agentInstalled','newChatLoaded','cleanBefore'):
             invalid(os,'B.host',changes={key:False})
-        for key,value in [('client','Terminal'),('entry','upload'),('pasteSha256',digest('stale')),('commit','0'*40),('resolvedArchive','https://example.org/x'),('http',404),('loadedSkill','legacy'),('archiveSha256',digest('old')),('loadedTreeSha256',digest('old')),('pasteTime',1)]:
+        for key,value in [('client','Terminal'),('entry','upload'),('pasteSha256',digest('stale')),('commit','0'*40),('resolvedArchive','https://example.org/x'),('http',404),('loadedSkill','legacy'),('archiveSha256',digest('old')),('sourceOnly',False),('resolvedSource','bad'),('fetchedTreeSha256',digest('old')),('loadedTreeSha256',digest('old')),('pasteTime',1)]:
             invalid(os,'B.host',changes={key:value})
         invalid(os,'A.entry',{'os':other})
         invalid(os,'A.entry',{'artifact':art[g['wave_name'](m,other)]})
@@ -217,7 +217,7 @@ def test_dual():
                         [[t,50],[t+5,50],[t+10,100]],[[t,1],[t+5,50],[t+10,99]]):
             invalid(os,'A.slow',changes={'samples':samples})
         for k,key,value in [
-            ('B.github','bodySha',art['omni-eeg.zip']),('B.official','http',404),
+            ('B.github','bodySha','bad'),('B.official','http',404),
             ('B.visitor','browserVisible',False),('B.04','step',5),
             ('B.11','answeredInHost',False),('B.01','userResponse','none'),
             ('B.download','digest',digest('other')),('A.select','realDisabled',False),

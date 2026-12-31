@@ -1,5 +1,6 @@
 """Five-repository manifest, public-entry preflight and one coordinated Q09 run."""
 import runpy
+import subprocess
 import datetime as dt
 import hashlib
 import json
@@ -12,7 +13,6 @@ OS = ('Mac', 'Windows')
 ROLES = ('developer', 'player')
 REPOS = {'runtime', 'skill', 'website', 'wave', 'cloud'}
 GH = 'https://github.com/Omni-Intel/'
-RAW = 'https://raw.githubusercontent.com/Omni-Intel/'
 
 
 def require(value, message):
@@ -396,6 +396,80 @@ def vps_gate(m,report,folder):
     return b['ts']
 
 
+SOURCE = 'https://github.com/Omni-Intel/OmniSkill/tree/'
+SUFFIX = '/skills/omni-eeg'
+
+def pin(m):
+    v=m['websiteSkill']; commit=m['repos']['skill']
+    require(re.fullmatch('[0-9a-f]{40}',commit) and v==dict(url=SOURCE+commit+SUFFIX,commit=commit,treeSha256=m['skillEntry']['treeSha256']) and digest(v['treeSha256']),'Q09-P0-16 exact source pin')
+    require(not any(re.search(r'(?:omni-eeg|skill)[^/]*[.]zip$',name,re.I) for name in m['artifacts']),'Q09-P0-16 manual Skill archive')
+    return v
+
+def tree_sha(repo,commit):
+    """Hash exact committed regular-file path->SHA256 JSON. No local dirty-tree data."""
+    def git(*args):
+        return subprocess.check_output(['git','-C',str(repo),*args])
+    prefix='skills/omni-eeg/'
+    files={}
+    for raw in git('ls-tree','-rz',commit,'--','skills/omni-eeg').split(b'\0'):
+        if not raw: continue
+        meta,path=raw.split(b'\t',1)
+        mode,kind,oid=meta.decode().split()
+        name=path.decode('utf-8')
+        require(kind=='blob' and mode in ('100644','100755') and name.startswith(prefix),'unsafe source tree entry')
+        files[name[len(prefix):]]=hashlib.sha256(git('cat-file','blob',oid)).hexdigest()
+    require('SKILL.md' in files and len(files)>1,'source Skill files')
+    return hashlib.sha256(json.dumps(files,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
+
+def check_guide(repo,m):
+    """Read both commits locally. Never derive trusted pins from a live checkout."""
+    source=pin(m)
+    meta=m['skillEntry']
+    commit,guide=source['commit'],meta['guideCommit']
+    require(digest(guide,40) and guide!=commit,'separate guide commit')
+    def git(*args):
+        return subprocess.check_output(['git','-C',str(repo),*args])
+    def read(path):
+        return git('cat-file','blob',guide+':'+path)
+    tree=git('rev-parse',commit+':skills/omni-eeg').decode().strip()
+    require(tree==git('rev-parse',guide+':skills/omni-eeg').decode().strip(),'changed guide product')
+    raw=read('SOURCE_PROVENANCE_FIVE.json')
+    provenance=json.loads(raw)
+    frozen=json.loads(read('FROZEN-CANDIDATE.json'))
+    files=provenance['active_file_hashes']
+    actual=hashlib.sha256(json.dumps(files,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()).hexdigest()
+    require(provenance['source_commit']==frozen['sourceCommit']==commit
+            and provenance['active_files']==frozen['sourceTreeFiles']==len(files)==202
+            and frozen['schema']=='omni.skill.source-candidate/1'
+            and frozen['sourceGitTree']==tree and frozen['source_install']==source['url']
+            and frozen['provenanceSha256']==hashlib.sha256(raw).hexdigest()
+            and actual==provenance['active_tree_sha256']==frozen['sourceTreeSha256']==source['treeSha256'],
+            'guide inventory mismatch')
+    for path in ('README.md','docs/product/SKILL_INSTALL.md'):
+        texts=re.findall(r'```text\n(.*?)\n```',read(path).decode(),re.S)
+        require(len(texts)==2 and all(source['url'] in t and actual in t for t in texts)
+                and [hashlib.sha256(t.encode()).hexdigest() for t in texts]==frozen['promptHashes']
+                and sorted(frozen['promptHashes'])==sorted(meta['promptHashes']),'guide prompt drift')
+
+
+def check_source(m):
+    # The separately pinned guide may refer to an earlier immutable source.
+    require(set(m['repos']) == set(m['sourceCommits']) == REPOS, 'five repos')
+    require(m['sourceCommits'] == m['repos'] and m['skillSource']==m['repos']['skill'], 'source commits')
+    meta, kit = m['skillEntry'], m['kit']
+    skill = m['repos']['skill']
+    require(meta['guideCommit'] != skill, 'pin the separate guide, not the source README')
+    require(skill == m['distribution']['OmniSkill'] == m['skill']['commit'], 'Skill distribution')
+    require(all(digest(x, 40) for x in [*m['sourceCommits'].values(), skill, meta['guideCommit'],
+                                        m['distribution']['OmniRuntime'], m['engineCommit']]), 'commit')
+    require(all(re.fullmatch('[A-Za-z0-9][A-Za-z0-9._-]{0,99}', x) and x.lower() not in
+                ('latest', 'main', 'master') for x in (kit['tag'], m['runtimeTag'])), 'tags')
+    require(digest(meta['treeSha256']) and type(meta['promptHashes']) is list and len(meta['promptHashes']) == 2
+            and len(set(meta['promptHashes'])) == 2 and
+            all(digest(x) for x in meta['promptHashes']), 'Skill tree and prompts')
+    require(pin(m)==m['skill'],'GitHub source tree')
+
+
 def manifest(path, *, trial=False):
     m = load(path)
     require(m['rule'] == 'Q09/1.4' and m['delivery'] == '1.0', 'rule')
@@ -410,19 +484,8 @@ def manifest(path, *, trial=False):
     contract = load(path.parent / 'contract.json')
     require(all(m[k] == contract[k] for k in ('cycle', 'origin', 'skill', 'session')), 'mixed contract')
     require(m['applicationAPI'] == contract['api'] == '1.0' and m['runtimeTag'] == 'v' + m['engine'], 'versions')
-    require(set(m['repos']) == set(m['sourceCommits']) == REPOS, 'five repos')
-    require(m['sourceCommits'] == dict(m['repos'], skill=m['skillSource']), 'source commits')
-    pin, meta, kit = m['websiteSkill'], m['skillEntry'], m['kit']
-    skill = m['repos']['skill']
-    require(skill == m['distribution']['OmniSkill'] == m['skill']['commit'], 'Skill distribution')
-    require(all(digest(x, 40) for x in [*m['sourceCommits'].values(), skill, meta['guideCommit'],
-                                        m['distribution']['OmniRuntime'], m['engineCommit']]), 'commit')
-    require(all(re.fullmatch('[A-Za-z0-9][A-Za-z0-9._-]{0,99}', x) and x.lower() not in
-                ('latest', 'main', 'master') for x in (meta['releaseTag'], kit['tag'], m['runtimeTag'])), 'tags')
-    require(digest(meta['treeSha256']) and len(set(meta['promptHashes'])) == 2 and
-            all(digest(x) for x in meta['promptHashes']), 'Skill tree and prompts')
-    require(pin == {'url': RAW + 'OmniSkill/' + skill + '/omni-eeg.zip', 'sha256': m['artifacts']['omni-eeg.zip']}
-            and m['skill'] == dict(pin, commit=skill), 'GitHub archive')
+    check_source(m)
+    kit=m['kit']
     require(kit['tag'] == m['runtimeTag'] and re.fullmatch(r'[0-9]{1,8}(?:[.][0-9]{1,8}){3}',m['engine'])
             and kit['name'] == 'OmniRuntime-API-1.0-preview.4.zip'
             and kit['sha256'] == m['artifacts'][kit['name']]
@@ -471,7 +534,7 @@ def manifest(path, *, trial=False):
 def urls(m):
     kit = m['kit']
     root = GH + 'OmniRuntime/releases/download/'
-    out = {'omni-eeg.zip': m['websiteSkill']['url'], kit['name']: root + kit['tag'] + '/' + kit['name']}
+    out = {kit['name']: root + kit['tag'] + '/' + kit['name']}
     for p in OS:
         name=runtime_name(m,p)
         out[name]=root+m['runtimeTag']+'/'+name
@@ -498,6 +561,9 @@ def entries(path, report, *, trial=False):
         require(a['url'] == url and a['http'] == 200 and a['sha256'] == m['artifacts'][name]
                 and a['bytes'] == m['sizes'][name], 'download ' + name)
         require(a.get('curlCode', 0) == 0, 'transport ' + name)
+    source=report['skillSourceEvidence']
+    require(source['browserVisible'] is True, 'public GitHub page required')
+    require(source=={'url':m['websiteSkill']['url'],'commit':m['repos']['skill'],'treeSha256':m['websiteSkill']['treeSha256'],'http':200,'browserVisible':True},'public source preflight')
     return m, key, when
 
 
@@ -622,10 +688,15 @@ def s0_start(m, report, folder, single=False):
 def s0_packages(m, platform, role, loaded):
     dev = role == 'developer'
     runtime = runtime_name(m,platform)
-    client = 'omni-eeg.zip' if dev else wave_name(m,platform)
+    client = wave_name(m,platform)
     expected = urls(m)
     files={runtime,channel_name(platform)} if dev else set()
-    files.add(client)
+    if dev:
+        source = loaded['skillSource']
+        require(source == dict(**m['websiteSkill'], http=200, onHost=True, cacheHit=False, sourceOnly=True)
+                and source['onHost'] is True and source['cacheHit'] is False and source['sourceOnly'] is True,
+                'S0 source acquisition')
+    else:files.add(client)
     require(set(loaded['downloads'])==files and 'embedded' not in loaded,'S0 latest acquisition path')
     require(loaded['loadedSource']==('online' if dev else 'bundled') and type(loaded['runtimeRequests']) is int
             and (loaded['runtimeRequests']>=2 if dev else loaded['runtimeRequests']==0),'S0 Runtime source')
@@ -634,8 +705,6 @@ def s0_packages(m, platform, role, loaded):
             and verified(m,platform,loaded['runtimeVerification']),'S0 Runtime receipt')
     for name, receipt in loaded['downloads'].items():
         source = {expected[name]}
-        if name == 'omni-eeg.zip':
-            source.add(GH + 'OmniSkill/releases/download/' + m['skillEntry']['releaseTag'] + '/' + name)
         require(receipt['url'] in source and receipt['http'] == 200 and receipt['bytes'] == m['sizes'][name]
                 and receipt['sha256'] == m['artifacts'][name] and receipt['cacheHit'] is False
                 and receipt['onHost'] is True, 'S0 wrong download ' + name)
@@ -682,7 +751,7 @@ def s0_results(path, r, folder, trial=False):
                     and byid[ready]['facts']['instance'] == cold['instance'], 'S0 cold run mismatch')
             if dev:
                 chat = byid['B.host']['facts']
-                require(chat['client']==cold['channel'] and chat['resolvedArchive'] == cold['downloads']['omni-eeg.zip']['url']
+                require(chat['client']==cold['channel'] and chat['resolvedSource'] == cold['skillSource']['url'] and chat['fetchedTreeSha256']==cold['skillSource']['treeSha256']
                         and chat['loadedTreeSha256'] == m['skillEntry']['treeSha256'], 'S0 GitHub installation')
             else:
                 require(byid['A.download']['facts']['bodySha'] == m['artifacts'][wave_name(m,platform)],

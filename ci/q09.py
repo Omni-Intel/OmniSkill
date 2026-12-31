@@ -22,8 +22,7 @@ def journey_gate(m,r,folder):
  need(m['rule']==r['rule']=='Q09/1.4' and m['cycle']==r['cycle'] and hex64(m['cycle']) and hex64(m['release']),'fresh release')
  need(type(m['hardware'])==bool and set(m['platforms'])==set(r['runs'])=={'Mac','Windows'},'both platforms')
  need(all(hex64(v) for v in m['artifacts'].values()),'hash')
- pin=m['websiteSkill']
- need(re.fullmatch(r'https://raw\.githubusercontent\.com/Omni-Intel/OmniSkill/[a-f0-9]{40}/omni-eeg\.zip',pin['url']) and pin['sha256']==m['artifacts']['omni-eeg.zip'],'GitHub pin')
+ pin=delivery['pin'](m)
  need(set(r['layers']['L2']['journeys'])=={'Mac','Windows'} and all(set(j)=={'developer','player'} for j in r['layers']['L2']['journeys'].values()),'four journeys')
  l1,l2,l3=[r['layers'][x] for x in ('L1','L2','L3')]
  start,finish,review=[moment(x['time']) for x in (l1,l2,l3)]
@@ -55,7 +54,7 @@ def journey_gate(m,r,folder):
         need(stamp(row['start']) and stamp(row['end']) and last<=row['start']<row['end']<=finish,'chronology '+k)
         last=row['end']
         need(all(count(row[x]) for x in ('clicks','backs','copies','waitMs','attempts')) and row['attempts']>0 and all(text(row[x]) for x in ('input','output','result','firstBlock','hardware','source')),'observations '+k)
-        need(row['artifact']==(pin['sha256'] if role=='developer' else client) and row['runtime']==runtime,'artifact '+k)
+        need(row['artifact']==(pin['treeSha256'] if role=='developer' else client) and row['runtime']==runtime,'artifact '+k)
         if k=='B.github':need(row['entry'].startswith('https://github.com/Omni-Intel/OmniSkill/'),'GitHub page')
         if k in ('A.entry','B.official','B.share','B.visitor'):
             u=url.urlsplit(row['entry'])
@@ -135,40 +134,34 @@ def check_chat_install(m,platform,proc):
         return hashlib.sha256(s.encode('utf-8')).hexdigest()
     pin=m['websiteSkill']
     commit=m['repos']['skill']
-    raw='https://raw.githubusercontent.com/Omni-Intel/OmniSkill/'+commit+'/omni-eeg.zip'
-    archive=m['artifacts']['omni-eeg.zip']
-    need(pin['url']==raw and pin['sha256']==archive,'exact GitHub source')
+    source=delivery['pin'](m)['url']
     meta=m['skillEntry']
     official='https://github.com/Omni-Intel/OmniSkill/'
-    pages={official+'tree/'+commit,official+'blob/'+commit+'/README.md'}
+    pages={source}
     if meta.get('guideCommit'):
-        need(re.fullmatch('[a-f0-9]{40}',meta['guideCommit']),'guide identity')
+        need(re.fullmatch('[a-f0-9]{40}',meta['guideCommit']) and meta['guideCommit']!=commit,'guide identity')
         pages.add(official+'tree/'+meta['guideCommit'])
         pages.add(official+'blob/'+meta['guideCommit']+'/README.md')
-    if meta.get('releaseTag'):
-        need(re.fullmatch('[a-zA-Z0-9][a-zA-Z0-9._-]{0,99}',meta['releaseTag']) and meta['releaseTag'].lower() not in ('latest','main','master'),'fixed release')
-        pages.add(official+'releases/tag/'+meta['releaseTag'])
     g=proc['B.github'];h=proc['B.host']
     a=g['facts'];b=h['facts']
     need(g['entry'] in pages and a['resolvedCommit']==commit,'GitHub page pin')
-    need(a['http']==200 and a['browserVisible'] is True and a['bodySha']!=archive,'GitHub visible page')
+    need(a['http']==200 and a['browserVisible'] is True and re.fullmatch('[0-9a-f]{64}',a['bodySha']),'GitHub visible page')
     need(type(g['copies'])==int and g['copies']>0 and a['copiedInBrowser'] is True,'copy required')
     copied=g['output']
     need(digest(copied)==a['copySha256']==b['pasteSha256'],'copy/paste mismatch')
     if a['kind']=='link':
-        need(copied==g['entry'] and copied in h['input'] and
+        need(copied==source==g['entry'] and copied in h['input'] and
              re.search('安装|install',h['input'],re.I) and
              re.findall('https?://',h['input'],re.I)==['https://'] and
              re.search(re.escape(copied)+r'(?=$|[\s，。！？、,;）)】>]|[.?!](?:$|\s))',h['input']),'one fixed source in chat')
     else:
-        need(a['kind']=='prompt' and a['copySha256'] in meta['promptHashes'] and copied==h['input'] and raw in copied and archive in copied,'pinned prompt')
+        need(a['kind']=='prompt' and a['copySha256'] in meta['promptHashes'] and copied==h['input'] and source in copied,'pinned prompt')
     need(b['client'] in {'Mac':('WorkBuddy',),'Windows':('Codex','OpenCode')}[platform] and b['entry']=='ordinary-chat','normal client chat')
     need(b['pasted'] is True and b['sent'] is True and b['agentInstalled'] is True and b['newChatLoaded'] is True and b['cleanBefore'] is True,'cold installation')
     need(all(b[x] is False for x in ('manualDownload','manualImport','terminalByUser','preinstalled','securityBypass')),'manual or bypassed installation')
-    need(b['loadedSkill']=='omni-eeg' and b['commit']==commit and b['archiveSha256']==archive and b['archiveSha256']==pin['sha256'],'agent package')
-    urls=[raw]
-    if meta.get('releaseTag'):urls.append(official+'releases/download/'+meta['releaseTag']+'/omni-eeg.zip')
-    need(b['resolvedArchive'] in urls and b['http']==200,'agent download')
+    need('resolvedArchive' not in b and 'archiveSha256' not in b,'archive cannot prove source installation')
+    need(b['loadedSkill']=='omni-eeg' and b['commit']==commit and b['resolvedSource']==source and b['http']==200,'agent source')
+    need(b['fetchedTreeSha256']==pin['treeSha256'] and b['loadedTreeSha256']==pin['treeSha256'] and b['sourceOnly'] is True,'agent actual fetched/loaded source tree')
     need(re.fullmatch('[0-9a-f]{64}',meta['treeSha256']) and b['loadedTreeSha256']==meta['treeSha256'],'loaded skill')
     need(g['start']<=a['copyTime']<=g['end']<=h['start']<=b['pasteTime']<b['sentTime']<=b['installedTime']<b['loadedTime']<=h['end'],'copy to load chronology')
 
@@ -284,7 +277,8 @@ def seal(manifest,record):
     repo=cfg['repos'][key]
     need(subprocess.check_output(['git','-C',repo,'rev-parse','HEAD'],text=True).strip()==commit,'head '+key)
     need(not subprocess.check_output(['git','-C',repo,'status','--porcelain']),'dirty '+key)
- need(m['repos']['skill']==m['websiteSkill']['url'].split('/')[-2],'skill source')
+ need(delivery['pin'](m)['treeSha256']==delivery['tree_sha'](cfg['repos']['skill'],m['repos']['skill']),'actual source tree')
+ delivery['check_guide'](cfg['repos']['skill'],m)
  for name,h in m['artifacts'].items():
     p=(root/'artifacts'/name).resolve(strict=True)
     need(p.is_relative_to(root/'artifacts') and sha(p)==h and p.stat().st_size==m['sizes'][name],'artifact bytes')

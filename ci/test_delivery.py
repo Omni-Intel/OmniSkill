@@ -104,9 +104,9 @@ def followups(root, report, m):
             r['reset'][platform][role] = reset
             rt = gate['runtime_name'](m,platform)
             channel=gate['channel_name'](platform)
-            cli = 'omni-eeg.zip' if dev else gate['wave_name'](m,platform)
+            cli = gate['wave_name'](m,platform)
             downloads = {n:dict(http=200,url=gate['urls'](m)[n],bytes=m['sizes'][n],cacheHit=False,
-                               sha256=m['artifacts'][n],onHost=True) for n in ((rt,channel,cli) if dev else (cli,))}
+                               sha256=m['artifacts'][n],onHost=True) for n in ((rt,channel) if dev else (cli,))}
             cold = dict(b,mode='cold',stage='loaded',status='PASS',downloads=downloads,
                         channel=({'Mac':'WorkBuddy','Windows':'OpenCode'}[platform] if dev else 'browser'),
                         afterSha256=h,runtime=m['engine'],architecture=gate['ARCH'][platform],api=m['applicationAPI'],
@@ -115,6 +115,7 @@ def followups(root, report, m):
                         preinstalled=False,manualImport=False,cli=False,fileTransfer=False,securityBypass=False,
                         manualPython=False,extraPython=False,foreignState=False)
             cold.update(loadedSource='online' if dev else 'bundled',runtimeRequests=2 if dev else 0)
+            if dev:cold['skillSource']=dict(**m['websiteSkill'],http=200,onHost=True,cacheHit=False,sourceOnly=True)
             if not dev:cold['container']=m['artifacts'][cli]
             cold.update(runtimeVerification=gate['expected_receipt'](m,platform))
             refs = r['s0Results'][platform][role] = dict(loaded=receipt(root,prefix+'-loaded',cold))
@@ -130,8 +131,8 @@ def followups(root, report, m):
                 if platform=='Windows':facts.update(container=m['artifacts'][gate['wave_name'](m,'Windows')],abi=''.join(cold['python']['version'].split('.')[:2]))
                 r['runs'][platform].append(dict(id='A.verify',facts=facts))
             for i,step in enumerate(steps):
-                facts = dict(instance=cold['instance'],resolvedArchive=downloads[cli]['url'],
-                             loadedTreeSha256=m['skillEntry']['treeSha256'],bodySha=m['artifacts'][cli])
+                facts = dict(instance=cold['instance'],resolvedSource=m['websiteSkill']['url'],fetchedTreeSha256=m['skillEntry']['treeSha256'],
+                             loadedTreeSha256=m['skillEntry']['treeSha256'],bodySha=m['skillEntry']['treeSha256'] if dev else m['artifacts'][cli])
                 if dev:facts['client']=cold['channel']
                 r['runs'][platform].append(dict(id=step,start=t(i*.1),end=t((i+1)*.1),facts=facts))
         cases = r['s0Cases'][platform] = {}
@@ -401,7 +402,7 @@ class TestS0(unittest.TestCase):
         rep = dict(self.report,mode='trial',access={'Mac':'local','Windows':'UU'},cycle=m['cycle'],
                    release=m['release'],websiteSkill=m['websiteSkill'],readmeSha256=m['sdk']['README.md'],
                    readmeCommit=m['distribution']['OmniRuntime'],skillGuide=m['skillEntry']['guideCommit'],
-                   skillPrompt=m['skillEntry']['promptHashes'][0],
+                   skillPrompt=m['skillEntry']['promptHashes'][0],skillSourceEvidence=dict(**m['websiteSkill'],http=200,browserVisible=True),
                    runnerSha256=gate['sha'](Path(__file__).with_name('delivery.py')),
                    health=dict(url=m['origin']+'/health',http=200,release=m['release']),
                    downloads={n:dict(url=u,http=200,bytes=m['sizes'][n],sha256=m['artifacts'][n],time=t)
@@ -496,7 +497,7 @@ class TestDelivery(unittest.TestCase):
         report = dict(manifest=key, cycle=m['cycle'], release=m['release'], status='PASS', time=mid.isoformat(),
                       skillGuide=m['skillEntry']['guideCommit'], readmeCommit=m['distribution']['OmniRuntime'],
                       readmeSha256=m['sdk']['README.md'], websiteSkill=m['websiteSkill'],
-                      skillPrompt=m['skillEntry']['promptHashes'][0], downloads={}, systems={})
+                      skillPrompt=m['skillEntry']['promptHashes'][0],skillSourceEvidence=dict(**m['websiteSkill'],http=200,browserVisible=True), downloads={}, systems={})
         for name, url in gate['urls'](m).items():
             report['downloads'][name] = dict(url=url, http=200, sha256=m['artifacts'][name], bytes=m['sizes'][name])
         with tempfile.TemporaryDirectory() as t:
