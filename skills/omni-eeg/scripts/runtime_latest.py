@@ -7,7 +7,7 @@ _latest_errors={
     'NETWORK':'暂时无法从官方渠道下载，请检查网络后重试。',
     'INVALID':'官方发布清单、文件或安装登记校验失败，已停止。',
     'INSTALL':'安装未完成，请检查系统许可、存储空间或正在使用的组件。',
-    'CANCELLED':'已取消准备，未授权设备。',
+    'CANCELLED':'已取消准备，未启动采集。',
     'UNSUPPORTED':'当前系统没有可用的受信组件。',
 }
 
@@ -148,7 +148,7 @@ def install_latest(root,platform,discover,guard,cancel=None,notify=None):
     _latest_tick(cancel)
     before=discover(root)
     guard()
-    notify('正在核验最新兼容版本…')
+    notify('正在核验最新稳定版…')
     raw=_latest_download(_latest_base+'latest/download/omni-runtime-api1-'+platform+'.json',32768,cancel,notify)
     doc=_latest_parse(raw,platform)
     version=doc['version']

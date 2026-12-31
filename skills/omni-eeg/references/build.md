@@ -10,8 +10,8 @@
 
 1. 先问交付的设备和系统。AI 根据用户的创意拟名，无须为命名增加一轮。用户给过名字时优先用它。按[输入规范](eeg-input.md)准备声明，用 `brain runtime app --out work/my-app --name "打字小鱼" --input-spec 需求.json` 创建项目，移动端也可复用这个项目的元数据。可选 --id 指定自有包名。直接调用 CLI 时可传 --idea 作简单兜底。保留 runtime_home.py、runtime_client.py、runtime 目录和首页的设置按钮。保留 eeg-input.json、eeg_input.py 和 Analysis.add，应用逻辑写入 Processor.add，默认接收按声明取列的原始批次，处理后只把应用必需的数据交给 runtime_app.html。生成的计数示例须继续替换成用户需要的应用。移动端按[跨平台打包](delivery.md)生成内置 Runtime 工程。
    项目根目录的 app-name.txt 保存可修改的显示名，app-id.txt 保存不可随改名改变的公开 App ID。用户说「改叫月光小鱼」时运行 `brain runtime rename --project work/my-app --name "月光小鱼"`。用运行时的 name 渲染首页和标题，修改定制界面的旧文案，退出旧应用后重开，检查首页与设置显示。重新交付时用新名称打包。不要修改已签名应用。另做一款应用要新建项目，不能复制原 ID。
-2. 桌面端 follow 自动发现本机 Runtime，须逐个授权。服务未启动时点设置启动。桌面 Runtime 只监听 127.0.0.1。请在设备页核对自己刚启动的应用和用途，分别允许原始脑电或控制事件。授权最长 15 分钟，可随时撤销，停止采集或换设备后须重新授权。应用名称由客户端提供，不代表签名认证。停流后清空，恢复后重新授权。
-3. 应用不重开 SDK、不找文件、不自行产生信号。/v1/eeg 的 rows 默认逐行是原始样本，列为 names，单位微伏，hz 为采样率。source 可为 sdk、brainflow、virtual 或 replay。桌面端需要滤波或伪迹抑制时按[实时样本接口](runtime.md#实时样本接口)配置 follow 并修改 Analysis 处理无效样本。收到 None 或遇到过期、间断、来源变化、断开、撤权时清空缓冲和旧反馈。不同场次的样本不混窗。home 模板会在断流时重建 Analysis。信号质量、模型推理和交互按应用需求实现。
+2. 使用当前共享服务的应用按[本机读取](runtime.md)接入官方 SDK。连接后直接读取设备数据，停流后清空缓冲，恢复后重新核验来源、连接代次和实际映射。
+3. 已有独立样本工具不重开 SDK、不找文件、不自行产生信号。/v1/eeg 的 rows 默认逐行是原始样本，列为 names，单位微伏，hz 为采样率。source 可为 sdk、brainflow、virtual 或 replay。桌面端需要滤波或伪迹抑制时按[实时样本接口](runtime.md#实时样本接口)配置 follow 并修改 Analysis 处理无效样本。收到 None 或遇到过期、间断、来源变化、断开、撤权时清空缓冲和旧反馈。不同场次的样本不混窗。home 模板会在断流时重建 Analysis。信号质量、模型推理和交互按应用需求实现。
 4. 验证两个应用同时读取、设备切换、停止和重启。不得将控制地址、凭据或原始数据写入日志或分发包。
 
 ## 离线回放

@@ -153,7 +153,7 @@ def binding(actual):
 def context(root,s,step):
     try:
         current=observe(root,s)
-        require(current.get('metrics_shared_verified') is True, current.get('reason') or '未核实本机指标共享，不继续当前创作。')
+        require(current.get('connected') is True, current.get('reason') or '当前来源未连接。')
         now=binding(current)
         prior=s['steps']['4']['evidence']['binding']
         require(now==prior and current['connected'] is True and current['compatible'] is True,
@@ -170,9 +170,8 @@ def step04(root,s):
     invalidate(root,s,4,'第04步重新检查')
     if s['purpose']=='no-input':return complete(root,s,4,'N/A','本人已确认此作品不读取脑电，无需通道匹配。',{'reason':'no-input'})
     actual=observe(root,s)
-    require(actual.get('metrics_shared_verified') is True, actual.get('reason') or '未核实本机指标共享，不继续当前创作。')
     require(actual.get('connected') is True and actual.get('compatible') is True and actual.get('mapping_confirmed') is True,
-            '当前真实连接或必需点位/采样率不匹配，仍在第04步。')
+            actual.get('reason') or '当前实际连接或必需点位/采样率不匹配，仍在第04步。')
     ident=binding(actual)
     return complete(root,s,4,'PASS','当前来源的实际点位和采样率符合已确认需求；质量另查。',
                     {'binding':ident,'missing_optional':actual['missing_optional'],'basis':'verified Runtime reader'})
@@ -182,10 +181,9 @@ def step05(root,s):
     previous(s,5); invalidate(root,s,5,'第05步重新检查')
     if s['purpose']=='no-input':return complete(root,s,5,'N/A','无脑电输入，不需采集质量。',{'reason':'no-input'})
     actual=context(root,s,5)
-    require(actual.get('ready') is True and not actual.get('invalid_required'),'必需通道质量未满足，留在第05步。')
-    return complete(root,s,5,'PASS','本次真实共享只读状态显示必需通道质量合格；不是连续原始样本证明。',
-                    {'basis':'verified Runtime shared metrics reader status','binding':binding(actual),'raw_continuity_verified':False,
-                     'raw_sharing_verified':False,'raw_share_enabled':actual.get('raw_share_enabled')})
+    require(actual.get('ready') is True and not actual.get('invalid_required'),actual.get('reason') or '必需通道质量未满足，留在第05步。')
+    return complete(root,s,5,'PASS','本次 SDK 读数显示必需通道质量合格。原始样本连续性另行核实。',
+                    {'basis':'verified Runtime SDK status and quality','binding':binding(actual),'raw_continuity_verified':False})
 
 
 def step06(root,s,plan_path,fixtures=None):
@@ -337,7 +335,7 @@ def step08(root,s,fixtures):
         return complete(root,s,8,'N/A','无脑电输入，无模型/脑电反馈需校准；作品交互仍在第10步真实验收。',{'reason':'no-input','choice':choice})
     actual=context(root,s,8)
     require(choice['validation_scope']=='component-only',
-            '本次选型要求在创建前验证真实人体或连续原始样本；共享只读状态和合成组件不能证明该要求。缺实际授权证据，停在第08步。')
+            '本次选型要求在创建前验证真实人体或连续原始样本；仅凭设备状态和合成组件不能证明该要求。缺实际输入证据，停在第08步。')
     require(fixtures is not None,'请先提供本任务所选算法、模型或显示/断流逻辑的实际正反输入及预定期待。纯展示不跳过验证。')
     challenge=dict(stage=8,requirements_sha256=s['requirements_sha256'],binding=binding(actual),choice_sha256=choice['choice_sha256'],choice_binding_sha256=runner.digest(choice),
                    plan_sha256=s['steps']['6']['evidence']['plan_sha256'],nonce=os.urandom(16).hex())

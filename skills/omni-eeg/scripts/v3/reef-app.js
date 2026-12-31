@@ -80,6 +80,6 @@ const scene = (() => {
       else if(phase>1.15)phase=0;
     },
     stop(){active=false;radius=36;},
-    terminate(){terminated=true;active=false;init();restart.disabled=true;$('#hint').textContent='本局已结束，请重新选择设备并授权。';paint();}
+    terminate(){terminated=true;active=false;init();restart.disabled=true;$('#hint').textContent='本局已结束，请重新选择设备。';paint();}
   };
 })();

@@ -5,6 +5,7 @@ import hashlib
 import socket
 import time
 import http.client
+import importlib.util
 import json
 import os
 import queue
@@ -20,19 +21,10 @@ import runtime_loader as loader
 import runtime_probe as probe
 
 REQUEST_SCHEMA = 'omni.runtime.device-requirements/1'
-
-
-class ManagerUnavailable(RuntimeError):
-    pass
-
-
-class SharedSourceUnavailable(RuntimeError):
-    """The chosen source is not currently verifiable through shared metrics."""
-    pass
-
-
-SHARING_HINT = ('当前所选设备未出现在本机指标共享的活动来源中。请在 Skill 设备页核对设备仍已连接，'
-                '由本人开启本机指标共享；不会替你开始采集或开启原始脑电共享。')
+SELECTION_ERRORS = {
+    'DISCONNECTED': 'DISCONNECTED · 选用的设备已断开，请重新连接。',
+    'SOURCE_CHANGED': 'SOURCE_CHANGED · 选用的设备或采集已变化，请重新核对。',
+}
 
 
 def require(condition):
@@ -73,8 +65,9 @@ def current(_confirmed=False):
 
 def status_match(req, selected, actual):
     """Independently compare actual reported input; connected is not compatible."""
-    require(type(actual) is dict and actual.get('device_id') == selected['id'] and
-            actual.get('provenance') == selected['source'] and actual.get('epoch') == selected['epoch'])
+    if (type(actual) is not dict or actual.get('device_id') != selected['id'] or
+            actual.get('provenance') != selected['source'] or actual.get('epoch') != selected['epoch']):
+        raise ValueError('SOURCE_CHANGED · 读取的来源或连接已变化，请重新核对当前设备。')
     connected = actual.get('connected') is True
     source = selected['source']
     hz = actual.get('hz')
@@ -111,39 +104,23 @@ def status_match(req, selected, actual):
             'invalid_required':invalid, 'unmapped_channels':unmapped_channels, 'compatible':compatible, 'ready':ready,
             'connection_ready':actual.get('connection_ready') is True,
             'quality_ready':actual.get('quality_ready') if type(actual.get('quality_ready')) is bool else None,
-            'metrics_shared_verified':True, 'raw_sharing_verified':False,
             'unit':actual.get('unit') if isinstance(actual.get('unit'),str) and actual['unit'] else None,
             'reference':actual.get('reference') if isinstance(actual.get('reference'),str) and actual['reference'] else None}
 
 
-def shared_match(choices, selected):
-    """Only Runtime-managed sharing, never legacy synthetic list exceptions."""
-    require(type(choices) is list)
-    matches=[r for r in choices if type(r) is dict and r.get('id')==selected['id'] and
-             r.get('provenance')==selected['source'] and r.get('connected') is True and
-             r.get('epoch')==selected['epoch']]
-    if not matches:raise SharedSourceUnavailable(SHARING_HINT)
-    require(len(matches)==1)
-    share=matches[0].get('share')
-    require(type(share) is dict and {'metrics','raw'}.issubset(share) and
-            share['metrics'] is True and type(share['raw']) is bool)
-    return share
-
-
 class Relay:
     """Serialize calls to one authenticated, role-limited local connector."""
-    def __init__(self, root, role):
-        self.root, self.role = root, role
+    def __init__(self, root):
+        self.root = root
         self.serial = 0
 
     def __enter__(self):
         link, expected = probe.relay_identity(self.root)
-        args = probe.link_args(loader.verify_host(), self.root)
-        require(Path(args[-3]) == link and args[-1] == 'skill')
-        args[-1] = self.role
+        args = probe.link_args(loader.verify_host(), self.root, role='local-app')
+        require(Path(args[-3]) == link)
         self.sender = peer = None
         options = {}
-        if self.role == 'local-app' and os.name != 'nt':
+        if os.name != 'nt':
             self.sender, peer = socket.socketpair(socket.AF_UNIX, socket.SOCK_DGRAM)
             self.sender.settimeout(3)
             self.peer_fd = peer.fileno()
@@ -177,19 +154,8 @@ class Relay:
             raise
 
     def refresh(self):
-        caps = probe.capabilities(self.call('runtime.capabilities'),'shared.list','connect','status','disconnect')
-        policy = caps.get('source_sharing',{})
-        require(policy.get('policy')=='manager-owner-epoch/2' and
-                policy.get('metrics_default') is False and policy.get('raw_default') is False and
-                policy.get('source_selection')=='user' and policy.get('attach_only') is True and
-                policy.get('consumer_extends_capture') is False)
-        if self.role=='local-app':
-            control = caps.get('device_control',{})
-            methods = {'devices.'+k for k in ('managed.list','managed.select','disconnect',
-                'share.status','share.set','quality','confirmMapping','scan.start','scan.cancel','scan.results')}
-            if not (methods.issubset(caps['methods']) and control.get('policy')=='runtime-owner/1'
-                    and control.get('owner_lifetime')=='runtime' and control.get('user_action_required') is True):
-                raise ManagerUnavailable('INCOMPATIBLE · 缺少共享设备控制接口。')
+        caps = self.call('runtime.capabilities')
+        probe.picker_capabilities(caps)
         self.caps = caps
 
     def call(self, rpc, **params):
@@ -199,12 +165,15 @@ class Relay:
         self.child.stdin.flush()
         try:
             return probe.response(self.messages.get(timeout=15),self.serial)
+        except probe.ApiError as exc:
+            exc.operation = rpc
+            raise
         except queue.Empty as exc:
             self.close()
-            raise RuntimeError('设备响应超时，请重新打开设备页。') from exc
+            raise RuntimeError(f'{rpc} · TIMEOUT · 设备响应超时，请重新打开设备页。') from exc
 
     def invoke(self, conn, revision):
-        """Forward the accepted socket intact. Never assert foreground from Python."""
+        """Submit the original same-origin browser navigation to the verified relay."""
         try:
             if os.name == 'nt':
                 transport = base64.b64encode(conn.share(self.child.pid)).decode('ascii')
@@ -235,25 +204,45 @@ class Relay:
         self.close()
 
 
+def runtime_sdk(root):
+    """Load only the SDK in the engine verified by loader.ensure()."""
+    path = root/'omni.pyc'
+    if not path.is_file() or path.is_symlink():
+        raise probe.Incompatible('INCOMPATIBLE · 当前运行组件不含本机读取 SDK，请确认更新。')
+    spec = importlib.util.spec_from_file_location('omni',path)
+    try:
+        sdk = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(sdk)
+    except (ImportError,OSError,ValueError) as exc:
+        raise RuntimeError('SDK_LOAD_FAILED · 读取组件与当前运行环境不匹配，请核对安装。') from exc
+    return sdk
+
+
 def reader_status(root, selected):
-    with Relay(root,'reader') as relay:
-        call = relay.call
-        bound = False
-        try:
-            initial = shared_match(call('devices.shared.list'),selected)
-            call('devices.connect',key=selected['id'])
-            bound = True
-            first = call('devices.status')
-            final = shared_match(call('devices.shared.list'),selected)
-            second = call('devices.status')
-            probe.health(call('runtime.health'),relay.child.pid,relay.identity)
-            return first,second,initial,final
-        except probe.ApiError as exc:
-            if exc.code in ('REVOKED','DISCONNECTED','NOT_AUTHORIZED'):
-                raise SharedSourceUnavailable(SHARING_HINT) from exc
-            raise
-        finally:
-            if bound: require(call('devices.release') is True)
+    """An SDK reader may follow a running source, never initiate or stop capture."""
+    sdk = runtime_sdk(root)
+    try:
+        with sdk.reader() as reader:
+            reader.connect(selected['id'])
+            return reader.status(),reader.quality()
+    except sdk.RuntimeFault as exc:
+        raise RuntimeError('读取当前设备 · '+str(exc)) from exc
+
+
+def input_issue(state):
+    if not state['connected']:
+        return 'DISCONNECTED · 当前来源已断开，请在设备页重新连接。'
+    if not state['mapping_confirmed']:
+        return 'MAPPING_REQUIRED · 尚未确认实际通道与电极位置。'
+    if state['missing_required']:
+        return '缺少必需点位 '+ '、'.join(state['missing_required'])+'。'
+    if not state['sample_rate_ok']:
+        return f"当前采样率 {state['hz']} Hz，低于要求的 {state['minHz']} Hz。"
+    if state['invalid_required']:
+        return '信号质量不足或未核实的点位 '+ '、'.join(state['invalid_required'])+'。'
+    if not state['connection_ready']:
+        return '当前连接尚未产生有效数据，请核对设备状态。'
+    return ''
 
 
 def preview(item, profiles):
@@ -310,7 +299,6 @@ class Picker:
         self.error = ''
         self.outcome = 0
         self.mapping_token = None
-        self.enabled = relay.caps['device_control'].get('browser_action') == 'loopback-navigation/1'
 
     def devices(self):
         caps = self.relay.caps
@@ -328,7 +316,9 @@ class Picker:
             result = call('devices.scan.results',key=self.job)
             require(result.get('job')==self.job)
             self.scanned(result)
-        active = call('devices.managed.list')
+        # Keep SDK-only data out of the web response, including future fields.
+        active = [{k:row[k] for k in ('id','label','provenance','connected','selected','epoch')}
+                  for row in call('devices.managed.list')]
         current = None
         self.mapping_token = None
         if self.selected:
@@ -342,16 +332,14 @@ class Picker:
                         [(r['name'],r.get('site')) for r in quality['channels']])
                 latest = status_match(self.req,self.selected,dict(state,channels=quality['channels']))
                 rows = [{k:r.get(k) for k in ('name','site','quality','valid')} for r in quality['channels']]
-                share = call('devices.share.status')
-                require(share['id']==self.selected['id'] and share['epoch']==self.selected['epoch'])
-                self.mapping_token = state.get('mapping_token')
                 current = dict(self.selected,hz=check['hz'],channels=rows,reference=check['reference'],
                     connected=check['connected'],compatible=check['compatible'],ready=check['ready'] and latest['ready'],
                     confirmed=check['mapping_confirmed'],confirmable=bool(state.get('mapping_token')),
-                    overall=quality.get('overall'),share=share['share'],cursor=quality.get('cursor'))
+                    overall=quality.get('overall'),cursor=quality.get('cursor'))
             else:
+                same_device = any(r['id']==self.selected['id'] for r in active)
+                self.error = SELECTION_ERRORS['SOURCE_CHANGED' if same_device else 'DISCONNECTED']
                 self.selected = None
-                self.error = '选用的设备或采集已变化，请重新核对。'
                 self.invalidate()
         return dict(requirement=self.req,devices=self.devices(),active=active,current=current,
                     scan=self.scan,revision=self.revision,create='devices.synthetic.create' in self.relay.caps['methods'])
@@ -375,21 +363,15 @@ class Picker:
         require(len(ids)==len(set(ids)))
         for key in ids:
             if key not in active:
-                yield 'start', key, 'devices.connect', dict(key=key,consent=True), ''
+                yield 'start', key, 'devices.connect', dict(key=key,start=True), ''
         for key,row in active.items():
             if row['epoch'] and (not current or key!=current['id']):
                 yield 'start', key, 'devices.managed.select', dict(key=key), row['epoch']
         if current and current['epoch']:
             key, epoch = current['id'], current['epoch']
-            yield 'stop', key, 'devices.disconnect', dict(key=key,consent=True), epoch
+            yield 'stop', key, 'devices.disconnect', dict(key=key), epoch
             if self.mapping_token:
                 yield 'confirm', key, 'devices.confirmMapping', dict(key=self.mapping_token), epoch
-            for button,scope in [('metrics','metrics.read'),('raw','channels.local')]:
-                value = current['share'][button]
-                require(type(value) is bool)
-                if value or current['connected']:
-                    yield button, key, 'devices.share.set', dict(scope=scope,enabled=not value,
-                        consent=True,sourceId=key,epoch=epoch), epoch
 
     def invalidate(self):
         self.revision += 1
@@ -398,7 +380,6 @@ class Picker:
         self.context = None
 
     def prepare(self, snap):
-        if not self.enabled: return
         plans = list(self.plans(snap))
         if self.context == plans:
             if time.monotonic()-self.prepared_at < 61: return
@@ -420,14 +401,16 @@ class Picker:
         require(data in ({'action':'state'},{'action':'receipt'}))
         snap = self.snapshot()
         if data['action']=='receipt':
-            return dict(selected=self.selected,revision=self.revision,requirements_sha256=self.digest)
+            # Pass only known loss codes, never arbitrary text from the web response.
+            lost = next((key for key, message in SELECTION_ERRORS.items() if message==self.error), None)
+            return dict(selected=self.selected,revision=self.revision,requirements_sha256=self.digest,lost=lost)
         self.prepare(snap)
         return dict(snap,revision=self.revision,actions=self.actions,outcome=self.outcome,
-                    error=self.error,enabled=self.enabled)
+                    error=self.error)
 
     def invoke(self, conn):
         try:
-            require(self.enabled and self.prepared and read_requirements(self.path)==(self.req,self.digest))
+            require(self.prepared and read_requirements(self.path)==(self.req,self.digest))
             response = self.relay.invoke(conn,self.revision)
             button,key,method,epoch = self.prepared[response['intent']]
             result = response['result']
@@ -448,10 +431,9 @@ class Picker:
                 self.selected = None
             self.error = ''
         except probe.ApiError as exc:
-            self.error = ('未能验证本次点击，请在当前设备页操作。' if exc.code=='NOT_AUTHORIZED'
-                          else '设备操作未完成，请核对设备和当前状态。') + '（'+exc.code+'）'
+            self.error = exc.detail()
         except (OSError,RuntimeError,ValueError,KeyError,IndexError,TypeError):
-            self.error = '本次操作未核实，请核对当前设备及需求。'
+            self.error = '设备操作 · INVALID_RESPONSE · 设备或需求已变化，未能核实本次操作。'
         finally:
             self.outcome += 1
             self.invalidate()
@@ -459,7 +441,7 @@ class Picker:
 
 # Only this exact request line can enter the trusted transport. No buffered
 # reader may consume even one byte of it before the relay performs validation.
-PAGE_SHA256 = 'be029011deeca1b2850952efc666695303179f83b366176b6977f8e4e5663891'
+PAGE_SHA256 = 'decc2dc0228d81f3fa0f719dc246fd0ff656df459859579aa6c06aea6e5d587a'
 ACTION_PREFIX = b'POST /picker/action '
 
 
@@ -519,7 +501,7 @@ class Handler(BaseHTTPRequestHandler):
             with self.server.lock:
                 result = self.server.picker.dispatch(data)
         except probe.ApiError as exc:
-            return self.reply(409,dict(error=str(exc)))
+            return self.reply(409,dict(error=exc.detail()))
         except (OSError,RuntimeError,ValueError,KeyError,IndexError,TypeError,RecursionError):
             return self.reply(409,dict(error='操作未核实，请检查设备和本次需求，刷新后重试。'))
         self.reply(200,result)
@@ -560,7 +542,7 @@ def locator(path):
 
 
 def open_manager(root,signed,path):
-    with Relay(root,'local-app') as relay, Server(Picker(relay,path)) as server:
+    with Relay(root) as relay, Server(Picker(relay,path)) as server:
         require(loader.discover(root.parent)==signed)
         server.picker.snapshot()
         portfile = locator(path)
@@ -569,7 +551,7 @@ def open_manager(root,signed,path):
         os.replace(f.name,portfile)
         try:
             print(json.dumps(dict(url='http://'+server.host+'/',connected=None,
-                browser_action=server.picker.enabled,
+                browser_action=relay.caps['device_control']['browser_action']=='loopback-navigation/1',
                 requirements_sha256=server.picker.digest)),flush=True)
             server.serve_forever()
         finally:
@@ -585,9 +567,15 @@ def state_receipt(path,digest):
         conn.request('POST','/picker',b'{"action":"receipt"}',headers={
             'Origin':'http://127.0.0.1:'+str(port),'X-Open':'picker','Content-Type':'application/json'})
         response = conn.getresponse()
-        require(response.status==200)
         result = json.loads(response.read(8192),object_pairs_hook=probe._unique)
-        require(result['requirements_sha256']==digest)
+        require(isinstance(result,dict))
+        if response.status!=200:
+            raise RuntimeError('读取设备页失败 · '+str(result.get('error') or response.status))
+        require(result.get('requirements_sha256')==digest and 'selected' in result)
+        selected = result['selected']
+        if selected is not None:
+            require(isinstance(selected,dict) and set(selected)=={'id','source','epoch'} and
+                    all(type(value) is str and value for value in selected.values()))
         return port,result
     finally:
         conn.close()
@@ -595,32 +583,25 @@ def state_receipt(path,digest):
 
 def manager_status(root, signed, request_path):
     req,digest=read_requirements(request_path)
-    result={'ready':False, 'connected':False, 'compatible':False, 'metrics_shared_verified':False,
-            'raw_sharing_verified':False,'requirements_sha256':digest}
-    try:before=state_receipt(request_path,digest)
-    except (FileNotFoundError,ConnectionError):return dict(result,connected=None,compatible=None,reason='尚未收到 Skill 设备页的当前选择；请打开设备页，选择设备并共享本机指标后重试。')
+    result={'ready':False, 'connected':None, 'compatible':None, 'requirements_sha256':digest}
+    try:
+        before=state_receipt(request_path,digest)
+    except (FileNotFoundError,ConnectionError):
+        return dict(result,reason='未找到本次 Skill 设备页，请重新打开并核对设备。')
     selected=before[1]['selected']
     if selected is None:
-        return dict(result,connected=None,compatible=None,reason='尚未选择本次应用的来源，请在 Skill 设备页明确选择；其他活动连接可能仍在采集。')
-    try:
-        first,second,initial_share,final_share=reader_status(root,selected)
-    except SharedSourceUnavailable:
-        return dict(result, connected=None, compatible=None, metrics_shared_verified=False,
-                    raw_sharing_verified=False, reason=SHARING_HINT)
+        lost = before[1].get('lost')
+        if lost in SELECTION_ERRORS:
+            return dict(result,reason=SELECTION_ERRORS[lost])
+        return dict(result,reason='SOURCE_NOT_SELECTED · 尚未选择来源，请在本次设备页选择设备。')
+    first,second=reader_status(root,selected)
     one,two=status_match(req,selected,first),status_match(req,selected,second)
     after=state_receipt(request_path,digest)
-    require(before==after and
-            read_requirements(request_path)==(req,digest) and loader.discover(root.parent)==signed)
-    # No continuity claim: two snapshots only establish stable identity and
-    # matching status. If a required field changed or poor quality was seen, fail closed.
-    # Global quality may change for unrelated channels without changing this task.
-    # Only task-required quality and source/input binding determine readiness.
-    require({k:v for k,v in one.items() if k!='quality_ready'}==
-            {k:v for k,v in two.items() if k!='quality_ready'})
-    require(initial_share['metrics'] is True and final_share['metrics'] is True)
-    # The global raw switch is informational, not a lease or proof of raw access.
-    return dict(two, requirements_sha256=digest, raw_share_enabled=final_share['raw'],
-                reason='' if two['ready'] else '当前连接、点位、采样率或信号质量不满足本次要求。')
+    if before!=after or read_requirements(request_path)!=(req,digest) or loader.discover(root.parent)!=signed:
+        raise ValueError('SOURCE_CHANGED · 核对期间设备、需求或运行组件已变化，请重新检查。')
+    if any(one[k]!=two[k] for k in one if k!='quality_ready'):
+        raise ValueError('SOURCE_CHANGED · 两次核对的设备状态、通道映射、质量或采样率不一致。')
+    return dict(two, requirements_sha256=digest, reason=input_issue(two))
 
 
 def main(argv):
@@ -637,5 +618,7 @@ def main(argv):
             return open_manager(root,signed,args.requirements)
         report = manager_status(root,signed,args.requirements)
         print(json.dumps(report, ensure_ascii=False))
-    except (ManagerUnavailable, ValueError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
+    except probe.ApiError as exc:
+        parser.exit(2, exc.detail() + '\n')
+    except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as exc:
         parser.exit(2, str(exc) + '\n')

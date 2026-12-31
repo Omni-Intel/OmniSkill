@@ -279,7 +279,7 @@ def ensure(install=False):
     safe(root)
     signed=discover(root)
     if not signed:
-        if not install:raise ValueError('MISSING · 未找到已核验的组件，请确认后自动获取最新兼容版。')
+        if not install:raise ValueError('MISSING · 未找到已核验的组件，请确认后自动获取最新稳定版。')
         acquire()
         return ensure(False)[0],'installed'
     path=root/signed['version']
@@ -309,7 +309,7 @@ if __name__=='__main__':
     sys.path.insert(0,str(HERE))
     if len(sys.argv)!=3 or sys.argv[1] not in ('prepare','check'):raise SystemExit(2)
     try:print(_prepare(*target(),sys.argv[1]=='prepare',verify_host(),sys.argv[2]))
-    except KeyboardInterrupt:raise SystemExit('已取消，设备授权未改变。')
+    except KeyboardInterrupt:raise SystemExit('已取消，未改变设备连接。')
     except (RuntimeError,ValueError,OSError,sp.SubprocessError) as exc:raise SystemExit(str(exc))
 
 def cli(argv):
@@ -329,8 +329,8 @@ def cli(argv):
             path,_=ensure()
             state='installed'
             service=probe(path)
-        print('设备组件已就绪，尚未选择或授权设备。',file=sys.stderr,flush=True)
-    except KeyboardInterrupt:raise SystemExit('已取消，设备授权未改变')
+        print('设备组件已就绪，本次检查未启动采集。',file=sys.stderr,flush=True)
+    except KeyboardInterrupt:raise SystemExit('已取消，未改变设备连接')
     except (ValueError,RuntimeError,OSError,sp.SubprocessError) as exc:a.error(str(exc))
     print(json.dumps(dict(version=service['version'],protocol=service['protocol'],state=state,health='ready',scope='device-adapters',service=service)))
 
@@ -358,22 +358,21 @@ def forward(ns):
     ns['__file__']=str(target)
     exec(SourcelessFileLoader(name,str(target)).get_code(name),ns)
 def run_tool(args):
+    if args in ([],['--help'],['-h']):
+        print('runtime setup | status | state | manager | app')
+        print('brain runtime manager (--open | --status) --requirements <本次需求文档绝对路径>')
+        raise SystemExit(0)
+    if args[:1]!=['app'] and args not in (['status'],['state']):
+        raise SystemExit('请使用 Skill 第 03 步设备页。由助手用 brain runtime manager --open --requirements <本次需求文档绝对路径> 打开，使用 --status 配合同一需求核对点位与质量。')
     os.environ["UV_PYTHON_DOWNLOADS"]="never"
     try:root,_=ensure()
     except (ValueError,OSError,RuntimeError) as e:raise SystemExit(str(e))
     exe=verify_host()
     if args[:1]==['app']:
         return create_app(root,exe,args[1:])
-    if args[:1]==['view']:
-        raise SystemExit('请使用 brain runtime manager --open；默认设备管理不再启动旧页面。')
-    if args in ([],['--help'],['-h']):
-        print('runtime setup | status | state | devices | manager | quality | app | preview')
-        raise SystemExit(0)
-    if args in (['status'],['state']):
-        from runtime_probe import probe
-        print(json.dumps(probe(root)))
-        raise SystemExit(0)
-    raise SystemExit('此命令需要专用的分析或本地采集工具。本版仅通过共享接口读取，不会另开采集。')
+    from runtime_probe import probe
+    print(json.dumps(probe(root)))
+    raise SystemExit(0)
 def create_app(root,exe,argv):
     import argparse
     a=argparse.ArgumentParser()

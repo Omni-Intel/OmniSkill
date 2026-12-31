@@ -26,7 +26,7 @@ func launchSkill(install:(URL,ComponentTransfer)throws->Void)throws->Int32 {
     if try RuntimeBinding.discover(base)==nil {
         if FileManager.default.fileExists(atPath:base.path) {try component.checkOtherServices()}
         guard argv==["--confirm"] else {
-            throw SetupIssue("MISSING · 需要共享运行组件，本次没有下载。请确认是否自动获取最新兼容版。")
+            throw SetupIssue("MISSING · 需要共享运行组件，本次没有下载。请确认是否自动获取最新稳定版。")
         }
         let transfer=ComponentTransfer()
         transfer.update={text,_ in report(text)}
@@ -35,7 +35,7 @@ func launchSkill(install:(URL,ComponentTransfer)throws->Void)throws->Int32 {
         cancel.setEventHandler{transfer.cancel()}
         cancel.resume()
         defer{cancel.cancel();signal(SIGINT,SIG_DFL)}
-        report("正在核对适用于此 Mac 的最新兼容版…")
+        report("正在核对适用于此 Mac 的最新稳定版…")
         try install(home,transfer)
         try transfer.check()
         installed=true

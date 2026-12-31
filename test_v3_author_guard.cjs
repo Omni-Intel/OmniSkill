@@ -33,11 +33,14 @@ for(const [n,update] of [
  ['rate change',h=>h.frame({hz:500,samples:{O1:Array(50).fill(2),O2:Array(50).fill(2)}})],
  ['site change',h=>h.frame({names:['O1','C3']})],['missing mapped site',h=>h.frame({samples:{O1:Array(25).fill(2)}})],
  ['pending unconfirmed channel names',h=>h.frame({names:['CH7','CH2']})],
- ['stop',h=>h.listeners['omni:stop']()],['background',h=>{h.doc.hidden=true;h.dl.visibilitychange();h.doc.hidden=false}],
+ ['stop',h=>h.listeners['omni:stop']()],
  ['gap',h=>h.frame({cursor:9999})],['timeout',h=>h.expire()],
  ['unimplemented replay',h=>h.frame({source:'licensed-replay'})]
  ]){const h=single();h.score();update(h);h.ended();console.log(n,'terminal & score cleared PASS')}
 console.log('Same identity quality pause/recovery and different confirmed sites/rates/ordered mappings: PASS (synthetic component evidence)');
+const hidden=single();hidden.doc.hidden=true;hidden.dl.visibilitychange?.();hidden.score();
+hidden.listeners['omni:stop']();hidden.ended();
+console.log('Background signal continues until host stop: PASS');
 // 2-role guard: independently declared sites/rates and aliases; no recipes/weights.
 function multi(){
  let now=1700000000000,seq=0,c=[0,0],count=0,paused=0,stopped=0,ls={},dl={},newTimer=0,timers=new Map();
@@ -59,5 +62,6 @@ for(const mutate of [r=>r[0].sourceId=r[1].sourceId,r=>r[0].sessionId='swap',r=>
  let h=multi();h.pair();h.pair(mutate);assert.equal(h.counts()[2],1);for(let i=0;i<5;i++)h.pair();assert.equal(h.counts()[0],0);
 }
 m.ls['omni:stop']();assert.equal(m.counts()[2],1);m.pair();assert.equal(m.counts()[0],0);
-let bg=multi();bg.pair();bg.doc.hidden=true;bg.dl.visibilitychange();assert.equal(bg.counts()[2],1);
-console.log('Optional multi-role adapter: mixed sites/rates, distinct roles, quality recovery, duplicate ID, identity/site/time/cursor change, stop/background terminal: PASS');
+let bg=multi();bg.pair();bg.doc.hidden=true;bg.dl.visibilitychange?.();bg.pair();assert.deepEqual(bg.counts(),[2,0,0]);
+bg.ls['omni:stop']();assert.equal(bg.counts()[2],1);
+console.log('Optional multi-role adapter: mixed sites/rates, distinct roles, quality recovery, duplicate ID, identity/site/time/cursor change, background continuity, explicit stop: PASS');

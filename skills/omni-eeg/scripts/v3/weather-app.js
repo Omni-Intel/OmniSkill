@@ -45,6 +45,6 @@ const scene=(()=>{
   return {
     update(out,dt){if(terminated)return;active=true;t+=dt;v=v.map((n,i)=>n+.18*(out[i]-n));},
     stop(){active=false;v=[0,0,0,0];t=0;},
-    terminate(){terminated=true;active=false;x=800;y=229;t=0;v=[0,0,0,0];palette=0;buttons.forEach(b=>b.disabled=true);$('#hint').textContent='本局已结束，请重新选择设备并授权。';}
+    terminate(){terminated=true;active=false;x=800;y=229;t=0;v=[0,0,0,0];palette=0;buttons.forEach(b=>b.disabled=true);$('#hint').textContent='本局已结束，请重新选择设备。';}
   };
 })();
