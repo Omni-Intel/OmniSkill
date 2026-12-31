@@ -52,6 +52,7 @@ function compare(d,live){
  if(!d.hz)issues.push('采样率待核实')
  else if(d.hz<view.requirement.minHz)issues.push('采样率不足')
  if(live&&!d.connected)issues.push('暂无有效连接')
+ if(live&&d.unit!=='uV')issues.push('信号单位不符合要求（'+(d.unit||'未提供')+'），需要 uV（微伏）')
  if(live&&!d.confirmed)issues.push('映射未确认')
  if(bad.length)issues.push('质量未达标或待核实 '+join(bad))
  if(live&&!d.ready&&!issues.length)issues.push('等待有效信号')
@@ -110,7 +111,7 @@ function render(){
  put('match',(issue||(live?'实际点位、采样率和质量符合要求':'声明匹配，连接后复核'))+(optional.length?'　可选缺少 '+join(optional):''))
  $('match').className=issue?'warn':'good'
  put('basis',live?'本次实测 · '+(d.overall||'质量待核实'):'连接前预览 · '+(d.basis||'选用后核对实际映射'))
- put('info',(live&&Number.isInteger(d.cursor)?'样本位置 '+d.cursor+'　·　':'')+(d.hz?d.hz+' Hz':'采样率待核实')+'　·　'+d.channels.length+' 个已列通道　·　'+(d.reference==='device'?'设备参考':'参考　'+(d.reference||'未提供')))
+ put('info',(live&&d.unit==='uV'?'单位 uV（微伏）　·　':'')+(live&&Number.isInteger(d.cursor)?'样本位置 '+d.cursor+'　·　':'')+(d.hz?d.hz+' Hz':'采样率待核实')+'　·　'+d.channels.length+' 个已列通道　·　'+(d.reference==='device'?'设备参考':'参考　'+(d.reference||'未提供')))
  $('rows').replaceChildren()
  for(const r of d.channels){
    const tr=$('rows').insertRow(),s=r.site?.toUpperCase()
@@ -119,7 +120,7 @@ function render(){
    for(const v of [r.name,r.site||'未配置',need,live?((r.quality||'待核实')+(r.valid===false?' · 无效':'')):'连接后核实'])tr.insertCell().textContent=v
  }
  $('confirm').hidden=!live||!d.confirmable
- if(live)put('next',d.ready?'已连接，可以核对本次读数。':'请核对上方点位、采样率和信号质量。')
+ if(live)put('next',d.ready&&!issue?'已连接，可以核对本次读数。':'请核对上方点位、采样率、单位和信号质量。')
 }
 const controls=['scan','create','start','stop','confirm']
 function action(button){

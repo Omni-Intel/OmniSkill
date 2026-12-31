@@ -95,7 +95,9 @@ def status_match(req, selected, actual):
     missing = [s for s in required if s not in by_site]
     invalid = [s for s in required if s in by_site and not by_site[s]]
     rate_ok = hz >= req['minHz']
-    compatible = mapped and not missing and rate_ok
+    # channels.local and omni.app.v3 both require the exact wire unit uV.
+    unit = actual.get('unit') if isinstance(actual.get('unit'),str) and actual['unit'].strip() else None
+    compatible = mapped and not missing and rate_ok and unit == 'uV'
     ready = connected and compatible and not invalid and actual.get('connection_ready') is True
     return {'connected':connected, 'source':source, 'device_id':selected['id'], 'epoch':selected['epoch'],
             'mapping_confirmed':mapped, 'hz':hz, 'minHz':req['minHz'], 'sample_rate_ok':rate_ok,
@@ -104,7 +106,7 @@ def status_match(req, selected, actual):
             'invalid_required':invalid, 'unmapped_channels':unmapped_channels, 'compatible':compatible, 'ready':ready,
             'connection_ready':actual.get('connection_ready') is True,
             'quality_ready':actual.get('quality_ready') if type(actual.get('quality_ready')) is bool else None,
-            'unit':actual.get('unit') if isinstance(actual.get('unit'),str) and actual['unit'] else None,
+            'unit':unit,
             'reference':actual.get('reference') if isinstance(actual.get('reference'),str) and actual['reference'] else None}
 
 
@@ -238,6 +240,8 @@ def input_issue(state):
         return '缺少必需点位 '+ '、'.join(state['missing_required'])+'。'
     if not state['sample_rate_ok']:
         return f"当前采样率 {state['hz']} Hz，低于要求的 {state['minHz']} Hz。"
+    if state['unit'] != 'uV':
+        return f"UNIT_MISMATCH · 信号单位不符合要求（{state['unit'] or '未提供'}），需要 uV（微伏）。请核对设备输出。"
     if state['invalid_required']:
         return '信号质量不足或未核实的点位 '+ '、'.join(state['invalid_required'])+'。'
     if not state['connection_ready']:
@@ -330,10 +334,12 @@ class Picker:
                 require(all(quality.get(k)==state.get(k) for k in ('epoch','provenance','hz','connected')))
                 require([(r['name'],r.get('site')) for r in state['channels']]==
                         [(r['name'],r.get('site')) for r in quality['channels']])
-                latest = status_match(self.req,self.selected,dict(state,channels=quality['channels']))
+                latest = status_match(self.req,self.selected,quality)
                 rows = [{k:r.get(k) for k in ('name','site','quality','valid')} for r in quality['channels']]
                 current = dict(self.selected,hz=check['hz'],channels=rows,reference=check['reference'],
-                    connected=check['connected'],compatible=check['compatible'],ready=check['ready'] and latest['ready'],
+                    unit=check['unit'] if check['unit']!='uV' else latest['unit'],
+                    connected=check['connected'],compatible=check['compatible'] and latest['compatible'],
+                    ready=check['ready'] and latest['ready'],
                     confirmed=check['mapping_confirmed'],confirmable=bool(state.get('mapping_token')),
                     overall=quality.get('overall'),cursor=quality.get('cursor'))
             else:
@@ -441,7 +447,7 @@ class Picker:
 
 # Only this exact request line can enter the trusted transport. No buffered
 # reader may consume even one byte of it before the relay performs validation.
-PAGE_SHA256 = '34021a5078773ac9a29c7a2d40026582c16888d0dde98875b5a3e53f16e4ba3e'
+PAGE_SHA256 = '2d128e06c9e3fa2de70d786906dbf13a1723d8d3cc1d831110b93f8ea2049265'
 ACTION_PREFIX = b'POST /picker/action '
 
 
@@ -599,6 +605,8 @@ def manager_status(root, signed, request_path):
     after=state_receipt(request_path,digest)
     if before!=after or read_requirements(request_path)!=(req,digest) or loader.discover(root.parent)!=signed:
         raise ValueError('SOURCE_CHANGED · 核对期间设备、需求或运行组件已变化，请重新检查。')
+    if one['unit'] != two['unit']:
+        raise ValueError('SOURCE_CHANGED · 两次核对的信号单位不一致，需要 uV（微伏）。请重新检查。')
     if any(one[k]!=two[k] for k in one if k!='quality_ready'):
         raise ValueError('SOURCE_CHANGED · 两次核对的设备状态、通道映射、质量或采样率不一致。')
     return dict(two, requirements_sha256=digest, reason=input_issue(two))

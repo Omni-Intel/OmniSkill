@@ -21,9 +21,17 @@ for(const source of ['sdk','virtual','replay']){
     for(let i=0;i<count;i++)assert.equal(elements.rows.rows[i][0].textContent,channels[i].name)
     const actual=channels.map(r=>({...r}))
     actual[6].site='O2';actual[7].site='O1'
-    ctx.data.current={...device,channels:actual,confirmed:true,connected:true,ready:true}
+    ctx.data.current={...device,channels:actual,unit:'uV',confirmed:true,connected:true,ready:true}
     render()
     assert.match(elements.required.textContent,/实测.*CH8 → O1、CH7 → O2/)
+    assert.match(elements.info.textContent,/单位 uV/)
+    for(const unit of ['mV','µV','μV','',undefined]){
+      ctx.data.current.unit=unit
+      render()
+      assert.match(elements.match.textContent,/信号单位.*需要 uV/)
+      assert.doesNotMatch(elements.next.textContent,/已连接/)
+    }
+    ctx.data.current.unit='uV'
     ctx.data.current.hz=250;actual[7].site=null;ctx.data.current.ready=false
     render()
     assert.match(elements.match.textContent,/缺少 O1.*采样率不足/)
