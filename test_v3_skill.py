@@ -1,6 +1,6 @@
 """Narrow offline checks for the packaged v3 CLI and the two bundled author models."""
 from pathlib import Path
-import base64, contextlib, hashlib, io, json, os, runpy, subprocess, sys, tempfile, zipfile
+import hashlib, os, subprocess, sys, tempfile, zipfile
 from unittest.mock import patch
 
 ROOT=Path(__file__).resolve().parent
@@ -19,7 +19,7 @@ def main(package):
         print('PASS Skill ZIP source parity',len(files),hashlib.sha256(package.read_bytes()).hexdigest())
         scripts=bundle/'scripts'
         sys.path.insert(0,str(scripts))
-        import app_v3, transport
+        import app_v3
         def cli(*args,ok=True):
             proc=subprocess.run([sys.executable,'-ISB',scripts/'brain','platform',*args],cwd=home,
                                 capture_output=True,timeout=15)
@@ -78,63 +78,15 @@ def main(package):
         cli('publish',invalid,ok=False)
         print('PASS custom tree, Unicode, binary, no-input, deterministic pack, local save/list, preview denied, budgets, symlink and tamper denied')
 
-        # CLI wiring with a local stand-in for session and per-chunk confirmations.
-        user={'csrf':'mock'}
-        token='1'*32
-        payload=path.read_bytes()
-        uploaded=bytearray(payload[:98304])
-        retried=False
-        finished={}
-        def exchange(sid,body,csrf=''):
-            nonlocal retried
-            op=body['op']
-            if op=='pair':data=dict(pin='local',requestId='offline-only')
-            elif op=='exchange':return dict(status=200,session='local')
-            elif op=='identity':data=dict(user=user)
-            elif op=='view':data=dict(user=user)
-            elif op=='logout':data={}
-            else:
-                assert sid=='local' and csrf=='mock'
-                if op=='uploadV3Start':
-                    assert body==dict(op=op,app=doc['id'],version=doc['version'],bytes=len(payload),
-                                      digest=hashlib.sha256(payload).hexdigest(),confirm=True,confirmPublic=True,audience='beta')
-                else:assert body['upload']==token
-                if op=='uploadV3Append':
-                    if not retried:
-                        retried=True
-                        return dict(status=429,retryAfter='2',data=dict(error='slow down'))
-                    chunk=base64.b64decode(body['chunk'],validate=True)
-                    assert len(uploaded)==body['offset'] and 0<len(chunk)<=98304
-                    assert hashlib.sha256(chunk).hexdigest()==body['sha256']
-                    uploaded.extend(chunk)
-                elif op=='uploadV3Finish':
-                    assert uploaded==payload
-                    finished.update(app=doc['id'],version=doc['version'],digest=hashlib.sha256(payload).hexdigest(),
-                                    build=token,state='manual',channels=[])
-                else:assert op in ['uploadV3Start','uploadV3Status']
-                data=finished or dict(upload=token,offset=len(uploaded),chunkBytes=98304,expires=2000000000)
-            return dict(status=200,data=data)
-        def command(expected,*args):
-            with patch.object(sys,'argv',[str(scripts/'brain'),'platform',*map(str,args)]), \
-                    contextlib.redirect_stdout(io.StringIO()) as capture,contextlib.redirect_stderr(io.StringIO()) as errors:
-                try:runpy.run_path(str(scripts/'brain'),run_name='__main__')
-                except SystemExit as exc:assert exc.code==expected,(exc.code,errors.getvalue())
-                else:raise AssertionError('did not exit')
-                return capture.getvalue()
         flags=['--channel','beta','--confirm-rights','--confirm-v3-beta']
-        with patch.object(transport,'call',side_effect=exchange) as calls,patch('webbrowser.open',return_value=False), \
-                patch('socket.socket',side_effect=AssertionError),patch('time.sleep') as sleeper:
-            command(2,'submit',path,*flags[:-1])
-            command(2,'submit',path,*flags[:-1],'--confirm-open-beta')
-            command(2,'submit',path,'--channel','public','--confirm-rights')
-            command(2,'submit',invalid,*flags)
-            command(2,'submit',path,custom,*flags)
-            calls.assert_not_called()
-            assert 'manual' in command(0,'submit',path,*flags)
-            assert retried and uploaded==payload and calls.call_args.args[1]['op']=='logout'
-            sleeper.assert_any_call(2)
-            assert 'manual' in command(0,'pilot','status','--v3-upload',token)
-        print('PASS mocked submit, scope and consent, token-specific status, 429 retry, exact-offset resume, manual receipt, logout')
+        for entry in [('submit',),('pilot','publish')]:
+            for rejected in (flags,flags[:-1],['--channel','public'],['--confirm-open-beta'],[custom]):
+                cli(*entry,path,*rejected,ok=False)
+            cli(*entry,invalid,ok=False)
+            for original in (path,custom,empty):
+                output=cli(*entry,original)
+                assert all(x in output for x in (app_v3.sha256(original),'未投稿','发布到云端','所有游客'))
+        print('PASS local guidance for both aliases, legacy flags and corrupted package rejected')
 
 
 if __name__=='__main__':

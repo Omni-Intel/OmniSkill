@@ -1,6 +1,4 @@
-"""Creation and streaming distribution of local Web projects. No author code runs here."""
-import base64
-import hashlib
+"""Creation and packaging of local Web projects. No author code runs here."""
 import html
 import json
 import os
@@ -221,55 +219,3 @@ def command(a, library):
                 os.link(staged,out)
         codec.require(codec.sha256(out)==digest)
         print('已保存在本机，未上传',out)
-
-
-def upload(request,sid,csrf,path,info):
-    """A repeated start resumes this account's server-confirmed offset."""
-    # Recheck a private copy after pairing. A change in the source package must
-    # not replace any chunk of the package whose digest was confirmed.
-    with tempfile.TemporaryDirectory() as tmp:
-        staged=Path(tmp)/'package'
-        with codec._open(path) as source, staged.open('xb') as dest:
-            remaining=codec.DEFAULTS['max_bytes']
-            while data:=source.read(codec.BLOCK):
-                remaining-=len(data)
-                codec.require(remaining>=0,'作品大小已改变，请重新核对')
-                dest.write(data)
-        codec.require(dict(codec.verify(staged),digest=codec.sha256(staged))==info,'作品已变更，请重新确认')
-        try:
-            _send(request,sid,csrf,staged,info)
-        except (KeyError,TypeError,AttributeError) as exc:
-            raise ValueError('无法确认服务器上传回执，请核对记录后使用原包重试') from exc
-
-
-def _send(request,sid,csrf,path,info):
-    size=path.stat().st_size
-    result=request(sid,'uploadV3Start',csrf,app=info['id'],version=info['version'],
-                   digest=info['digest'],bytes=size,confirm=True,confirmPublic=True,audience='beta')['data']
-    token=result['upload']
-    codec.require(type(token) is str and re.fullmatch('[0-9a-f]{32}',token),'无效上传回执')
-    print('上传编号',token,'中断后可用 platform pilot status --v3-upload 查询',flush=True)
-    def offset(data):
-        n=data.get('offset')
-        codec.require(data.get('upload')==token and type(n) is int and 0<=n<=size,'上传偏移异常')
-        return n
-    status=request(sid,'uploadV3Status',csrf,upload=token)['data']
-    n=offset(status)
-    chunk_size=status['chunkBytes']
-    codec.require(type(chunk_size) is int and 0<chunk_size<=98304,'分段上限异常')
-    with codec._open(path) as f:
-        f.seek(n)
-        while n<size:
-            piece=f.read(min(size-n,chunk_size))
-            codec.require(piece,'作品已改变，请重新核对')
-            packet=request(sid,'uploadV3Append',csrf,upload=token,offset=n,
-                           chunk=base64.b64encode(piece).decode(),sha256=hashlib.sha256(piece).hexdigest())
-            n+=len(piece)
-            codec.require(offset(packet['data'])==n,'服务器未确认数据段，请用原包重试')
-    row=request(sid,'uploadV3Finish',csrf,upload=token)['data']
-    codec.require((row.get('app'),row.get('version'),row.get('digest')) ==
-                  (info['id'],info['version'],info['digest']),'回执与原包不一致')
-    codec.require(row.get('build')==token and row.get('state') in ('manual','approved','rejected','listed','delisted')
-                  and row.get('channels')==(['beta'] if row.get('state')=='listed' else []),'回执状态不符')
-    print(json.dumps({k:row.get(k) for k in ('app','version','digest','build','state','channels')},ensure_ascii=False))
-    if row['state']=='manual': print('等待人工复核，尚未上架。')

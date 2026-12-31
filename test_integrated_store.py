@@ -21,9 +21,10 @@ class IntegratedStore(unittest.TestCase):
             app = Path(tmp) / "demo"
             subprocess.run([sys.executable, "-IB", SKILL/"scripts/brain", "platform",
                             "create", app, "--id", "lab.demo.sample", "--name", "示例",
-                            "--author", "QA", "--kind", "trigger"], check=True)
+                            "--author", "QA", "--kind", "trigger", "--sites", "C4,C3", "--min-hz", "250"], check=True)
             meta = json.loads((app/"manifest.json").read_text())
             self.assertEqual(meta["permissions"], ["channels.local"])
+            self.assertEqual(meta["input"]["names"], ["C4", "C3"])
             self.assertEqual(meta["schema"],"omni.app.v3")
             self.assertNotRegex(json.loads((app/"wave-details.json").read_text())["description"], "虚拟|真实|真机")
 
@@ -40,10 +41,10 @@ class IntegratedStore(unittest.TestCase):
                             'submit', 'missing.omniapp', '--channel', 'beta', '--confirm-rights'],
                            text=True, capture_output=True)
         self.assertEqual(p.returncode, 2)
-        self.assertIn('--confirm-v3-beta', p.stderr)
+        self.assertIn('旧内测参数不能授权公开', p.stderr)
 
     def test_unified_skill(self):
-        self.assertIn('单独授权的官网投稿核验', (SKILL/'SKILL.md').read_text(encoding='utf8'))
+        self.assertIn('Wave 本人发布指引', (SKILL/'SKILL.md').read_text(encoding='utf8'))
         self.assertEqual(list((ROOT/'skills').glob('*/SKILL.md')), [SKILL/'SKILL.md'])
         files = {p.relative_to(SKILL).as_posix(): p for p in SKILL.rglob('*')
                  if p.is_file() and '__pycache__' not in p.parts and p.name != '.DS_Store'}
