@@ -17,6 +17,11 @@ import runtime_device_manager as m
 
 
 class PickerTest(unittest.TestCase):
+    def test_installed_page_digest(self):
+        import hashlib
+        page=Path(m.__file__).with_name('device_picker.html').read_text(encoding='utf-8')
+        self.assertEqual(hashlib.sha256(page.encode()).hexdigest(),m.PAGE_SHA256)
+
     def test_layout(self):
         req = dict(sites=[dict(site='FZ',required=True),dict(site='CZ',required=False)],minHz=250)
         choice = dict(id='x',epoch='a',source='sdk')

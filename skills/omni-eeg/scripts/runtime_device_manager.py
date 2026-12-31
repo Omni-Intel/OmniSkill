@@ -441,7 +441,7 @@ class Picker:
 
 # Only this exact request line can enter the trusted transport. No buffered
 # reader may consume even one byte of it before the relay performs validation.
-PAGE_SHA256 = 'decc2dc0228d81f3fa0f719dc246fd0ff656df459859579aa6c06aea6e5d587a'
+PAGE_SHA256 = '34021a5078773ac9a29c7a2d40026582c16888d0dde98875b5a3e53f16e4ba3e'
 ACTION_PREFIX = b'POST /picker/action '
 
 
