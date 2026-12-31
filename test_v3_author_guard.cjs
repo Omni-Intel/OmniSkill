@@ -5,8 +5,8 @@ function single({names=['O1','O2'],hz=250,batch=100,source='virtual'}={}){
  let time=1700000000000,cursor=0,offset=0,timers=new Map(),seq=0;
  const listeners={},dl={},nodes={};
  const g=new Proxy({createRadialGradient:()=>grad},{get:(o,k)=>k in o?o[k]:()=>{}});
- const el=q=>nodes[q]||(nodes[q]={textContent:'',getContext:()=>g,getBoundingClientRect:()=>({left:0,top:0,width:1200,height:690})});
- const doc={hidden:false,title:'Tester',querySelector:el,addEventListener:(k,f)=>dl[k]=f};
+ const el=q=>nodes[q]||(nodes[q]={textContent:'',append:child=>{nodes.replay=child},getContext:()=>g,getBoundingClientRect:()=>({left:0,top:0,width:1200,height:690})});
+ const doc={hidden:false,createElement:el,title:'Tester',querySelector:el,addEventListener:(k,f)=>dl[k]=f};
  const env={document:doc,window:{addEventListener:(k,f)=>listeners[k]=f},Date:{now:()=>time},setTimeout:(f,d)=>{let i=++seq;timers.set(i,f);return i},clearTimeout:i=>timers.delete(i)};
  vm.createContext(env);
  vm.runInContext('const weights='+JSON.stringify({names,minHz:hz,batchMs:batch,reference:'device',scale:10,threshold:.48,mode:'trigger'})+';',env);
@@ -20,6 +20,20 @@ function single({names=['O1','O2'],hz=250,batch=100,source='virtual'}={}){
  function score(){for(let n=0;n<Math.ceil(1000/batch)+3;n++)frame();el('canvas').onpointerdown({clientX:20,clientY:20});assert.equal(el('#readout').textContent,'01')}
  function ended(){assert.equal(el('#readout').textContent,'00');const reason=el('#status').textContent;for(let n=0;n<25;n++)frame();el('canvas').onpointerdown({clientX:20,clientY:20});assert.equal(el('#readout').textContent,'00');assert.equal(el('#status').textContent,reason)}
  return{frame,score,ended,el,doc,dl,listeners,expire:()=>{for(const f of [...timers.values()])f()}};
+}
+{
+ const run=single(), replay=run.el('replay');
+ for(let round=0;round<2;round++){
+   run.score();
+   for(let i=1;i<6;i++){
+     for(let n=0;n<8;n++)run.frame();
+     run.el('canvas').onpointerdown({});
+   }
+   assert.equal(run.el('#readout').textContent,'06');
+   assert(!replay.hidden&&!replay.disabled);
+   if(!round){replay.onclick();assert.equal(run.el('#readout').textContent,'00');assert(replay.hidden)}
+ }
+ run.listeners['omni:stop']();replay.onclick();assert(replay.hidden);run.ended();
 }
 for(const args of [{names:['O1','O2'],hz:250},{names:['F3','F4'],hz:500,source:'sdk'},{names:['EARL','EARR'],hz:250,batch:200}]){
  const h=single(args);h.score();h.listeners['omni:stop']();h.ended();

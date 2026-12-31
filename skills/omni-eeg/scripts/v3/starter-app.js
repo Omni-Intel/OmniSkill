@@ -8,6 +8,18 @@ const scene = (() => {
   $('#chapter').textContent = 'RIPPLES   /   01';
   $('#caption').textContent = trigger ? '收集光点  /  共六枚' : '光环强度';
   $('#hint').textContent = trigger ? '光环亮起时，点击画面收集一枚光点。' : '点击移动光源，观察信号振幅怎样改变光环。';
+  // A result belongs to a round. Only the host can close the input session.
+  const replay = document.createElement('button');
+  replay.textContent = '再来一局';
+  replay.hidden = true;
+  if (trigger) $('nav').append(replay);
+  function restart() {
+    if (terminated || !active || score !== 6) return;
+    score = wait = phase = 0;
+    $('#hint').textContent = '光环亮起时，点击画面收集一枚光点。';
+    draw();
+  }
+  replay.onclick = restart;
   function circle(x, y, r, color) {
     c.fillStyle = color;
     c.beginPath(); c.arc(x, y, r, 0, tau); c.fill();
@@ -36,6 +48,8 @@ const scene = (() => {
     circle(x, y, lit() ? 21 : 11, lit() ? '#fff0b6' : '#e7fff5');
     $('#readout').textContent = trigger ? String(score).padStart(2, '0') :
       active ? Math.round(strength * 100) + '%' : '—';
+    replay.hidden = !trigger || score !== 6 || terminated;
+    replay.disabled = !active;
     if (trigger && score === 6) $('#hint').textContent = '已收集六枚光点。点击画面重新开始。';
   }
   canvas.onpointerdown = e => {
@@ -45,8 +59,7 @@ const scene = (() => {
       x = (e.clientX - rect.left)*1200/rect.width;
       y = (e.clientY - rect.top)*690/rect.height;
     } else if (score === 6) {
-      score = 0;
-      $('#hint').textContent = '光环亮起时，点击画面收集一枚光点。';
+      return restart();
     } else if (lit()) { score++; wait = .65; }
     draw();
   };

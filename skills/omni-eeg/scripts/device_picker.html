@@ -7,7 +7,7 @@ main{max-width:1180px}nav{margin:16px 0}aside{background:#153b46;color:white}asi
 #list{max-height:59vh;overflow:auto;margin-top:12px}#list button{display:block;text-align:left;width:100%;margin-bottom:7px}
 #list small{display:block;font-weight:400;margin-top:3px}.warn,#problem{color:#97411b}.good{color:#006955}
 #problem:empty{display:none}#problem{padding:10px;background:#fff1dd;border-radius:8px;margin:10px 0}
-#table{max-height:39vh;overflow:auto}table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:8px;border-bottom:1px solid #e6edf1}th{background:#f1f5f8;position:sticky;top:0}
+#required{display:block;margin:12px 0;line-height:1.7}table{width:100%;border-collapse:collapse;text-align:left}td,th{padding:8px;border-bottom:1px solid #e6edf1}th{background:#f1f5f8;position:sticky;top:0}
 tr.need{background:#ebf8f5;color:#005c54}p,footer{margin:12px 0}#next{display:block;margin-top:12px}
 #badge{color:#075e55;background:#def4ef;padding:5px 12px;border-radius:16px}#empty{padding:60px 12px;text-align:center}#detail,aside,button{overflow-wrap:anywhere}
 [hidden]{display:none!important}@media(max-width:750px){.grid{grid-template-columns:1fr}#list{max-height:240px}}
@@ -23,9 +23,9 @@ tr.need{background:#ebf8f5;color:#005c54}p,footer{margin:12px 0}#next{display:bl
 <p id="hint" class="muted" role="status"></p><div id="list"></div>
 <button id="create" hidden>按本次需求生成虚拟设备</button></section>
 <section><div id="empty"><h2>请选择一台设备</h2><p class="muted">先查看点位和采样率，点击连接后才开始采集。</p></div>
-<div id="detail" hidden>
+<div id="notice" role="status"></div><div id="detail" hidden>
 <div class="bar"><h2 id="title"></h2><button id="start"></button><button id="stop">断开此设备</button></div>
-<small id="identity"></small><p id="match"></p><small id="basis"></small>
+<strong id="required"></strong><small id="identity"></small><p id="match"></p><small id="basis"></small>
 <p id="info"></p>
 <div id="table"><table><thead><tr><th>通道</th><th>电极位置</th><th>本次需求</th><th>信号质量</th></tr></thead><tbody id="rows"></tbody></table></div>
 <button id="confirm" hidden>已核对实际接线，确认映射</button>
@@ -62,7 +62,7 @@ function render(){
  const sites=flag=>req.sites.filter(s=>s.required===flag).map(s=>s.site)
  put('needs','必需　'+join(sites(true))+'　　可选　'+join(sites(false))+'　　最低采样率　'+req.minHz+' Hz')
  put('active','当前设备　'+join(active.map(a=>source(a.provenance)+' · '+a.label+(a.connected?'（已连接）':'（等待信号）'))))
- put('badge',current?'正在查看 · '+source(current.source):'未选用')
+ put('badge',current?'本次选用 · '+source(current.source)+' · '+current.id:'未选用')
  put('scan',scan==='scanning'?'取消扫描':'扫描真实设备')
  put('hint',({scanning:'正在查找设备…',empty:'未发现设备，请检查电源和蓝牙。',permission:'系统未允许访问蓝牙，请检查系统蓝牙权限。',timeout:'扫描超时，请重试。',cancelled:'已取消扫描',found:'已完成扫描',busy:'设备正忙，请稍后重试。'})[scan]||(scan?'扫描未完成。':'真实、虚拟与回放均可选择。'))
  const all=[...active.map(a=>devices.find(d=>d.id===a.id)||{...a,source:a.provenance,channels:[]}),
@@ -94,10 +94,16 @@ function render(){
  if(!item)return
  const live=current?.id===chosen,d=live?current:item
  put('title',source(d.source)+' · '+item.label)
+ const mapping=sites(true).map(site=>{
+   const rows=d.channels.filter(r=>r.site?.toUpperCase()===site)
+   return rows.length?rows.map(r=>(r.name||'通道待核实')+' → '+site).join('、'):site+' 缺少'
+ })
+ put('required',(live?'实测':'声明')+'必需点位　'+join(mapping)+'　·　'+(d.hz||'待核实')+' Hz / 最低 '+req.minHz+' Hz')
  put('identity','设备标识　'+chosen)
  $('start').hidden=live
  $('stop').hidden=$('next').hidden=!live
  put('start',a?'选用已连接设备':'连接并开始采集')
+ if(!live&&current)put('hint','正在预览其他设备。选用后请重新核对实际点位和质量，原设备不会自动断开。')
 
  const issue=compare(d,live)
  const optional=sites(false).filter(s=>!d.channels.some(r=>r.site?.toUpperCase()===s))
@@ -140,6 +146,9 @@ async function refresh(){
    let message=view.error
    if(pending&&view.outcome!==pending.before){
      lastAction=pending.label
+     if(!message&&pending.button==='stop'&&!view.active.some(a=>a.id===pending.key)){
+       put('notice','已断开 '+pending.key+'，不会自动改用其他设备。')
+     }
      pending=null
    }
    if(pending&&performance.now()-pending.time>20000){
@@ -156,7 +165,7 @@ async function refresh(){
    $('detail').hidden=true
    $('list').replaceChildren();signature=''
    put('active','当前设备待核实');put('badge','状态未核实')
-   put('problem',e.message||'设备页已断开，请重新打开。')
+   put('problem','设备页暂时不可用，请让助手核对并重新打开本机页面。'+(e.message||''))
  }finally{
    busy=false
    buttons()
@@ -181,7 +190,8 @@ function activate(event){
  field.value=plan.intent
  form.append(field)
  document.body.append(form)
- pending={before:view.outcome,time:performance.now(),label:button.textContent}
+ put('notice','')
+ pending={button:button.id,key:chosen,before:view.outcome,time:performance.now(),label:button.textContent}
  buttons()
  form.submit()
  field.value=''

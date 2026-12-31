@@ -155,12 +155,37 @@ def check_resources(root,artifacts):
     require(all(artifact(local(root,k))==v for k,v in artifacts.items()),'已选择的算法、权重或适配资源发生变化。')
 
 
+def validation_node():
+    # The Mac launcher deliberately clears PATH. Follow only the active host
+    # pointer, never search caches, pick a version by date or alter PATH.
+    if sys.platform == 'darwin':
+        home = Path.home()
+        versions = home / '.workbuddy/binaries/node/platforms/darwin-arm64/versions'
+        marker = versions / 'current'
+        for path in (*reversed(versions.relative_to(home).parents), versions.relative_to(home)):
+            loader.safe(home / path)
+        loader.safe(marker)
+        if marker.exists():
+            require(marker.is_file() and marker.stat().st_size <= 128, '宿主 Node 版本记录异常。')
+            version = marker.read_text(encoding='ascii').strip()
+            require(re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9._+-]*',version), '宿主 Node 版本记录无效。')
+            folder = versions / version
+            node = folder / 'bin/node'
+            for path in (folder, folder / 'bin', node):
+                loader.safe(path)
+            require(node.is_file() and os.access(node, os.X_OK), '宿主当前 Node 不可用，请检查宿主组件。')
+            return str(node)
+    node = shutil.which('node')
+    require(node and os.path.isabs(node), '宿主未提供可用的 Node，请检查宿主环境后重试本步，无需另装 Node。')
+    return node
+
+
 def invoke(staging,adapter,input_value):
     """Invoke actual exported function; do not hand expected outputs to author code."""
     entry=local(staging,adapter['path']); here=Path(__file__).resolve()
     if entry.suffix.lower()=='.py':cmd=[sys.executable,'-IB',str(here),'--invoke-python',str(entry),adapter['function']]
     else:
-        node=shutil.which('node');require(bool(node),'本机没有已可用Node验证环境；不自行安装。')
+        node=validation_node()
         cmd=[node,str(here.with_name('creator_adapter.cjs')),str(entry),adapter['function']]
     env={k:v for k,v in os.environ.items() if k in ('PATH','LANG','LC_ALL','SYSTEMROOT','WINDIR','TMPDIR','TMP','TEMP')}
     env['PYTHONDONTWRITEBYTECODE']='1'
