@@ -1,42 +1,53 @@
-// Runs only the two freshly created demo models. No network, browser, or UI.
+// Exercise both actual models. Each terminal event needs a fresh host session.
 const assert=require('node:assert/strict'),vm=require('node:vm'),fs=require('node:fs'),path=require('node:path');
 const dir=process.argv[2], files=name=>fs.readFileSync(path.join(dir,name),'utf8');
-const events={}, outputs=[], marker={}; let stopped=0, timer;
-const sandbox={
-  window:{addEventListener:(k,cb)=>events[k]=cb}, document:{querySelector:()=>marker},
-  setTimeout:cb=>timer=cb, clearTimeout:()=>timer=null,
-  scene:{stop:()=>{stopped++;},update:r=>outputs.push([...r])}
-};
-vm.createContext(sandbox);
-for(const n of ['model/weights.js','model/predict.js','stream.js'])vm.runInContext(files(n),sandbox);
 const {names,minHz:hz}=JSON.parse(files('manifest.json')).input;
-const reef=names.length===2;
-let cursor=0;
-function send(k,amp,fields={}) {
-  const samples=Object.fromEntries(names.map((name,i)=>[name,Array.from({length:hz/10},(_,j)=>amp*(1+i*.03)*Math.sin(2*Math.PI*k*(cursor+j)/hz))]));
-  cursor+=hz/10;
-  events['omni:frame']({detail:{epoch:'a',source:'virtual',quality:'valid',names,hz,unit:'uV',reference:'device',
-                              cursor,timestamp:Date.now()/1000,samples,...fields}});
+function session(){
+  const events={}, outputs=[], marker={};
+  let timer, cursor=0, time=1700000000000;
+  const sandbox={
+    window:{addEventListener:(k,cb)=>events[k]=cb}, document:{querySelector:()=>marker},
+    Date:{now:()=>time},setTimeout:cb=>timer=cb, clearTimeout:()=>timer=null,
+    scene:{stop(){},update:r=>outputs.push([...r])}
+  };
+  vm.createContext(sandbox);
+  for(const n of ['model/weights.js','model/predict.js','stream.js'])vm.runInContext(files(n),sandbox);
+  function samples(k,amp,size){
+    return names.map((name,i)=>Array.from({length:size},(_,j)=>amp*(1+i*.03)*Math.sin(2*Math.PI*k*(cursor+j)/hz)));
+  }
+  function send(fields={},k=10,amp=22){
+    const rows=samples(k,amp,hz/10);
+    cursor+=hz/10; time+=100;
+    events['omni:frame']({detail:{epoch:'a',source:'virtual',quality:'valid',names,hz,unit:'uV',reference:'device',
+      cursor,timestamp:time/1000,samples:Object.fromEntries(names.map((n,i)=>[n,rows[i]])),...fields}});
+  }
+  function batch(k=10,a=22){for(let i=0;i<10;i++)send({},k,a)}
+  const predict=vm.runInContext('predict',sandbox);
+  const model=(k,a)=>predict(samples(k,a,hz),hz);
+  return {model,outputs,send,batch,marker,stop:events['omni:stop'],expire:()=>timer()};
 }
-function windowOf(k,a){for(let i=0;i<10;i++)send(k,a);}
-windowOf(5,1);
-assert.equal(outputs.length,1);
-assert.equal(outputs[0].length,reef?1:4);
-windowOf(10,22);
-assert(outputs.at(-1)[0]>outputs[0][0]+.4);
-const count=outputs.length;
-for(const fields of [{quality:'poor'},{source:'unknown'},{timestamp:100},{names:[...names].reverse()},{hz:hz/2}]) {
-  const last=stopped;
-  send(10,10,fields);
-  assert(stopped>last);
-  for(let i=0;i<9;i++)send(10,10);
-  assert.equal(outputs.length,count);
+const run=session(), low=run.model(5,1), high=run.model(10,22);
+assert.equal(low.length,names.length===2?1:4);
+assert(high[0]>low[0]+.4);
+assert.throws(()=>run.model(10,0));
+run.batch(5,1);
+if(names.length>8||hz>1000){
+  assert.match(run.marker.textContent,/不匹配/);
+  assert.equal(run.outputs.length,0);
+  console.log('PASS model response and explicit stream rejection beyond current input limits',hz,names.length);
+}else{
+  assert.equal(run.outputs.length,1);
+  run.batch(); assert(run.outputs.at(-1)[0]>run.outputs[0][0]+.4);
+  const count=run.outputs.length;
+  run.send({quality:'poor'});
+  for(let i=0;i<9;i++)run.send();
+  assert.equal(run.outputs.length,count);
+  run.send();assert.equal(run.outputs.length,count+1);
+  run.batch(10,0);assert.match(run.marker.textContent,/拒识/);
+  for(const action of [s=>s.stop(),s=>s.expire(),...[{source:'unknown'},{timestamp:100},{names:[...names].reverse()},{hz:hz/2}].map(fields=>s=>s.send(fields))]){
+    const s=session();s.batch();assert.equal(s.outputs.length,1);
+    action(s);assert.match(s.marker.textContent,/结束|中断/);
+    s.batch();assert.equal(s.outputs.length,1);
+  }
+  console.log('PASS model response, quality recovery, flat rejection, terminal source, stale, order, rate, timeout and stop');
 }
-events['omni:stop']();
-windowOf(10,0);
-assert.equal(outputs.length,count);
-windowOf(10,5);
-assert.equal(outputs.length,count+1);
-timer();assert(marker.textContent.includes('中断'));
-events['omni:stop']();assert(marker.textContent.includes('结束'));
-console.log('PASS',path.basename(dir),hz,names.length,'model response',outputs[0][0].toFixed(5),outputs[count-1][0].toFixed(5),'invalid, wrong source, stale, reordered, flat, timeout and stop reset');
