@@ -1,0 +1,18 @@
+{
+  "schema": "omni.creator-evidence/3",
+  "rule": "Q09/1.5",
+  "order": "B.official B.github B.host B.idea B.01 B.metric B.02 B.03 B.04 B.import B.runtime B.reuse B.device B.05 B.preview B.dropout B.retry B.rollback B.confirm B.pair B.auth B.exchange B.submit B.review B.approve B.visible B.share",
+  "topics": {
+    "01": {"01":["goal"]},
+    "02": {"02":["metric","reason","limits"],"04":["sites","minHz"],"06":["preprocess"],"07":["method"],"09":["interaction","onFailure"]},
+    "03": {"06":["pipeline"],"07":["implementation"],"08":["baselineTest"],"09":["feedback"],"10":["positive","negative"]},
+    "04": {"10":["check","readback","revision","rollback"],"11":["package"]},
+    "05": {"03":["device"],"04":["mapping","hz"],"05":["quality"],"08":["calibration"],"10":["recovery"],"11":["imported"]}
+  },
+  "sources": {"01":"conversation","02":"conversation","03":"component","04":"package","05":"wave"},
+  "auth": {"otp":["sentAt","verifiedAt"],"reuse":["sessionValid","reusedAt","sessionProof","expiresAt","uninterrupted","revoked"]},
+  "priorOtp": ["manifest","cycle","os","actor","capture","releaseId","bytes","processProof","confirmedBy","rights","audience","publicScopeShown","confirmedAt","existingSession","intentHash","requestHash","pairedAt","userRequested","delivery","sendHttp","sentAt","verificationHttp","verifiedAt","originalWindow","exchangeHttp","exchangedAt","expiresAt","sessionProof","uploadedBytes"],
+  "signal": ["observedSource","sourceVisible","qualityPassed","unit","hz","mapping","sampleCount","dataProof","physicalVerified"],
+  "cross": ["catalog","download","select","consent","play","result","exit","revoked"],
+  "logicalTrees": {"website":"frontend","cloud":"backend"}
+}

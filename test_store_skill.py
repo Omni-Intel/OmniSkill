@@ -18,7 +18,7 @@ class StoreSkill(unittest.TestCase):
             def platform(*args):
                 return run('brain', 'platform', *args)
             platform('create', 'demo', '--id', 'lab.example.scene', '--name', 'Demo',
-                     '--author', 'Example', '--kind', 'continuous')
+                     '--author', 'Example', '--kind', 'continuous', '--sites', 'O2,O1', '--min-hz', '500')
             with self.assertRaises(subprocess.CalledProcessError):
                 run('scene.py', 'untrusted.html', 'demo')
             platform('check', 'demo')
@@ -28,6 +28,8 @@ class StoreSkill(unittest.TestCase):
                 manifest=json.loads(archive.read('manifest.json'))
                 self.assertEqual(manifest['schema'],'omni.app.v3')
                 self.assertEqual(manifest['permissions'],['channels.local'])
+                self.assertEqual(manifest['input']['names'], ['O2', 'O1'])
+                self.assertEqual(manifest['input']['minHz'], 500)
                 self.assertIn(manifest['entry'],manifest['files'])
             (Path(tmp)/'demo/main.html').unlink()
             with self.assertRaises(subprocess.CalledProcessError):

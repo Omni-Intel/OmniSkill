@@ -58,23 +58,20 @@ class Recording(unittest.TestCase):
     def test_flow(self):
         text=(ROOT/'SKILL.md').read_text(encoding='utf8')
         import re
-        self.assertEqual(re.findall(r'^(\d\d) ',text,re.M),[f'{n:02}' for n in range(1,12)])
-        self.assertNotIn('/5 步',text)
+        stages=['说想法','定玩法','做应用','检查打包','导入 Wave 试玩']
         guide=(ROOT.parents[1]/'新手指南.md').read_text(encoding='utf8')
-        headings=re.findall(r'^### (\d\d)　(.+)$',guide,re.M)
-        self.assertEqual(len(headings),11)
-        for number,title in headings:
-            self.assertIn(number+' '+title,text)
-        acquisition=text.split('\n03 ',1)[1].split('\n04 ',1)[0]
-        for term in ('runtime view --link','连接并采集','开始模拟','开始回放','runtime view --status','跳过安装'):
-            self.assertIn(term,acquisition)
-        mapping=text.split('\n04 ',1)[1].split('\n05 ',1)[0]
-        for placeholder in ('O1=CH__','O2=CH__'):
-            self.assertNotIn(placeholder,mapping)
-            self.assertNotIn(placeholder,guide)
-        for term in ('设备上报','只读展示','不请用户填写','不能从编号','原始波形免问'):
-            self.assertIn(term,mapping)
-        self.assertIn('references/devices.md',text)
-        self.assertIn('OmniBCI-DEMO',(ROOT/'references/devices.md').read_text(encoding='utf8'))
-        self.assertIn('runtime view --source virtual',text)
-        self.assertGreater(text.index('runtime model install'),text.index('\n07 '))
+        for doc in (text,guide):
+            self.assertEqual(re.findall(r'^### (\d\d) (.+)$',doc,re.M),
+                             [(f'{i:02}',name) for i,name in enumerate(stages,1)])
+            early,last=doc.split('### 05 ',1)
+            for action in ('runtime view --link','连接并采集','manager --open','O1=CH__','O2=CH__'):
+                self.assertNotIn(action,early)
+            self.assertIn('不自动登录、上传或发布',early)
+            self.assertLess(last.index('导入本地应用'),last.index('选择设备'))
+            for word in ('真实设备','虚拟设备','点位','质量'):self.assertIn(word,last)
+        self.assertIn('不打开设备页',text)
+        self.assertIn('第 1/5 步',text)
+
+        devices=(ROOT/'references/devices.md').read_text(encoding='utf8')
+        for term in ('OmniBCI-DEMO','自动上报','只读展示','device-layout.md'):
+            self.assertIn(term,devices)

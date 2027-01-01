@@ -43,6 +43,7 @@ recover.el('canvas').onpointerdown({});assert.equal(recover.el('#readout').textC
 for(let n=0;n<17;n++)recover.frame({}, {reverse:true});
 assert.match(recover.el('#status').textContent,/虚拟信号/);recover.el('canvas').onpointerdown({});assert.equal(recover.el('#readout').textContent,'02');
 for(const [n,update] of [
+ ...['mV','µV','μV','',undefined].map(unit=>['incorrect unit '+String(unit),h=>h.frame({unit})]),
  ['source change',h=>h.frame({source:'sdk'})],['epoch change',h=>h.frame({epoch:'e2'})],
  ['rate change',h=>h.frame({hz:500,samples:{O1:Array(50).fill(2),O2:Array(50).fill(2)}})],
  ['site change',h=>h.frame({names:['O1','C3']})],['missing mapped site',h=>h.frame({samples:{O1:Array(25).fill(2)}})],
@@ -72,7 +73,7 @@ function multi(){
 }
 let m=multi();m.pair();assert.deepEqual(m.counts(),[1,0,0]);m.pair(r=>r[0].frame.quality='reject');assert.deepEqual(m.counts(),[1,1,0]);m.pair();assert.deepEqual(m.counts(),[2,1,0]);
 assert.equal(m.ls['omni:frame'],undefined);
-for(const mutate of [r=>r[0].sourceId=r[1].sourceId,r=>r[0].sessionId='swap',r=>r[0].frame.epoch='changed',r=>r[0].frame.source='sdk',r=>r[0].frame.names=['CH1','F4'],r=>r[0].frame.timestamp-=.15,r=>r[0].frame.cursor+=25]){
+for(const mutate of [r=>r[0].frame.unit="mV",r=>delete r[1].frame.unit,r=>r[0].sourceId=r[1].sourceId,r=>r[0].sessionId='swap',r=>r[0].frame.epoch='changed',r=>r[0].frame.source='sdk',r=>r[0].frame.names=['CH1','F4'],r=>r[0].frame.timestamp-=.15,r=>r[0].frame.cursor+=25]){
  let h=multi();h.pair();h.pair(mutate);assert.equal(h.counts()[2],1);for(let i=0;i<5;i++)h.pair();assert.equal(h.counts()[0],0);
 }
 m.ls['omni:stop']();assert.equal(m.counts()[2],1);m.pair();assert.equal(m.counts()[0],0);

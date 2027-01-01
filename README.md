@@ -2,7 +2,27 @@
 
 在 Codex、WorkBuddy 等 AI 工具里开发。说想法 → 定玩法 → 做应用 → 检查打包 → 导入 Wave 试玩。开发期间无需连接设备或打开设备页。见[新手指南](新手指南.md)。
 
-安装或更新时，把 [当前 Skill 目录](skills/omni-eeg) 的 GitHub 链接发给你的 AI 助手，请它把该目录安装为 omni-eeg，保留原有修改并确认加载版本。新对话可以说「帮我做一个信号变强时花朵亮起来的应用」。[源码清单](SOURCE_PROVENANCE_FIVE.json)用于核对安装文件。
+## 安装或更新
+
+把[固定版本的源码目录](https://github.com/Omni-Intel/OmniSkill/tree/45807b3d638e3a2f3de5e58e38093325ad48f63c/skills/omni-eeg)链接或下方一段完整指令复制到 AI 助手的新对话。保留已有修改，确认加载后再开新对话说「我要开发一个脑电应用」。前四步无需注册或连接设备。第五步导入 Wave 后，由本人选择设备。公开发布另行由本人在 Wave 确认具体版本和范围。
+
+### 中文
+
+```text
+请只从以下 GitHub 固定源码安装全域脑电 Skill（omni-eeg）。
+https://github.com/Omni-Intel/OmniSkill/tree/45807b3d638e3a2f3de5e58e38093325ad48f63c/skills/omni-eeg
+核对 Git 提交 45807b3d638e3a2f3de5e58e38093325ad48f63c 和源码树 SHA-256 5cdaa3bc6883e60efdafee047cfdc77f5c1419f733e9fad02e1145c0fc379a69。已加载同版请复用。否则先征得我同意，再按客户端安全流程安装并核对实际加载版本。无法访问、权限不足或校验不符时停止并说明原因，不换用其他来源。只用虚拟信号做本地原型，不登录或投稿，不连接设备，不读取真实脑电或公司文件。
+```
+
+### English
+
+```text
+Install Omni EEG Skill (omni-eeg) only from this pinned GitHub source.
+https://github.com/Omni-Intel/OmniSkill/tree/45807b3d638e3a2f3de5e58e38093325ad48f63c/skills/omni-eeg
+Verify Git commit 45807b3d638e3a2f3de5e58e38093325ad48f63c and source tree SHA-256 5cdaa3bc6883e60efdafee047cfdc77f5c1419f733e9fad02e1145c0fc379a69. Reuse a matching loaded version. Otherwise ask me first, follow the client’s security checks and verify the loaded version. Stop and explain if access, permissions or verification fail. Do not substitute another source. Prototype locally with simulated signals only. Do not sign in, submit, connect devices or read real EEG or company files.
+```
+
+[源码清单](SOURCE_PROVENANCE_FIVE.json)记录固定提交的 202 个文件。
 
 [五步创建与验包](skills/omni-eeg/references/creator-workflow.md)使用 v3，普通 Wave 打开「应用 → 导入本地应用」，选择交付的 .omniapp。详情展示所需点位与最低采样率，再由本人选择真实设备或虚拟设备。多人按 playerInputs 逐一核对。打包不等于实测，导入不等于发布。
 

@@ -27,7 +27,7 @@ class PickerTest(unittest.TestCase):
         choice = dict(id='x',epoch='a',source='sdk')
         row = dict(name='CH1',site='Fz',valid=True,quality='良好')
         state = dict(device_id='x',provenance='sdk',epoch='a',hz=250,connected=True,
-            mapping_confirmed=True,connection_ready=True,channels=[row])
+            mapping_confirmed=True,connection_ready=True,unit='uV',channels=[row])
         def ready(**kw):return m.status_match(req,choice,{**state,**kw})['ready']
         self.assertTrue(ready())
         for change in [dict(hz=249),dict(mapping_confirmed=False),dict(connected=False),
@@ -42,6 +42,40 @@ class PickerTest(unittest.TestCase):
                          [dict(name='B',site=None),dict(name='A',site=None)])
         self.assertEqual(m.preview(dict(device,profile_id='abc'),[p])['channels'],
                          [dict(name='B',site='CZ'),dict(name='A',site=None)])
+
+    def test_wire_unit(self):
+        for sites,hz in [(('FP1','O2'),250),(('F4','F3'),500)]:
+            for source in ('sdk','virtual'):
+                with self.subTest(source=source,sites=sites,hz=hz):
+                    req=dict(sites=[dict(site=x,required=True) for x in sites],minHz=hz)
+                    selected=dict(id='x',source=source,epoch='a')
+                    channels=[dict(name=x,site=x,valid=True,quality='良好') for x in sites]
+                    state=dict(device_id='x',provenance=source,epoch='a',hz=hz,connected=True,
+                               mapping_confirmed=True,connection_ready=True,channels=channels,unit='uV')
+                    def match(data):return m.status_match(req,selected,data)
+                    relay=MagicMock()
+                    relay.caps=dict(virtual_devices=[],profiles=[],methods=[])
+                    row=dict(id='x',provenance=source,epoch='a',connected=True,selected=True,label='test')
+                    with patch.object(m,'read_requirements',return_value=(req,'digest')):
+                        picker=m.Picker(relay,None)
+                    picker.selected=selected
+                    def current(status,quality):
+                        relay.call.side_effect={'devices.managed.list':[row],'devices.status':status,
+                                                'devices.quality':quality}.__getitem__
+                        return picker.snapshot()['current']
+                    self.assertTrue(match(state)['ready'])
+                    self.assertTrue(current(state,state)['ready'])
+                    for unit in ('mV','',' ','unknown','µV','μV',None,1):
+                        bad=dict(state,unit=unit)
+                        if unit is None:del bad['unit']
+                        self.assertIn('UNIT_MISMATCH',m.input_issue(match(bad)))
+                        for actual in (match(bad),current(state,bad),current(bad,state)):
+                            self.assertFalse(actual['compatible'])
+                            self.assertFalse(actual['ready'])
+                    for change in [dict(hz=0),dict(hz=hz-1),dict(channels=channels[:1])]:
+                        self.assertFalse(match(dict(state,**change))['ready'])
+                    for change in [dict(epoch='old'),dict(hz=-1),dict(hz=str(hz))]:
+                        with self.assertRaises(ValueError):match(dict(state,**change))
 
     def test_origin(self):
         with m.Server(None) as server:
@@ -146,7 +180,7 @@ class PickerTest(unittest.TestCase):
         selected=dict(id='x',source='sdk',epoch='one')
         req=dict(sites=[dict(site='FZ',required=True)],minHz=250)
         state=dict(device_id='x',provenance='sdk',epoch='one',connected=True,mapping_confirmed=True,
-                   connection_ready=True,hz=250,channels=[dict(name='CH1',site='FZ',valid=True,quality='良好')])
+                   connection_ready=True,unit='uV',hz=250,channels=[dict(name='CH1',site='FZ',valid=True,quality='良好')])
         sdk=MagicMock()
         reader=sdk.reader.return_value.__enter__.return_value
         reader.status.return_value=state
