@@ -116,7 +116,7 @@
 
 运行前由独立协调人保管 Q09_RUNNER 所指的验证目录，放在回执目录之外。freeze.json 包含本轮 manifest 摘要、cycle、change、五仓干净检出路径 repos 和采集记录 captures（以每份证据 SHA-256 映射到 [cycle,release,manifest]）。automation.json 与 artifacts/ 按实际内容计算摘要，清单同时登记 change、automationSha256、文件字节 sizes。accepted.sqlite 为跨轮次保留的唯一验收记录。按候选只调用一次正式校验，重复回执、旧截图、GitHub 与源码不一致、工作区变动均阻止通过。校验方须保管并复核上述独立记录，不能把自填字段当作真实性证明。
 
-逐步 facts 包含端点访问、十一主题实证、审核实际状态、安装字节与连续时间序列、故障恢复、会话与退出证明、完整结果，字段见 ci/q09.py 的 facts 和 ci/test_q09_dual.py 的合成自测。真实硬件开启时将模板 hardwareStep 按对应平台补到 runs 末尾并留设备型号、会话证明、信号与实体证据。未开放时必须可见地标注且禁用，不能算真机通过。
+逐步 facts 包含端点访问、十一主题实证、审核实际状态、安装字节与连续时间序列、故障恢复、会话与退出证明、完整结果，字段见 ci/q09.py 的 facts 和 ci/test_q09_dual.py 的合成自测。普通软件验收允许本人选择真实或虚拟设备，实机可用时也可以主动选择虚拟。hardware=false 时两端 hardwareStatus 为 NOT_RUN，不能据此推断硬件通过或要求禁用真实来源。冻结 hardware=true 表示另验硬件专项，两端均需将模板 hardwareStep 补到 runs 末尾并留设备型号、会话证明、信号与实体证据。
 
 
 Q09 必须通过[共享 Runtime 并发与零重复安装 P0](<SHARED_RUNTIME_P0.md>)，每次变更重走创建者和消费者完整流程。

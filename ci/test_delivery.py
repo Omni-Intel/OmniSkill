@@ -706,6 +706,8 @@ class TestParallel(unittest.TestCase):
                 digest=token(src),opener=j['opener'],browser='Safari' if dst=='Mac' else 'Edge',native=True,normalTrust=True,
                 cacheOnly=False,userSelected=True,realFirst=True,autoFallback=False,qualityPassed=True,explicitConsent=True,
                 completed=True,exited=True,deniedAfterExit=True,durationMs=900,observedAfterExit=0,inputProof=j['shots']['select']['sha256'],
+                sourceVisible=True,hz=250,unit='uV',mapping={'O1':'CH1'},sampleCount=225,
+                dataProof=token(label+'data'),physicalVerified=False,
                 outcome='finished in 900 ms',observedSource='virtual',grant='test-session-'+label,source='virtual',steps=steps)
             j['receipt']=receipt(root,label,proof)
             r['cross'][label]=j
@@ -748,6 +750,10 @@ class TestParallel(unittest.TestCase):
     def test_cross_receipts(self):
         for d in gate['DIRECTIONS']:
             previous=gate['load'](self.root/d)
+            r=copy.deepcopy(self.r)
+            r['cross'][d]['receipt']=receipt(self.root,'physical',dict(previous,source='physical',
+                observedSource='physical',physicalVerified=True))
+            self.run_gate(r)
             for omitted in gate['CROSS_STEPS']:
                 r=copy.deepcopy(self.r)
                 del r['cross'][d]['shots'][omitted]
@@ -758,7 +764,7 @@ class TestParallel(unittest.TestCase):
               ('browser','terminal'),('status','NOT_RUN'),('source','virtual-only'),('opener','CLI'),('native',False),
               ('autoFallback',True),('userSelected',False),('qualityPassed',False),('explicitConsent',False),('exited',False),
               ('deniedAfterExit',False),('observedAfterExit',1),('completed',False),('steps',previous['steps'][1:]),
-              ('steps',previous['steps'][::-1]),('grant','Mac-playerA.consent'),('durationMs',20001),('observedSource','physical'),('source','physical'),('source','licensed-replay')]:
+              ('steps',previous['steps'][::-1]),('grant','Mac-playerA.consent'),('durationMs',20001),('sampleCount',0),('mapping',{}),('dataProof','fake'),('observedSource','physical'),('source','physical'),('source','licensed-replay')]:
                 r=copy.deepcopy(self.r)
                 r['cross'][d]['receipt']=receipt(self.root,'changed',dict(previous,**{field:value}))
                 self.reject(r)

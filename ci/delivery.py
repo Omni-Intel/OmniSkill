@@ -492,8 +492,8 @@ def manifest(path, *, trial=False):
     m = load(path)
     require(m['rule'] == 'Q09/1.5' and m['delivery'] == '1.0', 'rule')
     stamp(m['frozenAt'])
-    require(m['platforms'] == list(OS) and type(m['hardware']) is bool and (trial or m['hardware']),
-            'both OS and formal hardware scope required')
+    require(m['platforms'] == list(OS) and type(m['hardware']) is bool,
+            'both OS and explicit hardware claim scope required')
     require(m['release'] == m['cohort'] == sha(path.parent / 'contract.json'), 'release')
     require(m['automationSha256'] == sha(path.parent / 'automation.json'), 'automation')
     require(m['assetLock'] == sha(path.parent / 'assets.lock'), 'asset lock')
@@ -1004,6 +1004,24 @@ DIRECTIONS = {'Win-Mac': ('Windows','Mac'), 'Mac-Win': ('Mac','Windows')}
 CROSS_STEPS = 'catalog download select consent play result exit revoked'.split()
 
 
+def check_signal(source,f):
+    """Observed input from the normal device picker, independent of hardware certification."""
+    require(source in ('physical','virtual','licensed-replay') and f['observedSource']==source
+            and f['sourceVisible'] is True and f['qualityPassed'] is True and f['unit']=='uV'
+            and type(f['hz']) is int and f['hz']>0 and type(f['sampleCount']) is int
+            and f['sampleCount']>0 and digest(f['dataProof']), 'missing observed input')
+    mapping=f['mapping']
+    require(isinstance(mapping,dict) and mapping and
+            all(re.fullmatch('[A-Z][A-Z0-9]{0,11}',site) and not re.fullmatch('CH[0-9]+',site)
+                and isinstance(channel,str) and channel.strip() and channel.strip().lower() not in
+                ('none','unknown','n/a','mock','fixture','test','placeholder','-')
+                for site,channel in mapping.items()) and len(set(mapping.values()))==len(mapping),
+            'missing sample mapping')
+    require(f['physicalVerified'] is (source=='physical'),'device evidence mismatch')
+    if source=='licensed-replay':
+        require(digest(f['dataset']) and f['licensed'] is True,'licensed replay')
+
+
 def parallel(m,r,folder,when):
     import math, unicodedata
     def name(v):
@@ -1139,10 +1157,7 @@ def parallel(m,r,folder,when):
                 payload['inputProof']==j['shots']['select']['sha256'] and payload['source']==payload['observedSource'],
                 'P result, source or input mismatch')
         once(sessions,name(payload['grant']))
-        if payload['source']=='physical':
-            require(m['hardware'] and payload['physicalVerified'] is True,'P hardware claim')
-        if payload['source']=='licensed-replay':
-            require(digest(payload['dataset']) and payload['licensed'] is True,'P replay')
+        check_signal(payload['source'],payload)
         steps=payload['steps']
         require([x['id'] for x in steps]==CROSS_STEPS and set(j['shots'])==set(CROSS_STEPS),'P cross order')
         last=barrier

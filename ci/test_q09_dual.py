@@ -99,24 +99,25 @@ def test_dual():
                 f.update(bytes=1234,localOnly=True,verified=True)
                 f['topics']['11']['package']=f['topics']['10']['readback']=digest(app)
             if k=='B.import':f.update(host='Wave',bytes=1234)
-            if k=='B.device':f.update(userSelected=True,autoFallback=False,realFirst=True)
+            if k in ('B.device','A.select'):
+                f.update(userSelected=True,autoFallback=False,realFirst=True,observedSource='virtual',
+                         sourceVisible=True,qualityPassed=True,unit='uV',hz=250,mapping={'FZ':'CH1'},
+                         sampleCount=250,dataProof=digest(os+item['role']+'data'),physicalVerified=False)
+            if k in ('B.preview','B.play','A.result'):
+                f.update(userInteracted=True,dataProof=digest(os+item['role']+'data'))
+            if k in ('B.import','B.confirm','B.pair','B.auth','B.exchange','B.submit'):
+                f.update(processProof=digest(os+'process'))
             if k=='B.05':
                 f.update(unit='uV',qualityPassed=True,calibrated=True)
                 f['topics']['04'].update(mapping={'FZ':'CH1'},hz=250)
                 f['topics']['11']['imported']=digest(app)
             if k=='B.preview':f.update(played=True)
-            mode='otp' if os=='Mac' else 'reuse'
             if k in ('B.confirm','B.pair','B.auth','B.exchange','B.submit'):f.update(intentHash=digest(os+'intent'))
             if k in ('B.pair','B.auth','B.exchange','B.submit'):f.update(requestHash=digest(os+'request'))
             if k=='B.confirm':f.update(confirmedBy='user',rights=True,audience='public',publicScopeShown=True,
                 appId='lab.example.one',version='1.0.0',sha256=digest(app),bytes=1234,confirmedAt=t+1)
-            if k=='B.pair':f.update(mode=mode,existingSession=mode=='reuse',pairedAt=t+1)
-            if k=='B.auth':
-                f.update(mode=mode,smsSent=mode=='otp')
-                if mode=='otp':f.update(trace=dict(sentAt=t+1,verifiedAt=t+2),userRequested=True)
-                else:f.update(trace=dict(sessionValid=True,reusedAt=t+2))
             if k=='B.exchange':f.update(originalWindow=True,cancelled=False,snapshotRechecked=True,
-                                         exchangedAt=t+1,sha256=digest(app),bytes=1234)
+                exchangedAt=t+1,sha256=digest(app),bytes=1234,http=200,expiresAt=t+1000,sessionProof=digest(os+'result'))
             if k=='B.submit':f.update(uploadedBytes=1234,http=202,state='pending',firstByteAt=t+1)
             if k=='B.approve':f.update(automatic=True)
             if k in states:f['observed']=states[k]
@@ -160,8 +161,43 @@ def test_dual():
             if k in ('A.result','A.secondResult'):f.update(completed=True,outcome='synthetic score 3',durationMs=3000)
             if k in ('A.consent','A.revoke','A.reauthorize','A.secondExit'):f['session']=os+'-'+app
             if k in ('A.revoke','A.secondExit'):f['deniedAfterExit']=True
-            if k=='A.select':f.update(realDisabled=True,restrictionVisible=True)
+            if k=='A.select':f.update(realDisabled=False,restrictionVisible=False)
             receipt(item,tag)
+    def authenticate(o,os,mode):
+        prefix='base-' if o is r else 'alternate-'
+        rows={x['id']:x for x in o['runs'][os]}
+        pair,auth=rows['B.pair'],rows['B.auth']
+        t=auth['start']
+        pair['facts'].update(mode=mode,existingSession=mode=='reuse',pairedAt=pair['start']+1)
+        pair['facts'].pop('sessionProof',None)
+        a=auth['facts']
+        for key in ('priorOtp','priorScreenshot','delivery','userRequested','sendHttp','verificationHttp'):
+            a.pop(key,None)
+        a.update(mode=mode,smsSent=mode=='otp')
+        exchange=rows['B.exchange']
+        exchange['facts'].update(sessionProof=digest(os+'session'),expiresAt=t+600)
+        receipt(exchange,prefix+os+mode+'exchange')
+        if mode=='otp':
+            a.update(trace=dict(sentAt=t+1,verifiedAt=t+2),delivery='sms',userRequested=True,
+                     verificationHttp=200,sendHttp=202)
+        else:
+            u=rows['B.rollback']['end']
+            prior=dict(cycle=m['cycle'],manifest=o['manifest'],actor=auth['actor'],os=os,capture='native-user',
+                    releaseId=auth['releaseId'],bytes=1234,processProof=a['processProof'],confirmedBy='user',
+                    rights=True,audience='public',publicScopeShown=True,confirmedAt=u,existingSession=False,
+                    intentHash=digest(os+'earlier'),requestHash=digest(os+'earlier-pair'),pairedAt=u+1,
+                    userRequested=True,delivery='sms',sendHttp=202,sentAt=u+2,verificationHttp=200,
+                    verifiedAt=u+3,originalWindow=True,exchangeHttp=200,exchangedAt=u+4,expiresAt=t+600,
+                    sessionProof=digest(os+'session'),uploadedBytes=0)
+            write(a.setdefault('priorOtp',{}),os+'-prior',json.dumps(prior).encode())
+            write(a.setdefault('priorScreenshot',{}),os+'-prior.png',png(os+'otp-screen'))
+            pair['facts']['sessionProof']=prior['sessionProof']
+            a.update(trace=dict(sessionValid=True,reusedAt=t+1,expiresAt=t+600,
+                                sessionProof=prior['sessionProof'],uninterrupted=True,revoked=False))
+        receipt(pair,prefix+os+mode+'pair')
+        receipt(auth,prefix+os+mode+'auth')
+    authenticate(r,'Mac','otp')
+    authenticate(r,'Windows','reuse')
     def run(o):
         report.write_text(json.dumps(o));g['verify_shape'](mf,report)
     run(r)
@@ -177,6 +213,55 @@ def test_dual():
         try:run(o)
         except (KeyError,ValueError,TypeError):count+=1
         else:raise AssertionError('accepted invalid evidence')
+    for modes in [('otp','otp'),('reuse','reuse'),('reuse','otp')]:
+        x=copy.deepcopy(r)
+        for os,mode in zip(('Mac','Windows'),modes):authenticate(x,os,mode)
+        if modes[0]!=modes[1]:
+            run(x)
+        else:
+            try:run(x)
+            except ValueError as exc:
+                if str(exc)!='batch requires first OTP and live session reuse':raise
+                count+=1
+            else:raise AssertionError('accepted missing batch coverage')
+        print('synthetic auth',modes,'PASS' if modes[0]!=modes[1] else 'BLOCKED at batch gate')
+    for platforms in [('Mac',),('Windows',),('Mac','Windows')]:
+        x=copy.deepcopy(r)
+        for os in platforms:
+            for item in x['runs'][os]:
+                k=item['id']
+                if k in ('B.device','B.05','B.preview','A.select','A.quality','A.consent','B.play','A.result','A.revoke','B.exit'):
+                    item['source']='physical'
+                    if k in ('B.device','A.select'):item['facts'].update(observedSource='physical',physicalVerified=True)
+                    receipt(item,os+k+'physical')
+        run(x)
+        print('synthetic software physical platforms',platforms,'others virtual, hardware NOT_RUN PASS')
+    x=copy.deepcopy(r);x['creatorSchema']='omni.creator-evidence/2';reject(x)
+    for os,rows in r['runs'].items():
+        evidence=copy.deepcopy(rows)
+        evidence.append(dict(id='A.hardware',source='physical',facts=dict(model='lab device',
+            sessionProof=digest(os+'hardware'),physicalVerified=True,qualityPassed=True)))
+        status=dict(r['hardwareStatus']);status[os]='PASS'
+        g['facts'](dict(m,hardware=True),dict(r,hardwareStatus=status),os,evidence)
+        evidence[-1]['facts']['physicalVerified']=False
+        try:g['facts'](dict(m,hardware=True),dict(r,hardwareStatus=status),os,evidence)
+        except ValueError as exc:
+            if str(exc)!='hardware':raise
+            count+=1
+        else:raise AssertionError('accepted missing hardware proof')
+    for key,value in [('manifest',digest('old')),('cycle',digest('old')),('os','Mac'),('actor','other'),
+                      ('existingSession',True),('processProof',digest('new')),('capture','cli'),('rights',False),
+                      ('sessionProof',digest('other')),('expiresAt',1),('exchangedAt',2),('sendHttp',500),
+                      ('verificationHttp',400),('exchangeHttp',202),('userRequested',False),('uploadedBytes',1),
+                      ('delivery','mock'),('verifiedAt',1),('intentHash',digest('Windowsintent'))]:
+        x=copy.deepcopy(r)
+        item=next(i for i in x['runs']['Windows'] if i['id']=='B.auth')
+        ref=item['facts']['priorOtp']
+        prior=json.loads((d/ref['file']).read_bytes())
+        prior[key]=value
+        write(ref,'mutated-prior',json.dumps(prior).encode())
+        receipt(item,'mutated-auth')
+        reject(x)
     for k in ['B.01','B.04','B.05','B.confirm','B.submit','B.approve','A.absent','A.slow','A.cancel','A.health','A.result','A.revoke','A.secondExit']:
         x=copy.deepcopy(r);x['runs']['Windows']=[i for i in x['runs']['Windows'] if i['id']!=k];reject(x)
     # Recompute the receipt for mutated rows so stale hashes cannot hide a missing check.
@@ -267,6 +352,28 @@ def test_dual():
             invalid(os,'A.slow',changes={'transfer':'runtime'})
             invalid(os,'B.host',{'remote':'UU'})
         invalid(os,'A.select',{'source':'physical'})
+        invalid(os,'B.auth',changes={'token':'forbidden'})
+        invalid(os,'B.auth',changes={'session':'forbidden'})
+        for k in ('A.select','B.device'):
+            for key,value in [('qualityPassed',False),('mapping',{}),('dataProof','fake'),('autoFallback',True),
+                              ('hz',0),('physicalVerified',True),('userSelected',False),('observedSource','file')]:
+                invalid(os,k,changes={key:value})
+        for k in ('B.preview','B.play'):
+            invalid(os,k,changes={'userInteracted':False})
+            invalid(os,k,changes={'dataProof':digest('other')})
+        x=copy.deepcopy(r);x['hardwareStatus'][os]='PASS';reject(x)
+        invalid(os,'B.exchange',changes={'processProof':digest('new')})
+        invalid(os,'B.exchange',changes={'expiresAt':1})
+        if os=='Windows':
+            invalid(os,'B.auth',missing='priorOtp')
+            invalid(os,'B.auth',missing='priorScreenshot')
+            invalid(os,'B.auth',changes={'userRequested':True})
+            invalid(os,'B.exchange',changes={'sessionProof':digest('other')})
+            invalid(os,'B.exchange',changes={'expiresAt':row('B.exchange')['facts']['expiresAt']+1})
+            invalid(os,'B.pair',missing='sessionProof')
+            for k,v in [('revoked',True),('uninterrupted',False),('expiresAt',1)]:
+                invalid(os,'B.auth',changes={'trace':dict(row('B.auth')['facts']['trace'],**{k:v})})
+        else:invalid(os,'B.auth',changes={'delivery':'mock'})
         invalid(os,'A.random',{'source':'licensed-replay'})
         invalid(os,'A.replay',{'source':'virtual'})
         invalid(os,'A.reuse',{'installs':1})
@@ -285,8 +392,8 @@ def test_dual():
             ('B.github','bodySha','bad'),('B.official','http',404),
             ('B.visitor','browserVisible',False),('B.04','stage','05'),
             ('B.05','answeredInHost',False),('B.01','userResponse','none'),
-            ('B.download','digest',digest('other')),('A.select','realDisabled',False),
-            ('A.select','restrictionVisible',False),('A.health','protocol','v1'),
+            ('B.download','digest',digest('other')),('A.select','sampleCount',0),
+            ('A.select','sourceVisible',False),('A.health','protocol','v1'),
             ('A.resume','automatic',False),('A.reuse','instance',digest(other+'-instance')),
             ('A.result','completed',False),('A.secondResult','durationMs',0),
             ('A.revoke','deniedAfterExit',False),('A.secondExit','session',os+'-one')]:

@@ -17,7 +17,7 @@
 - 冻结目录并列保存 release.json、contract.json、automation.json、assets.lock。release 为 contract.json SHA-256，另算完整 release.json 摘要供每层绑定。sourceCommits 记录五仓源码，repos.skill 指向公开 ZIP 所在分发提交，skillSource 指向其源码。hardware 为要求实测真机的布尔开关，不能用它报告结果。正式验收必须为 true。所有来源状态另记。
 - 内测运行 `python3 -IB ci/delivery.py --trial release.json trial.json`。检查固定公开页面、五个文件、后端身份和本次检查器摘要。旧包仍按冻结时的 automation.json 核对，保留原判定。TRIAL_START 仅允许实测。实际安装、登录、设备、创作、运行、退出和复用逐项取证，任一平台缺证都不能宣称 Q09 完成。
 - 正式使用 `python3 -IB ci/delivery.py --formal release.json preflight.json`，原两参数用法默认正式路径。内测回执不能代替正式回执。preflight 记录同轮清单摘要、版本、时间、URL、HTTP、大小和内容摘要。每端 proof 是相对路径和 SHA-256，指向独立回执，含 platform、manifest、cycle、time、downloads 和 checks（该端除 proof 的全部字段）。真实采集者保存首开、授权和撤权原始证据。engineSigned 和 waveSigned 均可省略，若记录则原样保留。程序不能替代独立核验。
-- 在 ci/q09-template.json 的 preflight 放入同一预检记录。采用同版模板的事件 ID，按 developer 对应 A 创建者，player 对应 B 消费者。B.01–05 属创建者，B.play 属消费者。两端追加 hardwareStep。desktopLeases 按序记录 role、start、end（Unix 秒）、otherRuntimeReset=false。journeys 逐人记录 firstBlock、waitSeconds、executionMs、guiRestarts。L3.reviewedRun 等于 cycle。具体必填的来源、首开、投稿与应用版本见 ci/delivery.py 和 ci/q09.py。
+- 在 ci/q09-template.json 的 preflight 放入同一预检记录。采用同版模板的事件 ID，按 developer 对应 A 创建者，player 对应 B 消费者。B.01–05 属创建者，B.play 属消费者。普通软件在两端均可选择真实或虚拟设备，硬件专项单列。仅在冻结 hardware=true 时两端追加 hardwareStep。desktopLeases 按序记录 role、start、end（Unix 秒）、otherRuntimeReset=false。journeys 逐人记录 firstBlock、waitSeconds、executionMs、guiRestarts。L3.reviewedRun 等于 cycle。具体必填的来源、首开、投稿与应用版本见 ci/delivery.py 和 ci/q09.py。
 - 可信独立 Q09_RUNNER 只读核对冻结源码与分发、automation.json、artifacts、freeze.json 和原始 captures。经预检后执行 `python3 -IB ci/shared_p0/verify_shared.py release.json 共享证据目录 记录.json`，同时强制双平台并发、完整 Q09 和证据防复用。单跑脚本、结构自测、预检通过都不能作最终结论。独立审阅原件后再进入 Q08。
 
 ## 2026-12-29 · 开放读取与采集

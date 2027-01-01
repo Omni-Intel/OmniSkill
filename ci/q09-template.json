@@ -710,7 +710,8 @@
           "uploadedBytes": null,
           "publishRequests": null,
           "host": null,
-          "bytes": null
+          "bytes": null,
+          "processProof": null
         },
         "task": ""
       },
@@ -904,7 +905,15 @@
           "autoFallback": null,
           "physicalVerified": null,
           "licensed": null,
-          "dataset": null
+          "dataset": null,
+          "observedSource": null,
+          "sourceVisible": null,
+          "qualityPassed": null,
+          "unit": null,
+          "hz": null,
+          "mapping": null,
+          "sampleCount": null,
+          "dataProof": null
         },
         "task": ""
       },
@@ -1047,7 +1056,9 @@
           "uploadedBytes": null,
           "publishRequests": null,
           "instance": null,
-          "played": null
+          "played": null,
+          "userInteracted": null,
+          "dataProof": null
         },
         "task": ""
       },
@@ -1288,7 +1299,8 @@
           "version": null,
           "sha256": null,
           "bytes": null,
-          "confirmedAt": null
+          "confirmedAt": null,
+          "processProof": null
         },
         "task": ""
       },
@@ -1349,7 +1361,9 @@
           "requestHash": null,
           "existingSession": null,
           "mode": null,
-          "pairedAt": null
+          "pairedAt": null,
+          "processProof": null,
+          "sessionProof": null
         },
         "task": ""
       },
@@ -1411,7 +1425,13 @@
           "mode": null,
           "smsSent": null,
           "trace": null,
-          "userRequested": null
+          "userRequested": null,
+          "processProof": null,
+          "delivery": null,
+          "sendHttp": null,
+          "verificationHttp": null,
+          "priorOtp": null,
+          "priorScreenshot": null
         },
         "task": ""
       },
@@ -1475,7 +1495,11 @@
           "bytes": null,
           "originalWindow": null,
           "cancelled": null,
-          "snapshotRechecked": null
+          "snapshotRechecked": null,
+          "processProof": null,
+          "http": null,
+          "sessionProof": null,
+          "expiresAt": null
         },
         "task": ""
       },
@@ -1541,7 +1565,8 @@
           "publisherId": null,
           "author": null,
           "digest": null,
-          "observed": null
+          "observed": null,
+          "processProof": null
         },
         "task": ""
       },
@@ -2802,7 +2827,20 @@
           "file": "",
           "sha256": ""
         },
-        "facts": {},
+        "facts": {
+          "observedSource": null,
+          "sourceVisible": null,
+          "qualityPassed": null,
+          "unit": null,
+          "hz": null,
+          "mapping": null,
+          "sampleCount": null,
+          "dataProof": null,
+          "physicalVerified": null,
+          "userSelected": null,
+          "realFirst": null,
+          "autoFallback": null
+        },
         "task": ""
       },
       {
@@ -3180,7 +3218,10 @@
           "file": "",
           "sha256": ""
         },
-        "facts": {},
+        "facts": {
+          "userInteracted": null,
+          "dataProof": null
+        },
         "task": ""
       },
       {
@@ -3234,7 +3275,9 @@
           "file": "",
           "sha256": ""
         },
-        "facts": {},
+        "facts": {
+          "dataProof": null
+        },
         "task": ""
       },
       {
@@ -4482,7 +4525,8 @@
           "uploadedBytes": null,
           "publishRequests": null,
           "host": null,
-          "bytes": null
+          "bytes": null,
+          "processProof": null
         },
         "task": ""
       },
@@ -4676,7 +4720,15 @@
           "autoFallback": null,
           "physicalVerified": null,
           "licensed": null,
-          "dataset": null
+          "dataset": null,
+          "observedSource": null,
+          "sourceVisible": null,
+          "qualityPassed": null,
+          "unit": null,
+          "hz": null,
+          "mapping": null,
+          "sampleCount": null,
+          "dataProof": null
         },
         "task": ""
       },
@@ -4819,7 +4871,9 @@
           "uploadedBytes": null,
           "publishRequests": null,
           "instance": null,
-          "played": null
+          "played": null,
+          "userInteracted": null,
+          "dataProof": null
         },
         "task": ""
       },
@@ -5060,7 +5114,8 @@
           "version": null,
           "sha256": null,
           "bytes": null,
-          "confirmedAt": null
+          "confirmedAt": null,
+          "processProof": null
         },
         "task": ""
       },
@@ -5121,7 +5176,9 @@
           "requestHash": null,
           "existingSession": null,
           "mode": null,
-          "pairedAt": null
+          "pairedAt": null,
+          "processProof": null,
+          "sessionProof": null
         },
         "task": ""
       },
@@ -5183,7 +5240,13 @@
           "mode": null,
           "smsSent": null,
           "trace": null,
-          "userRequested": null
+          "userRequested": null,
+          "processProof": null,
+          "delivery": null,
+          "sendHttp": null,
+          "verificationHttp": null,
+          "priorOtp": null,
+          "priorScreenshot": null
         },
         "task": ""
       },
@@ -5247,7 +5310,11 @@
           "bytes": null,
           "originalWindow": null,
           "cancelled": null,
-          "snapshotRechecked": null
+          "snapshotRechecked": null,
+          "processProof": null,
+          "http": null,
+          "sessionProof": null,
+          "expiresAt": null
         },
         "task": ""
       },
@@ -5313,7 +5380,8 @@
           "publisherId": null,
           "author": null,
           "digest": null,
-          "observed": null
+          "observed": null,
+          "processProof": null
         },
         "task": ""
       },
@@ -6586,7 +6654,20 @@
           "file": "",
           "sha256": ""
         },
-        "facts": {},
+        "facts": {
+          "observedSource": null,
+          "sourceVisible": null,
+          "qualityPassed": null,
+          "unit": null,
+          "hz": null,
+          "mapping": null,
+          "sampleCount": null,
+          "dataProof": null,
+          "physicalVerified": null,
+          "userSelected": null,
+          "realFirst": null,
+          "autoFallback": null
+        },
         "task": ""
       },
       {
@@ -6964,7 +7045,10 @@
           "file": "",
           "sha256": ""
         },
-        "facts": {},
+        "facts": {
+          "userInteracted": null,
+          "dataProof": null
+        },
         "task": ""
       },
       {
@@ -7018,7 +7102,9 @@
           "file": "",
           "sha256": ""
         },
-        "facts": {},
+        "facts": {
+          "dataProof": null
+        },
         "task": ""
       },
       {
@@ -8390,5 +8476,9 @@
       "from": "Mac"
     }
   },
-  "creatorSchema": "omni.creator-evidence/2"
+  "creatorSchema": "omni.creator-evidence/3",
+  "hardwareStatus": {
+    "Mac": "NOT_RUN",
+    "Windows": "NOT_RUN"
+  }
 }

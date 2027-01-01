@@ -84,3 +84,19 @@ class Bindings(unittest.TestCase):
                             dict(runtimeVerification=dict(cold['runtimeVerification'],digest=token('wrong')))]:
                     with self.assertRaises(ValueError):
                         gate['s0_packages'](m,os,'developer',dict(cold,**bad))
+
+
+class SoftwareScope(unittest.TestCase):
+    def test_formal_scope_reaches_release_check(self):
+        # Deliberately wrong contract digest. Only exercise the formal scope precondition.
+        import json
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/'contract.json').write_text('{}')
+            path=root/'release.json'
+            for hardware in (False,True,0,'yes',None):
+                path.write_text(json.dumps(dict(rule='Q09/1.5',delivery='1.0',
+                    platforms=list(gate['OS']),hardware=hardware,frozenAt='2021-01-01T00:00:00Z',
+                    release='invalid',cohort='invalid')))
+                with self.assertRaisesRegex(ValueError,'^release$' if type(hardware) is bool else 'hardware claim'):
+                    gate['manifest'](path)

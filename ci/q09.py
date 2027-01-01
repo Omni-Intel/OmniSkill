@@ -79,11 +79,16 @@ def journey_gate(m,r,folder):
         need(p.is_relative_to(folder.resolve()) and p.is_file() and sha(p)==row['sha256'],'receipt')
         receipt=json.loads(p.read_bytes())
         need(receipt=={x:v for x,v in row.items() if x not in ('file','sha256')} and receipt['cycle']==m['cycle'] and receipt['manifest']==r['manifest'],'stale receipt')
-        shot=row['screenshot'];unique(shot)
-        path=Path(shot['file']);p=(folder/path).resolve()
-        need(not path.is_absolute() and p.is_relative_to(folder.resolve()) and p.is_file() and sha(p)==shot['sha256'],'shot hash')
-        with p.open('rb') as f:head=f.read(24)
-        need(head.startswith(b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR') and min(int.from_bytes(head[i:i+4],'big') for i in (16,20))>=240 and p.stat().st_size>2048,'screenshot PNG')
+        shots=[row['screenshot']]
+        if k=='B.auth' and row['facts']['mode']=='reuse':
+            shots.append(row['facts']['priorScreenshot'])
+            unique(row['facts']['priorOtp'])
+        for shot in shots:
+            unique(shot)
+            path=Path(shot['file']);p=(folder/path).resolve()
+            need(not path.is_absolute() and p.is_relative_to(folder.resolve()) and p.is_file() and sha(p)==shot['sha256'],'shot hash')
+            with p.open('rb') as f:head=f.read(24)
+            need(head.startswith(b'\x89PNG\r\n\x1a\n\x00\x00\x00\rIHDR') and min(int.from_bytes(head[i:i+4],'big') for i in (16,20))>=240 and p.stat().st_size>2048,'screenshot PNG')
 
 def need(ok,msg):
  if not ok:raise ValueError(msg)
@@ -188,7 +193,7 @@ def creator(m,proc,platform):
     # The capture log covers all operations, including the gaps between stages.
     for event in CREATE:
         row=proc[event]; a=row['facts']
-        need(not {'userResponse','answeredInHost','code','phone','verifier','bearer','otpCode'} & a.keys(),'legacy or sensitive evidence')
+        need(not {'userResponse','answeredInHost','code','phone','verifier','bearer','otpCode','session','token','accessToken','requestId','challengeId'} & a.keys(),'legacy or sensitive evidence')
         if CREATE.index(event)>=CREATE.index('B.submit'):continue
         need(type(a['uploadedBytes']) is int and a['uploadedBytes']==0,'early upload')
         if CREATE.index(event)<CREATE.index('B.pair'):
@@ -230,7 +235,11 @@ def creator(m,proc,platform):
          and source in ('physical','virtual','licensed-replay') and proc['B.05']['source']==source
          and proc['B.preview']['source']==source and f('preview')['played'] is True,'actual Wave selection')
     if source=='licensed-replay':need(device['licensed'] is True and proof(device['dataset']),'licensed replay')
-    if m['hardware']:need(source=='physical' and device['physicalVerified'] is True,'creator hardware')
+    delivery['check_signal'](source,device)
+    layout=f('05')['topics']['04']
+    need(device['mapping']==layout['mapping'] and device['hz']==layout['hz']
+         and f('preview')['dataProof']==device['dataProof'] and f('preview')['userInteracted'] is True,
+         'creator observed signal and interaction')
     need(proof(f('runtime')['instance']) and all(f(k)['instance']==f('runtime')['instance']
          for k in ('reuse','device','05','preview')),'creator Runtime continuity')
     c=f('confirm'); pair=f('pair'); auth=f('auth'); exchange=f('exchange'); submit=f('submit')
@@ -346,11 +355,76 @@ def facts(m,r,platform,rows):
  need(proc['A.consent']['facts']['session']!=proc['A.reauthorize']['facts']['session'],'fresh grant')
  for a,b in [('A.consent','A.revoke'),('A.reauthorize','A.secondExit')]:
     need(real(proc[a]['facts']['session']) and proc[b]['facts']['session']==proc[a]['facts']['session'] and proc[b]['facts']['deniedAfterExit'] is True,'exit')
+ source=proc['A.select']['source']
+ selection=proc['A.select']['facts']
+ delivery['check_signal'](source,selection)
+ need(selection['userSelected'] is True and selection['realFirst'] is True
+      and selection['autoFallback'] is False and proc['A.select']['explicit'] is True,
+      'active source selection')
+ for k in ('A.quality','A.consent','B.play','A.result','A.revoke','B.exit'):
+    need(proc[k]['source']==source,'consumer source drift')
+ need(proc['B.play']['facts']['userInteracted'] is True
+      and proc['B.play']['facts']['dataProof']==selection['dataProof']
+      and proc['A.result']['facts']['dataProof']==selection['dataProof'],'consumer observed interaction')
+ need(r['hardwareStatus'][platform]==('PASS' if m['hardware'] else 'NOT_RUN'),'hardware scope')
  if m['hardware']:
     f=proc['A.hardware']['facts']
     need(real(f['model']) and digest(f['sessionProof']) and f['physicalVerified'] is True and f['qualityPassed'] is True,'hardware')
- else:
-    need(proc['A.select']['facts']['realDisabled'] is True and proc['A.select']['facts']['restrictionVisible'] is True and not any(x['source']=='physical' for x in rows),'virtual only')
+
+
+def auth_batch(m,r,folder):
+    """Never borrow a process session across cold profiles or platforms."""
+    modes=set()
+    identifiers=set()
+    for platform,rows in r['runs'].items():
+        proc={x['id']:x for x in rows}
+        def f(k):return proc['B.'+k]['facts']
+        def fresh(h):
+            need(delivery['digest'](h) and h not in identifiers,'reused authentication identity')
+            identifiers.add(h)
+        a=f('auth'); ex=f('exchange'); mode=a['mode']
+        modes.add(mode)
+        process=f('import')['processProof']
+        fresh(process)
+        fresh(a['intentHash']);fresh(a['requestHash']);fresh(ex['sessionProof'])
+        need(all(f(k)['processProof']==process for k in ('confirm','pair','auth','exchange','submit'))
+             and ex['http']==200 and ex['expiresAt']>f('submit')['firstByteAt']
+             and type(ex['expiresAt']) in (int,float) and ex['expiresAt']<float('inf'),
+             'process exchange or expiry')
+        if mode=='otp':
+            need(a.get('priorOtp') is None and a.get('priorScreenshot') is None
+                 and f('pair').get('sessionProof') is None and a['verificationHttp']==200
+                 and a['delivery']=='sms' and a['sendHttp']==202,'first OTP delivery')
+            continue
+        need(all(a.get(k) is None for k in ('delivery','sendHttp','verificationHttp','userRequested')),
+             'reuse cannot send OTP')
+        ref=a['priorOtp']
+        path=Path(ref['file'])
+        file=(folder/path).resolve()
+        need(not path.is_absolute() and file.is_relative_to(folder.resolve())
+             and file.is_file() and sha(file)==ref['sha256'],'prior exchange receipt')
+        prior=json.loads(file.read_bytes())
+        need(set(prior)==set(SPEC['priorOtp']) and prior['manifest']==r['manifest']
+             and prior['cycle']==m['cycle'] and prior['os']==platform and prior['processProof']==process
+             and prior['actor']==proc['B.auth']['actor'] and prior['capture']=='native-user'
+             and prior['releaseId']==proc['B.confirm']['releaseId'] and prior['bytes']==f('04')['bytes']
+             and prior['confirmedBy']=='user' and prior['rights'] is True and prior['audience']=='public'
+             and prior['publicScopeShown'] is True and prior['existingSession'] is False
+             and prior['userRequested'] is True and prior['delivery']=='sms'
+             and prior['sendHttp']==202 and prior['verificationHttp']==prior['exchangeHttp']==200
+             and prior['originalWindow'] is True and prior['uploadedBytes']==0
+             and type(prior['uploadedBytes']) is int,'native first OTP receipt')
+        for key in ('intentHash','requestHash'):fresh(prior[key])
+        times=[prior[key] for key in ('confirmedAt','pairedAt','sentAt','verifiedAt','exchangedAt','expiresAt')]
+        need(all(type(t) in (int,float) and 0<t<float('inf') for t in times),'prior timestamps')
+        confirmed,paired,sent,verified,exchanged,expires=times
+        need(proc['B.rollback']['end']<=confirmed<paired<=sent<verified<exchanged<f('confirm')['confirmedAt']
+             and verified-sent<=120 and exchanged-paired<=180 and expires>ex['exchangedAt']
+             and a['trace']['sessionProof']==prior['sessionProof']==f('pair')['sessionProof']==ex['sessionProof']
+             and a['trace']['expiresAt']==expires==ex['expiresAt'] and a['trace']['uninterrupted'] is True
+             and a['trace']['revoked'] is False,'cold or expired reused session')
+    need(modes=={'otp','reuse'},'batch requires first OTP and live session reuse')
+
 
 def worker_plan(r):
  # Supplied ahead of the run by the coordinator outside the receipt directory.
@@ -437,6 +511,9 @@ def verify_shape(manifest,record):
                  [('direct','windows-codex'),('UU','office-mac')],k)
         else:need(i['os']==platform,k)
         if k=='A.hardware':need(i['source']=='physical',k)
+ need(set(r['hardwareStatus'])==set(r['runs']),'hardware status by platform')
+ auth_batch(m,r,record.parent)
+
 def verify(manifest,record):
  import runpy
  runpy.run_path(str(Path(__file__).with_name('delivery.py')))['verify'](manifest,record)
