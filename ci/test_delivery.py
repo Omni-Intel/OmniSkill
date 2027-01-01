@@ -124,7 +124,7 @@ def followups(root, report, m):
                         stoppedCleanly=True,secondApp=True,readers=2,acquisitions=1,overlapEvents=10,
                         otherReaderContinues=True,staleAfterStop=0)
             refs['reuse'] = receipt(root,prefix+'-reuse',warm)
-            steps = ('B.official','B.host','B.runtime','B.reuse') if dev else (
+            steps = ('B.host','B.import','B.runtime','B.reuse') if dev else (
                      'A.entry','A.download','A.health','A.reuse','A.secondExit')
             if not dev:
                 facts=dict(cold['runtimeVerification'],loadedSource='bundled',runtimeRequests=0,container=cold['container'])
@@ -134,6 +134,8 @@ def followups(root, report, m):
                 facts = dict(instance=cold['instance'],resolvedSource=m['websiteSkill']['url'],fetchedTreeSha256=m['skillEntry']['treeSha256'],
                              loadedTreeSha256=m['skillEntry']['treeSha256'],bodySha=m['skillEntry']['treeSha256'] if dev else m['artifacts'][cli])
                 if dev:facts['client']=cold['channel']
+                if step=='B.runtime':
+                    facts.update(cold['runtimeVerification'],loadedSource='online',runtimeRequests=2)
                 r['runs'][platform].append(dict(id=step,start=t(i*.1),end=t((i+1)*.1),facts=facts))
         cases = r['s0Cases'][platform] = {}
         for name,values in {
@@ -681,7 +683,7 @@ class TestParallel(unittest.TestCase):
                     f=dict(author=author,publisherId=j['accountId'],client='WorkBuddy' if os=='Mac' else 'OpenCode',createdThisCycle=True,
                            digest=token(os),normalFirstOpen=True,completed=True,deniedAfterExit=True,session=label+k)
                     owned.append(dict(id=k,actor=j['actor'],task=j['task'],os=os,start=start+i,end=start+i+1,role=role,
-                         releaseId=release,sha256=token(label+k),facts=f,entry=m['origin']+'/store#play/'+release))
+                         releaseId=release,sha256=token(label+k),facts=f,entry=m['origin']+'/a/'+release.rsplit('/',1)[0]))
                 rows.extend(owned)
                 if not n:apps[os]=(release,author,owned[-1])
                 j.update(firstBlock='none')
@@ -746,6 +748,10 @@ class TestParallel(unittest.TestCase):
     def test_cross_receipts(self):
         for d in gate['DIRECTIONS']:
             previous=gate['load'](self.root/d)
+            for omitted in gate['CROSS_STEPS']:
+                r=copy.deepcopy(self.r)
+                del r['cross'][d]['shots'][omitted]
+                self.reject(r)
             for field,value in [('session','old'),('manifest',token('old')),('cycle',token('old')),('wave',token('old')),
               ('runtime',token('old')),('change',token('old')),('digest',token('wrong')),('author','other'),
               ('releaseId','old'),('platform','Linux'),('entry','http://localhost'),('sourceWorker','stale'),

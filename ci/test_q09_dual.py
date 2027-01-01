@@ -17,8 +17,10 @@ def test_dual():
     art={n:digest(n) for n in ('OmniWave-Mac.zip','OmniWave-Windows.exe','OmniRuntime-1-mac-arm64.zip','OmniRuntime-1-windows-x64.exe',
         'omni-runtime-api1-windows-x64.json','omni-runtime-api1-mac-arm64.json','OmniRuntime-API-1.0-preview.3.zip')}
     art['OmniWave-Windows.exe']=g['delivery']['V3_EXE']
-    m=dict(engine='1',rule='Q09/1.4',release=digest('release'),cycle=digest('cycle'),frozenAt='2021-01-01T00:00:00Z',artifacts=art,platforms=['Mac','Windows'],hardware=False,publicOrigins=['example.org'],repos={k:digest(k)[:40] for k in ['wave','cloud','runtime','website','skill']},websiteSkill=dict(url='https://github.com/Omni-Intel/OmniSkill/tree/'+digest('skill')[:40]+'/skills/omni-eeg',commit=digest('skill')[:40],treeSha256=digest('loaded')))
+    m=dict(engine='1',rule='Q09/1.5',release=digest('release'),cycle=digest('cycle'),frozenAt='2021-01-01T00:00:00Z',artifacts=art,platforms=['Mac','Windows'],hardware=False,publicOrigins=['example.org'],repos={k:digest(k)[:40] for k in ['wave','cloud','runtime','website','skill']},websiteSkill=dict(url='https://github.com/Omni-Intel/OmniSkill/tree/'+digest('skill')[:40]+'/skills/omni-eeg',commit=digest('skill')[:40],treeSha256=digest('loaded')))
     m['runtimeLatest']={p:dict(schema='omni.runtime.latest/2') for p in m['platforms']}
+    m.update(origin='https://example.org',waveCloudTrees={k:digest(k+'-tree')[:40] for k in ('website','cloud')})
+    m['repos']['website']=m['repos']['cloud']
     m['sizes']={k:400 if 'Windows' in k else 200 for k in art}
     link=m['websiteSkill']['url']
     m['skillEntry']=dict(promptHashes=[],treeSha256=digest('loaded'))
@@ -34,7 +36,7 @@ def test_dual():
         for k,j in jobs.items():
             j.update(actor=os+k,kind='independent-ai',newSession=True,firstBlock='none',help=0,switches=0,waitSeconds=0,completion=1)
             write(j,os+k,png(os+k))
-        jobs['developer']['steps']=['%02d'%i for i in range(1,12)]
+        jobs['developer']['steps']=['%02d'%i for i in range(1,6)]
     c.update(simplicity='review',beginner='review',recovery='review',repetition='review',hierarchy='review')
     r['reset']={}
     states={
@@ -76,6 +78,47 @@ def test_dual():
             for key in 'input output result firstBlock friction repeatedFields copy switches recovery hardware'.split():item[key]='synthetic control'
             write(item['screenshot'],tag+'.png',png(tag))
             f=item['facts']={}
+            if k in ('B.share','B.visitor'):item['entry']=m['origin']+'/a/lab.example.one/1.0.0'
+            if k in g['CREATE'][:g['CREATE'].index('B.submit')]:f.update(uploadedBytes=0)
+            if k in g['CREATE'][:g['CREATE'].index('B.pair')]:f.update(publishRequests=0)
+            if k in g['CREATE'][:g['CREATE'].index('B.import')]:
+                item['componentPresent']=False
+                f.update(deviceOperations=0,runtimeRequests=0,accountOperations=0)
+            if k in ('B.runtime','B.reuse','B.device','B.05','B.preview'):f.update(instance=digest(os+'-creator'))
+            if k=='B.runtime':item['installs']=1
+            stage=k[2:]
+            if k.startswith('B.') and stage.isdigit():
+                f.update(stage=stage,evidenceSource=g['SPEC']['sources'][stage],
+                         topics={i:{v:tag+v for v in fields} for i,fields in g['SPEC']['topics'][stage].items()})
+            if k=='B.01':item['input']=f['topics']['01']['goal'];f.update(speaker='user')
+            if k=='B.02':
+                f.update(confirmedBy='user')
+                f['topics']['04'].update(sites=['FZ'],minHz=250)
+            if k=='B.03':f.update(syntheticLabelVisible=True,positiveAccepted=True,negativeRejected=True)
+            if k=='B.04':
+                f.update(bytes=1234,localOnly=True,verified=True)
+                f['topics']['11']['package']=f['topics']['10']['readback']=digest(app)
+            if k=='B.import':f.update(host='Wave',bytes=1234)
+            if k=='B.device':f.update(userSelected=True,autoFallback=False,realFirst=True)
+            if k=='B.05':
+                f.update(unit='uV',qualityPassed=True,calibrated=True)
+                f['topics']['04'].update(mapping={'FZ':'CH1'},hz=250)
+                f['topics']['11']['imported']=digest(app)
+            if k=='B.preview':f.update(played=True)
+            mode='otp' if os=='Mac' else 'reuse'
+            if k in ('B.confirm','B.pair','B.auth','B.exchange','B.submit'):f.update(intentHash=digest(os+'intent'))
+            if k in ('B.pair','B.auth','B.exchange','B.submit'):f.update(requestHash=digest(os+'request'))
+            if k=='B.confirm':f.update(confirmedBy='user',rights=True,audience='public',publicScopeShown=True,
+                appId='lab.example.one',version='1.0.0',sha256=digest(app),bytes=1234,confirmedAt=t+1)
+            if k=='B.pair':f.update(mode=mode,existingSession=mode=='reuse',pairedAt=t+1)
+            if k=='B.auth':
+                f.update(mode=mode,smsSent=mode=='otp')
+                if mode=='otp':f.update(trace=dict(sentAt=t+1,verifiedAt=t+2),userRequested=True)
+                else:f.update(trace=dict(sessionValid=True,reusedAt=t+2))
+            if k=='B.exchange':f.update(originalWindow=True,cancelled=False,snapshotRechecked=True,
+                                         exchangedAt=t+1,sha256=digest(app),bytes=1234)
+            if k=='B.submit':f.update(uploadedBytes=1234,http=202,state='pending',firstByteAt=t+1)
+            if k=='B.approve':f.update(automatic=True)
             if k in states:f['observed']=states[k]
             if k in ('B.official','B.github','B.share','B.visitor','A.entry'):
                 f.update(url=item['entry'],http=200,bodySha=digest(tag),browserVisible=True)
@@ -86,8 +129,6 @@ def test_dual():
             if k=='B.host':
                 item.update(input='请安装 '+link)
                 f.update(client='WorkBuddy' if os=='Mac' else 'OpenCode',entry='ordinary-chat',pasteSha256=digest(link),pasted=True,sent=True,agentInstalled=True,newChatLoaded=True,cleanBefore=True,manualDownload=False,manualImport=False,terminalByUser=False,preinstalled=False,securityBypass=False,loadedSkill='omni-eeg',commit=m['repos']['skill'],sourceOnly=True,fetchedTreeSha256=digest('loaded'),resolvedSource=m['websiteSkill']['url'],http=200,loadedTreeSha256=digest('loaded'),pasteTime=t+1,sentTime=t+2,installedTime=t+5,loadedTime=t+10)
-            if k.startswith('B.') and k[2:].isdigit():
-                f.update(step=int(k[2:]),answeredInHost=True,userResponse=tag+' response',hostResult=tag+' result')
             if k in ('B.submit','B.review','B.approve','B.visible','B.download'):f['digest']=digest(app)
             if k in ('A.progress','A.slow'):f['samples']=[[t,1],[t+5,50],[t+10,100]]
             if k in ('A.progress','A.slow'):f['transfer']='bundled-installer'
@@ -124,13 +165,19 @@ def test_dual():
     def run(o):
         report.write_text(json.dumps(o));g['verify_shape'](mf,report)
     run(r)
+    bundled=copy.deepcopy(r)
+    for os,rows in bundled['runs'].items():
+        step=next(x for x in rows if x['id']=='B.runtime')
+        step['facts'].update(loadedSource='bundled',runtimeRequests=0,container=art[g['wave_name'](m,os)])
+        receipt(step,'bundled-'+os+'.json')
+    run(bundled)
     count=0
     def reject(o):
         nonlocal count
         try:run(o)
         except (KeyError,ValueError,TypeError):count+=1
         else:raise AssertionError('accepted invalid evidence')
-    for k in ['B.01','B.04','B.11','B.confirm','B.submit','B.approve','A.absent','A.slow','A.cancel','A.health','A.result','A.revoke','A.secondExit']:
+    for k in ['B.01','B.04','B.05','B.confirm','B.submit','B.approve','A.absent','A.slow','A.cancel','A.health','A.result','A.revoke','A.secondExit']:
         x=copy.deepcopy(r);x['runs']['Windows']=[i for i in x['runs']['Windows'] if i['id']!=k];reject(x)
     # Recompute the receipt for mutated rows so stale hashes cannot hide a missing check.
     def invalid(platform,k,fields=None,changes=None,missing=None):
@@ -146,6 +193,24 @@ def test_dual():
         invalid('Mac','B.official',{key:value})
     for os,other in [('Windows','Mac'),('Mac','Windows')]:
         def row(k):return next(x for x in r['runs'][os] if x['id']==k)
+        for stage,topics in g['SPEC']['topics'].items():
+            for topic in topics:
+                missing=copy.deepcopy(row('B.'+stage)['facts']['topics'])
+                del missing[topic]
+                invalid(os,'B.'+stage,changes={'topics':missing})
+        for k,field,value in [('01','speaker','assistant'),('02','confirmedBy','agent'),('03','deviceOperations',1),
+            ('04','runtimeRequests',1),('04','accountOperations',1),('04','uploadedBytes',1),('device','userSelected',False),
+            ('05','unit','mV'),('confirm','rights',False),('confirm','audience','beta'),('confirm','version','2.0.0'),
+            ('confirm','publishRequests',1),('pair','intentHash',digest('other')),('pair','pairedAt',1),
+            ('auth','smsSent',os=='Windows'),('auth','trace',{}),('exchange','uploadedBytes',1),
+            ('exchange','cancelled',True),('exchange','snapshotRechecked',False),('submit','firstByteAt',1),
+            ('submit','uploadedBytes',1233),('approve','automatic',False)]:
+            invalid(os,'B.'+k,changes={field:value})
+        for first,second in [('B.device','B.import'),('B.pair','B.confirm'),('B.auth','B.exchange')]:
+            x=copy.deepcopy(r);seq=x['runs'][os]
+            i,j=[next(n for n,v in enumerate(seq) if v['id']==k) for k in (first,second)]
+            seq[i],seq[j]=seq[j],seq[i];reject(x)
+
         for role in ('developer','player'):
             x=copy.deepcopy(r);del x['reset'][os][role];reject(x)
             for key,value in [('actor','author'),('manifest','old'),('cycle','stale'),
@@ -218,8 +283,8 @@ def test_dual():
             invalid(os,'A.slow',changes={'samples':samples})
         for k,key,value in [
             ('B.github','bodySha','bad'),('B.official','http',404),
-            ('B.visitor','browserVisible',False),('B.04','step',5),
-            ('B.11','answeredInHost',False),('B.01','userResponse','none'),
+            ('B.visitor','browserVisible',False),('B.04','stage','05'),
+            ('B.05','answeredInHost',False),('B.01','userResponse','none'),
             ('B.download','digest',digest('other')),('A.select','realDisabled',False),
             ('A.select','restrictionVisible',False),('A.health','protocol','v1'),
             ('A.resume','automatic',False),('A.reuse','instance',digest(other+'-instance')),
@@ -227,7 +292,7 @@ def test_dual():
             ('A.revoke','deniedAfterExit',False),('A.secondExit','session',os+'-one')]:
             invalid(os,k,changes={key:value})
         for k in states:invalid(os,k,changes={'observed':'synthetic wrong state'})
-        for k,key in [('B.github','url'),('B.11','hostResult'),('B.approve','digest'),
+        for k,key in [('B.github','url'),('B.05','topics'),('B.approve','digest'),
                       ('A.slow','samples'),('A.result','outcome'),('A.reauthorize','session')]:
             invalid(os,k,missing=key)
         x=copy.deepcopy(r)

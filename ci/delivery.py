@@ -470,9 +470,27 @@ def check_source(m):
     require(pin(m)==m['skill'],'GitHub source tree')
 
 
+def check_cloud(m):
+    r=m['repos']
+    trees=m['waveCloudTrees']
+    require(r['website']==r['cloud'] and set(trees)=={'website','cloud'}
+            and len(set(trees.values()))==2 and all(digest(v,40) for v in trees.values()),
+            'same WaveCloud commit with separate frontend/backend Git trees')
+
+
+def check_cmd(repo,commit):
+    path='skills/omni-eeg/scripts/python-windows.cmd'
+    item=Path(repo)/path
+    mode,kind,oid,_=subprocess.check_output(['git','-C',str(repo),'ls-tree',commit,'--',path]).decode().split()
+    require(mode=='100644' and kind=='blob' and item.is_file() and not item.is_symlink()
+            and (os.name=='nt' or not item.stat().st_mode & 0o111)
+            and item.read_bytes()==subprocess.check_output(['git','-C',str(repo),'cat-file','blob',oid]),
+            'CMD raw bytes or mode drift')
+
+
 def manifest(path, *, trial=False):
     m = load(path)
-    require(m['rule'] == 'Q09/1.4' and m['delivery'] == '1.0', 'rule')
+    require(m['rule'] == 'Q09/1.5' and m['delivery'] == '1.0', 'rule')
     stamp(m['frozenAt'])
     require(m['platforms'] == list(OS) and type(m['hardware']) is bool and (trial or m['hardware']),
             'both OS and formal hardware scope required')
@@ -485,6 +503,7 @@ def manifest(path, *, trial=False):
     require(all(m[k] == contract[k] for k in ('cycle', 'origin', 'skill', 'session')), 'mixed contract')
     require(m['applicationAPI'] == contract['api'] == '1.0' and m['runtimeTag'] == 'v' + m['engine'], 'versions')
     check_source(m)
+    check_cloud(m)
     kit=m['kit']
     require(kit['tag'] == m['runtimeTag'] and re.fullmatch(r'[0-9]{1,8}(?:[.][0-9]{1,8}){3}',m['engine'])
             and kit['name'] == 'OmniRuntime-API-1.0-preview.4.zip'
@@ -523,7 +542,7 @@ def manifest(path, *, trial=False):
     if trial and archived.is_dir():
         require(not archived.is_symlink(), 'archived policy root')
         here = archived.resolve(strict=True)
-    require({'ci/delivery.py', 'ci/q09.py', 'ci/shared_p0/verify_shared.py', 'ci/shared_p0/check.py',
+    require({'ci/creator-receipt.json', 'ci/delivery.py', 'ci/q09.py', 'ci/shared_p0/verify_shared.py', 'ci/shared_p0/check.py',
              'docs/product/DELIVERY.md'} <= policy['files'].keys(), 'runner files')
     for f, h in policy['files'].items():
         p = (here / f).resolve(strict=True)
@@ -690,17 +709,17 @@ def s0_packages(m, platform, role, loaded):
     runtime = runtime_name(m,platform)
     client = wave_name(m,platform)
     expected = urls(m)
-    files={runtime,channel_name(platform)} if dev else set()
+    online=dev and loaded['loadedSource']=='online'
+    files={runtime,channel_name(platform)} if online else {client}
     if dev:
         source = loaded['skillSource']
         require(source == dict(**m['websiteSkill'], http=200, onHost=True, cacheHit=False, sourceOnly=True)
                 and source['onHost'] is True and source['cacheHit'] is False and source['sourceOnly'] is True,
                 'S0 source acquisition')
-    else:files.add(client)
     require(set(loaded['downloads'])==files and 'embedded' not in loaded,'S0 latest acquisition path')
-    require(loaded['loadedSource']==('online' if dev else 'bundled') and type(loaded['runtimeRequests']) is int
-            and (loaded['runtimeRequests']>=2 if dev else loaded['runtimeRequests']==0),'S0 Runtime source')
-    if not dev:require(loaded['container']==m['artifacts'][client],'S0 client mismatch')
+    require(loaded['loadedSource']==('online' if online else 'bundled') and type(loaded['runtimeRequests']) is int
+            and (loaded['runtimeRequests']>=2 if online else loaded['runtimeRequests']==0),'S0 Runtime source')
+    if not online:require(loaded['container']==m['artifacts'][client],'S0 client mismatch')
     require(loaded['runtimeVerification']==expected_receipt(m,platform)
             and verified(m,platform,loaded['runtimeVerification']),'S0 Runtime receipt')
     for name, receipt in loaded['downloads'].items():
@@ -746,10 +765,17 @@ def s0_results(path, r, folder, trial=False):
             installed.add(cold['instance'])
             s0_packages(m,platform,role,cold)
             dev = role == 'developer'
-            first, ready, reuse = ('B.official','B.runtime','B.reuse') if dev else ('A.entry','A.health','A.reuse')
+            first, ready, reuse = ('B.import','B.runtime','B.reuse') if dev else ('A.entry','A.health','A.reuse')
             require(stamp(report['time']) <= byid[first]['start'] <= stamp(cold['time']) <= byid[ready]['end']
                     and byid[ready]['facts']['instance'] == cold['instance'], 'S0 cold run mismatch')
             if dev:
+                runtime = byid[ready]['facts']
+                require(stamp(cold['time']) >= byid[ready]['start']
+                        and runtime['loadedSource']==cold['loadedSource']
+                        and runtime['runtimeRequests']==cold['runtimeRequests']
+                        and all(runtime[k]==v for k,v in cold['runtimeVerification'].items())
+                        and (cold['loadedSource']=='online' or runtime['container']==cold['container']),
+                        'S0 creator Runtime evidence mismatch')
                 chat = byid['B.host']['facts']
                 require(chat['client']==cold['channel'] and chat['resolvedSource'] == cold['skillSource']['url'] and chat['fetchedTreeSha256']==cold['skillSource']['treeSha256']
                         and chat['loadedTreeSha256'] == m['skillEntry']['treeSha256'], 'S0 GitHub installation')
@@ -1037,7 +1063,7 @@ def parallel(m,r,folder,when):
         require(q['B.submit']['facts']['publisherId']==creator['accountId'],'P publisher mismatch')
         app,ver,package=item.split('/')
         require(re.fullmatch(r'[a-z][a-z0-9.-]+',app) and re.fullmatch(r'\d+\.\d+\.\d+',ver)
-                and digest(package) and public['entry']==m['origin']+'/store#play/'+item,
+                and digest(package) and public['entry']==m['origin']+'/a/'+app+'/'+ver,
                 'P exact public link')
         once(apps,app)
         once(apps,package)
